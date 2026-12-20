@@ -1,0 +1,7 @@
+std = "roblox"
+
+[lints]
+# Errores que no deben llegar nunca a producción
+shadowing = "warn"
+unused_variable = "warn"
+global_usage = "deny"

@@ -1,0 +1,4 @@
+# LF siempre, también en Windows: StyLua exige finales de línea Unix.
+* text=auto eol=lf
+*.rbxl binary
+*.rbxm binary
