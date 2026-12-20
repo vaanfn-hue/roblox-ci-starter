@@ -32,8 +32,8 @@ Pets.KINDS = {
 
 Pets.MAX_EQUIPPED = 3
 Pets.MAX_OWNED = 50
-Pets.EGG_PRICE = 1_000 -- precio del primer huevo
-Pets.EGG_PRICE_GROWTH = 1.1 -- cada huevo cuesta x esto más que el anterior (sumidero de monedas)
+Pets.EGG_PRICE = 1_000_000 -- precio del primer huevo (validado con el simulador: sim/run.luau)
+Pets.EGG_PRICE_GROWTH = 1.3 -- cada huevo cuesta x esto más que el anterior (sumidero de monedas)
 
 local byId: { [string]: Kind } = {}
 local totalWeight = 0

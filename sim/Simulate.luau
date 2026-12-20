@@ -1,12 +1,17 @@
 --!strict
 -- Simulación por eventos: salta de compra en compra en vez de avanzar segundo a segundo,
 -- así miles de jugadores × 30 días tardan pocos segundos.
--- Incluye las ganancias offline entre sesiones (Economy.offlineEarnings).
+-- Incluye las ganancias offline entre sesiones (Economy.offlineEarnings) y las mascotas
+-- (el Pets.luau real): huevos, equipar las mejores y su multiplicador de ingresos.
 
 local Economy = require("../src/shared/Economy")
+local Pets = require("../src/shared/Pets")
 local Archetypes = require("./Archetypes")
 
 local Simulate = {}
+
+-- Si es false, los jugadores simulados no compran huevos (para comparar con y sin mascotas).
+Simulate.petsEnabled = true
 
 export type PlayerResult = {
 	firstRebirthHours: number?, -- horas de juego (no de calendario) hasta el primer rebirth
@@ -17,6 +22,9 @@ export type PlayerResult = {
 	longestWaitMinutes: number, -- el mayor tramo jugando sin comprar nada ni hacer rebirth (todo el horizonte)
 	earlyWaitMinutes: number, -- lo mismo, pero solo hasta el 1er rebirth (o todo, si nunca llega)
 	runaway: boolean?, -- la economía se desbocó (crecimiento sin control)
+	eggs: number, -- huevos abiertos en todo el horizonte
+	petMultiplier: number, -- multiplicador de mascotas al final
+	petMultiplierAtFirstRebirth: number?,
 }
 
 -- Generador pseudoaleatorio con semilla propia (LCG de 32 bits): resultados reproducibles.
@@ -29,15 +37,63 @@ function Simulate.rng(seed: number): Rng
 	end
 end
 
+-- Cuánto sube de media el multiplicador de mascotas al abrir un huevo y equipar las mejores:
+-- con un hueco libre suma el bonus entero; si no, solo lo que mejore a la peor equipada.
+function Simulate.expectedEggBonus(pets: Pets.State): number
+	local worst = math.huge
+	for _, pet in pets.owned do
+		if Pets.isEquipped(pets, pet.id) then
+			worst = math.min(worst, (Pets.kind(pet.kind) :: Pets.Kind).bonus)
+		end
+	end
+	local freeSlot = #pets.equipped < Pets.MAX_EQUIPPED
+	local expected = 0
+	for _, entry in Pets.odds() do
+		local bonus = entry.kind.bonus
+		local delta = if freeSlot then bonus else math.max(0, bonus - worst)
+		expected += entry.percent / 100 * delta
+	end
+	return expected
+end
+
+-- Con el inventario lleno, suelta la mascota no equipada de menos bonus para hacer hueco.
+local function makeRoom(pets: Pets.State): Pets.State
+	if #pets.owned < Pets.MAX_OWNED then
+		return pets
+	end
+	local worstId: number?, worstBonus = nil, math.huge
+	for _, pet in pets.owned do
+		local bonus = (Pets.kind(pet.kind) :: Pets.Kind).bonus
+		if not Pets.isEquipped(pets, pet.id) and bonus < worstBonus then
+			worstId, worstBonus = pet.id, bonus
+		end
+	end
+	if worstId == nil then
+		return pets
+	end
+	return Pets.release(pets, worstId) or pets
+end
+
 function Simulate.player(arch: Archetypes.Archetype, horizonDays: number, rand: Rng): PlayerResult
 	local wallet = Economy.newWallet()
+	local pets = Pets.newState()
+	-- Solo cambian al abrir un huevo: se guardan para no recalcularlos en cada evento.
+	local petMultiplier = 1
+	local eggBonus = Simulate.expectedEggBonus(pets)
 	local efficiency = arch.efficiency[1] + (arch.efficiency[2] - arch.efficiency[1]) * rand()
 
 	local playtime = 0
 	local lastProgressAt = 0
 	local longestWait = 0
 	local earlyWait: number? = nil
-	local result: PlayerResult = { rebirths = 0, playHours = 0, longestWaitMinutes = 0, earlyWaitMinutes = 0 }
+	local result: PlayerResult = {
+		rebirths = 0,
+		playHours = 0,
+		longestWaitMinutes = 0,
+		earlyWaitMinutes = 0,
+		eggs = 0,
+		petMultiplier = 1,
+	}
 
 	local function progress()
 		longestWait = math.max(longestWait, playtime - lastProgressAt)
@@ -61,7 +117,7 @@ function Simulate.player(arch: Archetypes.Archetype, horizonDays: number, rand: 
 
 			-- Al volver, cobra las ganancias offline del tiempo que estuvo fuera.
 			if lastSessionEnd then
-				wallet = Economy.offlineEarnings(wallet, math.max(0, sessionStart - lastSessionEnd))
+				wallet = Economy.offlineEarnings(wallet, math.max(0, sessionStart - lastSessionEnd), petMultiplier)
 			end
 			lastSessionEnd = sessionStart + remaining
 
@@ -77,8 +133,15 @@ function Simulate.player(arch: Archetypes.Archetype, horizonDays: number, rand: 
 				local multiplier = Economy.incomeMultiplier(wallet)
 				local price = Economy.nextUpgradePrice(wallet)
 				local rebirthCost = Economy.rebirthCost(wallet)
-				local gainPerSecond = Economy.nextUpgradeIncome(wallet) * multiplier * efficiency
-				local wantsUpgrade = price / gainPerSecond <= arch.paybackLimitSeconds
+				local gainPerSecond = Economy.nextUpgradeIncome(wallet) * multiplier * petMultiplier * efficiency
+				local upgradePayback = price / gainPerSecond
+				local wantsUpgrade = upgradePayback <= arch.paybackLimitSeconds
+
+				-- Huevo: misma regla de amortización que una mejora, con la ganancia media esperada.
+				local eggPrice = Pets.eggPrice(pets)
+				local eggGain = Economy.baseIncomePerSecond(wallet) * multiplier * efficiency * eggBonus
+				local eggPayback = if eggGain > 0 then eggPrice / eggGain else math.huge
+				local wantsEgg = Simulate.petsEnabled and eggPayback <= arch.paybackLimitSeconds
 
 				if wallet.coins >= rebirthCost then
 					-- Estrategia: rebirth en cuanto se puede pagar.
@@ -86,16 +149,38 @@ function Simulate.player(arch: Archetypes.Archetype, horizonDays: number, rand: 
 						result.firstRebirthHours = playtime / 3600
 						result.firstRebirthDay = day
 						result.upgradesAtFirstRebirth = wallet.upgrades
+						result.petMultiplierAtFirstRebirth = petMultiplier
 						earlyWait = math.max(longestWait, playtime - lastProgressAt)
 					end
 					wallet = Economy.rebirth(wallet) :: Economy.Wallet
+					progress()
+				elseif
+					wantsEgg
+					and wallet.coins >= eggPrice
+					and (not wantsUpgrade or eggPayback < upgradePayback or wallet.coins < price)
+				then
+					-- Las mascotas no se pierden con el rebirth: abre el huevo y equipa las mejores.
+					local nextPets = Pets.hatch(makeRoom(pets), rand())
+					if nextPets then
+						wallet = Economy.buy(wallet, eggPrice) :: Economy.Wallet
+						pets = Pets.equipBest(nextPets)
+						petMultiplier = Pets.multiplier(pets)
+						eggBonus = Simulate.expectedEggBonus(pets)
+						result.eggs += 1
+					end
 					progress()
 				elseif wantsUpgrade and wallet.coins >= price then
 					wallet = Economy.buyUpgrade(wallet) :: Economy.Wallet
 					progress()
 				else
-					local goal = if wantsUpgrade then math.min(price, rebirthCost) else rebirthCost
-					local baseRate = Economy.baseIncomePerSecond(wallet) * efficiency
+					local goal = rebirthCost
+					if wantsUpgrade then
+						goal = math.min(goal, price)
+					end
+					if wantsEgg then
+						goal = math.min(goal, eggPrice)
+					end
+					local baseRate = Economy.baseIncomePerSecond(wallet) * efficiency * petMultiplier
 					-- +1 s de margen para que el redondeo hacia abajo de earn() nunca se quede corto
 					local needed = (goal - wallet.coins) / (baseRate * multiplier) + 1
 					local step = math.min(needed, remaining)
@@ -114,6 +199,7 @@ function Simulate.player(arch: Archetypes.Archetype, horizonDays: number, rand: 
 	result.playHours = playtime / 3600
 	result.longestWaitMinutes = longestWait / 60
 	result.earlyWaitMinutes = (earlyWait or longestWait) / 60
+	result.petMultiplier = petMultiplier
 	return result
 end
 
@@ -130,6 +216,10 @@ export type Summary = {
 	longestWaitMinutesP90: number,
 	earlyWaitMinutesP50: number,
 	runawayPct: number, -- % de jugadores cuya economía se desbocó
+	eggsP50: number,
+	petMultiplierP50: number, -- multiplicador de mascotas al final del horizonte
+	petMultiplierP90: number,
+	petMultiplierAtFirstRebirthP50: number?,
 }
 
 local function percentile(values: { number }, p: number): number?
@@ -144,6 +234,7 @@ end
 function Simulate.archetype(arch: Archetypes.Archetype, players: number, horizonDays: number, seed: number): Summary
 	local rand = Simulate.rng(seed)
 	local firstHours, firstDays, upgrades, rebirths, play, waits, earlyWaits = {}, {}, {}, {}, {}, {}, {}
+	local eggs, petMults, petMultsAtRebirth = {}, {}, {}
 	local runaways = 0
 
 	for _ = 1, players do
@@ -155,11 +246,14 @@ function Simulate.archetype(arch: Archetypes.Archetype, players: number, horizon
 			table.insert(firstHours, r.firstRebirthHours)
 			table.insert(firstDays, r.firstRebirthDay :: number)
 			table.insert(upgrades, r.upgradesAtFirstRebirth :: number)
+			table.insert(petMultsAtRebirth, r.petMultiplierAtFirstRebirth :: number)
 		end
 		table.insert(rebirths, r.rebirths)
 		table.insert(play, r.playHours)
 		table.insert(waits, r.longestWaitMinutes)
 		table.insert(earlyWaits, r.earlyWaitMinutes)
+		table.insert(eggs, r.eggs)
+		table.insert(petMults, r.petMultiplier)
 	end
 
 	return {
@@ -179,6 +273,10 @@ function Simulate.archetype(arch: Archetypes.Archetype, players: number, horizon
 		longestWaitMinutesP90 = percentile(waits, 0.9) :: number,
 		earlyWaitMinutesP50 = percentile(earlyWaits, 0.5) :: number,
 		runawayPct = runaways / players * 100,
+		eggsP50 = percentile(eggs, 0.5) :: number,
+		petMultiplierP50 = percentile(petMults, 0.5) :: number,
+		petMultiplierP90 = percentile(petMults, 0.9) :: number,
+		petMultiplierAtFirstRebirthP50 = percentile(petMultsAtRebirth, 0.5),
 	}
 end
 

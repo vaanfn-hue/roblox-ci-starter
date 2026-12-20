@@ -84,7 +84,7 @@ hacia el coste y el multiplicador actual → siguiente (x1 → x1.5). Tecla **R*
 
 Botón azul a la izquierda (tecla **P**, cruceta arriba del mando) que abre el panel de mascotas.
 
-- **Huevos** a cambio de monedas: el primero cuesta 1K y cada uno sube un 10 %. Las
+- **Huevos** a cambio de monedas: el primero cuesta 1M y cada uno sube un 30 % (valores elegidos con el simulador). Las
   probabilidades se muestran en el panel: Perro 60 % (+5 %), Gato 25 % (+10 %), Zorro 10 % (+25 %),
   Búho 4 % (+50 %), Dragón 1 % (+100 %).
 - Hasta **3 equipadas**; sus bonus se suman y multiplican los ingresos pasivos y offline

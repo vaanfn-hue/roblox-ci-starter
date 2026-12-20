@@ -78,6 +78,34 @@ local Targets: { Target } = {
 		max = 50,
 		why = "si se disparan, la economía está inflada y el contenido se agota",
 	},
+	-- ===== Mascotas =====
+	{
+		archetype = "regular",
+		label = "multiplicador de mascotas en el 1er rebirth (p50)",
+		get = function(s)
+			return s.petMultiplierAtFirstRebirthP50
+		end,
+		max = 1.5,
+		why = "las mascotas ayudan, pero el gran salto del principio tiene que seguir siendo el rebirth",
+	},
+	{
+		archetype = "hardcore",
+		label = "multiplicador de mascotas al final (p50)",
+		get = function(s)
+			return s.petMultiplierP50
+		end,
+		max = 3,
+		why = "si en un mes ya tienen las mejores mascotas, no queda nada que perseguir",
+	},
+	{
+		archetype = "casual",
+		label = "huevos abiertos en el horizonte (p50)",
+		get = function(s)
+			return s.eggsP50
+		end,
+		min = 5,
+		why = "los casuales también tienen que llegar a disfrutar de las mascotas",
+	},
 }
 
 export type Check = { target: Target, value: number?, ok: boolean }
