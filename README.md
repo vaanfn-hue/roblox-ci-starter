@@ -70,6 +70,16 @@ Un botón abajo en el centro muestra la siguiente mejora, cuánto ingreso añade
 - Límite anti-spam por jugador (`src/server/RateLimit.luau`): ráfagas de 10 compras, 8/s sostenidas.
 - Los números grandes se muestran abreviados (`src/shared/Format.luau`: 1.23K, 2.5M…).
 
+### Rebirth
+
+Botón a la derecha de la pantalla (en móvil no tapa el botón de saltar), con barra de progreso
+hacia el coste y el multiplicador actual → siguiente (x1 → x1.5). Tecla **R** o botón **Y** del mando.
+
+- Como reinicia monedas y mejoras, pide **confirmación**: la primera pulsación lo pone en naranja
+  ("¿Seguro?") y solo la segunda, en menos de 3 s, lo hace.
+- Validado en el servidor (`ReplicatedStorage.Remotes.Rebirth`) con el mismo límite anti-spam que la tienda.
+- Coste: 100M el primero, x3 cada siguiente; cada rebirth da +50 % de ingresos (`Economy.luau`).
+
 ## Simulador de economía
 
 Simula miles de jugadores durante 30 días usando el `Economy.luau` **real** del juego, así que

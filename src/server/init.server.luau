@@ -7,6 +7,7 @@ local PlayerStore = require(script.PlayerStore)
 local RateLimit = require(script.RateLimit)
 
 local buyUpgradeRemote = ReplicatedStorage.Remotes.BuyUpgrade :: RemoteFunction
+local rebirthRemote = ReplicatedStorage.Remotes.Rebirth :: RemoteFunction
 
 -- La cartera vive SOLO en el servidor: el cliente nunca decide cuánto dinero tiene.
 
@@ -47,13 +48,14 @@ PlayerStore.start({
 	end,
 })
 
--- Compra de mejoras. El cliente solo PIDE comprar: el servidor comprueba el dinero y el precio
+-- Compras (mejoras y rebirth). El cliente solo PIDE: el servidor comprueba el dinero y el precio
 -- con su propia copia de la cartera, así que un cliente modificado no puede hacer trampas.
 type BuyResult = { ok: boolean, reason: ("dinero" | "cargando" | "espera")? }
 
-local purchaseLimiter = RateLimit.new(10, 8) -- ráfagas de 10 compras, 8/s sostenidas
+local purchaseLimiter = RateLimit.new(10, 8) -- ráfagas de 10 peticiones, 8/s sostenidas
 
-buyUpgradeRemote.OnServerInvoke = function(player: Player): BuyResult
+-- `transform` devuelve la nueva cartera, o nil si no hay dinero suficiente.
+local function handlePurchase(player: Player, transform: (Economy.Wallet) -> Economy.Wallet?): BuyResult
 	if not purchaseLimiter:allow(player.UserId, os.clock()) then
 		return { ok = false, reason = "espera" }
 	end
@@ -61,13 +63,26 @@ buyUpgradeRemote.OnServerInvoke = function(player: Player): BuyResult
 	if profile == nil then
 		return { ok = false, reason = "cargando" }
 	end
-	local nextWallet = Economy.buyUpgrade(profile.data.wallet)
+	local nextWallet = transform(profile.data.wallet)
 	if nextWallet == nil then
 		return { ok = false, reason = "dinero" }
 	end
 	profile.data.wallet = nextWallet
 	refreshLeaderstats(player, nextWallet)
 	return { ok = true }
+end
+
+buyUpgradeRemote.OnServerInvoke = function(player: Player): BuyResult
+	return handlePurchase(player, Economy.buyUpgrade)
+end
+
+rebirthRemote.OnServerInvoke = function(player: Player): BuyResult
+	local result = handlePurchase(player, Economy.rebirth)
+	if result.ok then
+		local profile = PlayerStore.get(player)
+		print(`[Server] {player.Name} hizo rebirth (total: {profile and profile.data.wallet.rebirths})`)
+	end
+	return result
 end
 
 Players.PlayerRemoving:Connect(function(player)

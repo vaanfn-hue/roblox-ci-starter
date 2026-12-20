@@ -51,4 +51,15 @@ function Format.number(n: number): string
 	return text .. SUFFIXES[index]
 end
 
+-- Número pequeño con decimales, sin ceros sobrantes: 1.5 → "1.5", 2 → "2", 1.255 → "1.25".
+-- Para multiplicadores; para cantidades grandes usa Format.number.
+function Format.decimal(n: number, maxDecimals: number): string
+	if n ~= n then
+		return "0"
+	end
+	local factor = 10 ^ maxDecimals
+	local truncated = math.floor(n * factor + 1e-9) / factor
+	return trimZeros(string.format(`%.{maxDecimals}f`, truncated))
+end
+
 return Format

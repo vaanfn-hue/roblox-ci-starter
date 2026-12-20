@@ -112,4 +112,13 @@ function Economy.rebirth(wallet: Wallet): Wallet?
 	return { coins = 0, upgrades = 0, rebirths = wallet.rebirths + 1 }
 end
 
+-- Progreso hacia el siguiente rebirth, de 0 a 1 (para barras de progreso).
+function Economy.rebirthProgress(wallet: Wallet): number
+	local cost = Economy.rebirthCost(wallet)
+	if cost <= 0 then
+		return 1
+	end
+	return math.clamp(wallet.coins / cost, 0, 1)
+end
+
 return Economy

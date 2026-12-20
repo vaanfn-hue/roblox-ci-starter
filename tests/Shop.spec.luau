@@ -2,6 +2,7 @@
 local Test = require("./lib/Test")
 local RateLimit = require("../src/server/RateLimit")
 local Format = require("../src/shared/Format")
+local Economy = require("../src/shared/Economy")
 
 local describe, it, expect = Test.describe, Test.it, Test.expect
 
@@ -52,6 +53,41 @@ describe("RateLimit", function()
 		limiter:allow("p", 0)
 		limiter:forget("p")
 		expect(limiter:allow("p", 0)).toBe(true)
+	end)
+end)
+
+describe("Rebirth", function()
+	local cost = Economy.REBIRTH_COST
+
+	it("el progreso va de 0 a 1 y no se pasa", function()
+		expect(Economy.rebirthProgress({ coins = 0, upgrades = 0, rebirths = 0 })).toBe(0)
+		expect(Economy.rebirthProgress({ coins = cost / 2, upgrades = 0, rebirths = 0 })).toBe(0.5)
+		expect(Economy.rebirthProgress({ coins = cost * 5, upgrades = 0, rebirths = 0 })).toBe(1)
+	end)
+
+	it("el progreso usa el coste del siguiente rebirth", function()
+		local w = { coins = cost, upgrades = 0, rebirths = 1 }
+		expect(Economy.rebirthProgress(w)).toBe(1 / Economy.REBIRTH_COST_GROWTH)
+	end)
+
+	it("sin dinero suficiente no hay rebirth", function()
+		expect(Economy.rebirth({ coins = cost - 1, upgrades = 50, rebirths = 0 })).toBeNil()
+	end)
+
+	it("reinicia monedas y mejoras y sube el multiplicador", function()
+		local w = Economy.rebirth({ coins = cost + 123, upgrades = 50, rebirths = 0 }) :: Economy.Wallet
+		expect(w).toEqual({ coins = 0, upgrades = 0, rebirths = 1 })
+		expect(Economy.incomeMultiplier(w)).toBe(1 + Economy.REBIRTH_BONUS)
+	end)
+end)
+
+describe("Format.decimal", function()
+	it("muestra decimales sin ceros sobrantes", function()
+		expect(Format.decimal(1, 2)).toBe("1")
+		expect(Format.decimal(1.5, 2)).toBe("1.5")
+		expect(Format.decimal(2.25, 2)).toBe("2.25")
+		expect(Format.decimal(1.259, 2)).toBe("1.25")
+		expect(Format.decimal(0 / 0, 2)).toBe("0")
 	end)
 end)
 

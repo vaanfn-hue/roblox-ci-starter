@@ -38,6 +38,9 @@
         "$className": "Folder",
         "BuyUpgrade": {
           "$className": "RemoteFunction"
+        },
+        "Rebirth": {
+          "$className": "RemoteFunction"
         }
       }
     },
