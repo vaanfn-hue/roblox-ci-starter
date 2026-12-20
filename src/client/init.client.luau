@@ -11,6 +11,7 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local PetsUI = require(script.PetsUI)
 local PetWorld = require(script.PetWorld)
+local ZonesClient = require(script.ZonesClient)
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -187,9 +188,11 @@ local function refresh()
 
 	local price = Economy.nextUpgradePrice(w)
 	local petMultiplier = player:GetAttribute("PetMultiplier")
+	local zoneMultiplier = player:GetAttribute("ZoneMultiplier")
 	local gain = Economy.nextUpgradeIncome(w)
 		* Economy.incomeMultiplier(w)
 		* (if type(petMultiplier) == "number" then petMultiplier else 1)
+		* (if type(zoneMultiplier) == "number" then zoneMultiplier else 1)
 	local gainText = if gain < 100 then Format.decimal(gain, 1) else Format.number(gain)
 	upgrade.title.Text = `Mejora {w.upgrades + 1}  ·  +{gainText}/s`
 	upgrade.detail.Text = `{Format.number(price)} monedas`
@@ -219,12 +222,16 @@ coinsValue.Changed:Connect(refresh)
 upgradesValue.Changed:Connect(refresh)
 rebirthsValue.Changed:Connect(refresh)
 player:GetAttributeChangedSignal("PetMultiplier"):Connect(refresh)
+player:GetAttributeChangedSignal("ZoneMultiplier"):Connect(refresh)
 refresh()
 
 -- ===== Mascotas =====
 
 -- Las mascotas equipadas de todos los jugadores, en 3D siguiendo a su dueño.
 PetWorld.start()
+
+-- Zonas: barrera, cartel, indicador de zona y mensajes del servidor.
+ZonesClient.start(gui)
 
 local petsPanel = PetsUI.mount(gui, {
 	coins = coinsValue,

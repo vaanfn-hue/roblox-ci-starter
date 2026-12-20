@@ -102,6 +102,23 @@ Botón azul a la izquierda (tecla **P**, cruceta arriba del mando) que abre el p
 > Roblox obliga a mostrar las probabilidades (ya se hace) y a comprobar con `PolicyService`
 > (`ArePaidRandomItemsRestricted`) si el jugador puede comprarlos en su país.
 
+### Zonas
+
+Al este del spawn está el **Bosque**, cerrado por una barrera verde. Acércate al cartel y
+mantén **F** (botón **B** del mando, o toca el aviso en el móvil) para desbloquearlo.
+
+- Cuesta **1B monedas** una sola vez (precio elegido con el simulador) y se conserva al hacer rebirth.
+- Mientras estás dentro ganas **x2** (arriba aparece "Bosque · ingresos x2"). Las ganancias
+  offline no llevan el bonus de zona.
+- El servidor cobra, comprueba que estás junto al cartel y guarda el desbloqueo (formato de
+  guardado v3; los datos v2 se migran solos). El bonus solo se da si el personaje está dentro
+  de una zona **pagada**: cruzar la barrera con trampas no da nada.
+- La barrera es sólida en el servidor; cada cliente la abre solo para su jugador si la ha pagado.
+- Lógica pura y testeada en `src/shared/Zones.luau` (límites, desbloqueo, multiplicador); las
+  piezas del mapa están en `default.project.json` (`Workspace.Zones.Bosque`) y un test comprueba
+  que coinciden con los límites del código. Para añadir otra zona: una entrada en `Zones.LIST`,
+  sus piezas en el proyecto y otra pasada del simulador.
+
 ## Simulador de economía
 
 Simula miles de jugadores durante 30 días usando el `Economy.luau` **real** del juego, así que
@@ -112,6 +129,8 @@ lune run sim/run.luau                     # informe por perfil de jugador
 lune run sim/run.luau --check             # además falla si no se cumplen los objetivos (lo usa el CI)
 lune run sim/run.luau --players 5000 --days 14 --seed 7
 lune run sim/run.luau --set OFFLINE_RATE=0.1   # prueba un valor sin editar Economy.luau
+lune run sim/run.luau --set ZONE_PRICE=3e9     # precio de la zona (también ZONE_BONUS)
+lune run sim/run.luau --sin-zonas              # compara sin zonas (o --sin-mascotas)
 lune run sim/sweep.luau                   # prueba cientos de combinaciones y lista las mejores
 ```
 

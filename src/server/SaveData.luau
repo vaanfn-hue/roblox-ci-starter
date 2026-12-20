@@ -5,7 +5,7 @@
 
 local SaveData = {}
 
-SaveData.VERSION = 2
+SaveData.VERSION = 3
 -- Si un servidor no renueva su bloqueo en este tiempo (se cayó), otro puede quitárselo.
 -- Debe ser bastante mayor que el intervalo de autoguardado de PlayerStore (180 s).
 SaveData.LOCK_EXPIRY_SECONDS = 600
@@ -18,6 +18,8 @@ export type Data = {
 	-- Bloque de mascotas. SaveData solo lo guarda y lo copia; quien lo valida es Pets.sanitize
 	-- (en src/shared, que este módulo no puede requerir igual en Lune y en Roblox).
 	pets: any,
+	-- Zonas desbloqueadas. Igual que las mascotas: aquí solo se guarda; valida Zones.sanitize.
+	zones: any,
 	lastSeen: number?, -- os.time() del último guardado: sirve para las ganancias offline
 }
 
@@ -42,6 +44,7 @@ function SaveData.default(): Data
 		version = SaveData.VERSION,
 		wallet = { coins = 0, upgrades = 0, rebirths = 0 },
 		pets = nil,
+		zones = nil,
 		lastSeen = nil,
 	}
 end
@@ -82,6 +85,10 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	-- v1 → v2: llegan las mascotas (estado vacío; Pets.sanitize lo completa)
 	[1] = function(old)
 		return { version = 2, wallet = old.wallet, pets = nil, lastSeen = old.lastSeen }
+	end,
+	-- v2 → v3: llegan las zonas (ninguna desbloqueada; se conservan las mascotas)
+	[2] = function(old)
+		return { version = 3, wallet = old.wallet, pets = old.pets, zones = nil, lastSeen = old.lastSeen }
 	end,
 }
 
@@ -131,11 +138,15 @@ function SaveData.sanitize(raw: any): (Data?, LoadStatus)
 	if current.pets ~= nil and type(current.pets) ~= "table" then
 		status = "repaired"
 	end
+	if current.zones ~= nil and type(current.zones) ~= "table" then
+		status = "repaired"
+	end
 
 	return {
 		version = SaveData.VERSION,
 		wallet = { coins = coins, upgrades = upgrades, rebirths = rebirths },
 		pets = if type(current.pets) == "table" then deepCopy(current.pets) else nil,
+		zones = if type(current.zones) == "table" then deepCopy(current.zones) else nil,
 		lastSeen = lastSeen,
 	},
 		status
@@ -187,6 +198,7 @@ function SaveData.commit(current: any, lockId: string, now: number, data: Data, 
 		version = data.version,
 		wallet = table.clone(data.wallet),
 		pets = deepCopy(data.pets),
+		zones = deepCopy(data.zones),
 		lastSeen = now,
 		_lock = if release then nil else { id = lockId, at = now },
 	},

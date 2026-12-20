@@ -28,6 +28,233 @@
           "TopSurface": "Smooth",
           "BottomSurface": "Smooth"
         }
+      },
+      "Zones": {
+        "$className": "Folder",
+        "Bosque": {
+          "$className": "Model",
+          "Floor": {
+            "$className": "Part",
+            "$properties": {
+              "Anchored": true,
+              "Locked": true,
+              "Size": [200, 16, 200],
+              "Position": [356, -8, 0],
+              "Material": "LeafyGrass",
+              "Color": [0.2, 0.42, 0.2],
+              "TopSurface": "Smooth",
+              "BottomSurface": "Smooth"
+            }
+          },
+          "Barrier": {
+            "$className": "Part",
+            "$properties": {
+              "Anchored": true,
+              "Locked": true,
+              "Size": [2, 40, 200],
+              "Position": [256, 20, 0],
+              "Material": "ForceField",
+              "Color": [0.3, 0.9, 0.6],
+              "Transparency": 0.2,
+              "CastShadow": false
+            },
+            "PromptPoint": {
+              "$className": "Attachment",
+              "$properties": {
+                "Position": [-3, -17, 0]
+              }
+            }
+          },
+          "WallLeft": {
+            "$className": "Part",
+            "$properties": {
+              "Anchored": true,
+              "Locked": true,
+              "Size": [200, 40, 2],
+              "Position": [356, 20, -101],
+              "Transparency": 1,
+              "CastShadow": false
+            }
+          },
+          "WallRight": {
+            "$className": "Part",
+            "$properties": {
+              "Anchored": true,
+              "Locked": true,
+              "Size": [200, 40, 2],
+              "Position": [356, 20, 101],
+              "Transparency": 1,
+              "CastShadow": false
+            }
+          },
+          "WallEnd": {
+            "$className": "Part",
+            "$properties": {
+              "Anchored": true,
+              "Locked": true,
+              "Size": [2, 40, 204],
+              "Position": [457, 20, 0],
+              "Transparency": 1,
+              "CastShadow": false
+            }
+          },
+          "Tree1": {
+            "$className": "Model",
+            "Trunk": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "Locked": true,
+                "Size": [1.6, 8, 1.6],
+                "Position": [300, 4, -50],
+                "Material": "Wood",
+                "Color": [0.42, 0.28, 0.16]
+              }
+            },
+            "Leaves": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "Locked": true,
+                "Shape": "Ball",
+                "Size": [8, 8, 8],
+                "Position": [300, 10, -50],
+                "Material": "Grass",
+                "Color": [0.16, 0.5, 0.22]
+              }
+            }
+          },
+          "Tree2": {
+            "$className": "Model",
+            "Trunk": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "Locked": true,
+                "Size": [1.6, 8, 1.6],
+                "Position": [330, 4, 60],
+                "Material": "Wood",
+                "Color": [0.42, 0.28, 0.16]
+              }
+            },
+            "Leaves": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "Locked": true,
+                "Shape": "Ball",
+                "Size": [8, 8, 8],
+                "Position": [330, 10, 60],
+                "Material": "Grass",
+                "Color": [0.16, 0.5, 0.22]
+              }
+            }
+          },
+          "Tree3": {
+            "$className": "Model",
+            "Trunk": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "Locked": true,
+                "Size": [1.6, 8, 1.6],
+                "Position": [380, 4, -20],
+                "Material": "Wood",
+                "Color": [0.42, 0.28, 0.16]
+              }
+            },
+            "Leaves": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "Locked": true,
+                "Shape": "Ball",
+                "Size": [8, 8, 8],
+                "Position": [380, 10, -20],
+                "Material": "Grass",
+                "Color": [0.16, 0.5, 0.22]
+              }
+            }
+          },
+          "Tree4": {
+            "$className": "Model",
+            "Trunk": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "Locked": true,
+                "Size": [1.6, 8, 1.6],
+                "Position": [420, 4, 70],
+                "Material": "Wood",
+                "Color": [0.42, 0.28, 0.16]
+              }
+            },
+            "Leaves": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "Locked": true,
+                "Shape": "Ball",
+                "Size": [8, 8, 8],
+                "Position": [420, 10, 70],
+                "Material": "Grass",
+                "Color": [0.16, 0.5, 0.22]
+              }
+            }
+          },
+          "Tree5": {
+            "$className": "Model",
+            "Trunk": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "Locked": true,
+                "Size": [1.6, 8, 1.6],
+                "Position": [410, 4, -70],
+                "Material": "Wood",
+                "Color": [0.42, 0.28, 0.16]
+              }
+            },
+            "Leaves": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "Locked": true,
+                "Shape": "Ball",
+                "Size": [8, 8, 8],
+                "Position": [410, 10, -70],
+                "Material": "Grass",
+                "Color": [0.16, 0.5, 0.22]
+              }
+            }
+          },
+          "Tree6": {
+            "$className": "Model",
+            "Trunk": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "Locked": true,
+                "Size": [1.6, 8, 1.6],
+                "Position": [440, 4, 0],
+                "Material": "Wood",
+                "Color": [0.42, 0.28, 0.16]
+              }
+            },
+            "Leaves": {
+              "$className": "Part",
+              "$properties": {
+                "Anchored": true,
+                "Locked": true,
+                "Shape": "Ball",
+                "Size": [8, 8, 8],
+                "Position": [440, 10, 0],
+                "Material": "Grass",
+                "Color": [0.16, 0.5, 0.22]
+              }
+            }
+          }
+        }
       }
     },
     "ReplicatedStorage": {
@@ -44,6 +271,9 @@
         },
         "Pets": {
           "$className": "RemoteFunction"
+        },
+        "Notify": {
+          "$className": "RemoteEvent"
         }
       }
     },

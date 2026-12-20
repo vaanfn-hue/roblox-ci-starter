@@ -106,6 +106,26 @@ local Targets: { Target } = {
 		min = 5,
 		why = "los casuales también tienen que llegar a disfrutar de las mascotas",
 	},
+	-- ===== Zonas =====
+	{
+		archetype = "regular",
+		label = "horas hasta desbloquear la zona (p50)",
+		get = function(s)
+			return s.zoneUnlockHoursP50
+		end,
+		min = 1,
+		max = 5,
+		why = "ni regalada en la primera sesión ni inalcanzable: es una meta de las primeras tardes",
+	},
+	{
+		archetype = "casual",
+		label = "% que desbloquea la zona en el horizonte",
+		get = function(s)
+			return s.zoneUnlockedPct
+		end,
+		min = 50,
+		why = "la mayoría de casuales tiene que llegar a ver la zona nueva",
+	},
 }
 
 export type Check = { target: Target, value: number?, ok: boolean }

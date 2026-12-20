@@ -103,6 +103,31 @@ describe("SaveData", function()
 			expect((data :: SaveData.Data).pets).toBeNil()
 		end)
 
+		it("migra la versión 2 conservando las mascotas y sin zonas", function()
+			local pets = { owned = { { id = 1, kind = "gato" } }, equipped = { 1 }, nextId = 2, hatched = 1 }
+			local data, status = SaveData.sanitize({
+				version = 2,
+				wallet = { coins = 10, upgrades = 1, rebirths = 0 },
+				pets = pets,
+				lastSeen = NOW,
+			})
+			expect(status).toBe("migrated")
+			expect((data :: SaveData.Data).pets).toEqual(pets)
+			expect((data :: SaveData.Data).zones).toBeNil()
+		end)
+
+		it("conserva las zonas y descarta las que no son una tabla", function()
+			local raw = stored(5)
+			raw.zones = { unlocked = { "bosque" } }
+			local data = SaveData.sanitize(raw) :: SaveData.Data
+			expect(data.zones).toEqual(raw.zones)
+
+			raw.zones = 7
+			local broken, status = SaveData.sanitize(raw)
+			expect(status).toBe("repaired")
+			expect((broken :: SaveData.Data).zones).toBeNil()
+		end)
+
 		it("no toca datos de una versión más nueva del juego", function()
 			local data, status = SaveData.sanitize({ version = SaveData.VERSION + 1, wallet = {} })
 			expect(status).toBe("newer")
@@ -224,6 +249,17 @@ describe("SaveData", function()
 			local value = SaveData.commit(stored(0, { id = "srv-A", at = NOW }), "srv-A", NOW, withPets, true)
 			local loaded = SaveData.sanitize(value) :: SaveData.Data
 			expect(loaded.pets).toEqual(withPets.pets)
+		end)
+
+		it("las zonas se guardan y se vuelven a cargar igual", function()
+			local withZones: SaveData.Data = {
+				version = SaveData.VERSION,
+				wallet = { coins = 1, upgrades = 0, rebirths = 0 },
+				zones = { unlocked = { "bosque" } },
+			}
+			local value = SaveData.commit(stored(0, { id = "srv-A", at = NOW }), "srv-A", NOW, withZones, true)
+			local loaded = SaveData.sanitize(value) :: SaveData.Data
+			expect(loaded.zones).toEqual(withZones.zones)
 		end)
 	end)
 end)

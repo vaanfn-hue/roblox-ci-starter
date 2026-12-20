@@ -6,6 +6,8 @@
 --   lune run sim/run.luau --set OFFLINE_RATE=0.1 --set OFFLINE_CAP_HOURS=4   prueba valores sin editar
 --   lune run sim/run.luau --set EGG_PRICE=5000  (también vale para los valores de Pets.luau)
 --   lune run sim/run.luau --sin-mascotas        los jugadores no compran huevos (para comparar)
+--   lune run sim/run.luau --sin-zonas           no desbloquean zonas
+--   lune run sim/run.luau --set ZONE_PRICE=5e9  precio de la primera zona
 local process = require("@lune/process")
 
 local Archetypes = require("./Archetypes")
@@ -13,6 +15,7 @@ local Simulate = require("./Simulate")
 local Targets = require("./Targets")
 local Economy = require("../src/shared/Economy")
 local Pets = require("../src/shared/Pets")
+local Zones = require("../src/shared/Zones")
 
 local options = { check = false, players = 2000, days = 30, seed = 42 }
 local i = 1
@@ -22,11 +25,19 @@ while i <= #process.args do
 		options.check = true
 	elseif arg == "--sin-mascotas" then
 		Simulate.petsEnabled = false
+	elseif arg == "--sin-zonas" then
+		Simulate.zonesEnabled = false
 	elseif arg == "--set" then
 		-- Prueba un valor sin tocar el código:  --set OFFLINE_RATE=0.1  o  --set EGG_PRICE=5000
 		local key, raw = string.match(process.args[i + 1] or "", "^([%u_]+)=(.+)$")
 		local value = tonumber(raw)
 		assert(key and value, "--set necesita CLAVE=número, p. ej. --set OFFLINE_RATE=0.1")
+		if key == "ZONE_PRICE" or key == "ZONE_BONUS" then
+			local zone: any = Zones.LIST[1]
+			zone[if key == "ZONE_PRICE" then "price" else "bonus"] = value
+			i += 2
+			continue
+		end
 		local target: any = if type((Economy :: any)[key]) == "number"
 			then Economy
 			elseif type((Pets :: any)[key]) == "number" then Pets
@@ -66,6 +77,11 @@ print(
 		then `Mascotas: huevo {Pets.EGG_PRICE} (x{Pets.EGG_PRICE_GROWTH} cada uno), hasta {Pets.MAX_EQUIPPED} equipadas`
 		else "Mascotas: desactivadas (--sin-mascotas)"
 )
+print(
+	if Simulate.zonesEnabled
+		then `Zona: {Zones.LIST[1].name} {Zones.LIST[1].price} monedas, x{Zones.LIST[1].bonus} dentro`
+		else "Zonas: desactivadas (--sin-zonas)"
+)
 print(`Simulación: {options.players} jugadores por perfil, {options.days} días, semilla {options.seed}`)
 print("Columnas = mediana (p50) salvo indicación. 'muro' = mayor tramo jugando sin comprar nada.\n")
 
@@ -81,8 +97,9 @@ local header = {
 	"muro total",
 	"huevos",
 	"mascotas x (1er reb / final / p90)",
+	"zona: % / h p50",
 }
-local widths = { 10, 10, 26, 8, 8, 9, 14, 17, 11, 7, 34 }
+local widths = { 10, 10, 26, 8, 8, 9, 14, 17, 11, 7, 36, 16 }
 local line = ""
 for c, h in header do
 	line ..= pad(h, widths[c])
@@ -106,6 +123,7 @@ for index, arch in Archetypes do
 		fmt(s.longestWaitMinutesP50, 0) .. " min",
 		fmt(s.eggsP50, 0),
 		`{fmt(s.petMultiplierAtFirstRebirthP50, 2)} / {fmt(s.petMultiplierP50, 2)} / {fmt(s.petMultiplierP90, 2)}`,
+		`{fmt(s.zoneUnlockedPct, 0)}% / {fmt(s.zoneUnlockHoursP50)}`,
 	}
 	local row = ""
 	for c, cell in cells do
