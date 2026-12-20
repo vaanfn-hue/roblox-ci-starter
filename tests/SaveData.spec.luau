@@ -1,0 +1,188 @@
+--!strict
+local Test = require("./lib/Test")
+local SaveData = require("../src/server/SaveData")
+
+local describe, it, expect = Test.describe, Test.it, Test.expect
+
+local NOW = 1_800_000_000
+local EXPIRY = SaveData.LOCK_EXPIRY_SECONDS
+
+local function stored(coins: number, lock: SaveData.Lock?): any
+	return {
+		version = SaveData.VERSION,
+		wallet = { coins = coins, upgrades = 2, rebirths = 1 },
+		lastSeen = NOW - 100,
+		_lock = lock,
+	}
+end
+
+describe("SaveData", function()
+	describe("sanitize", function()
+		it("sin datos es un jugador nuevo", function()
+			local data, status = SaveData.sanitize(nil)
+			expect(status).toBe("new")
+			expect(data).toEqual(SaveData.default())
+		end)
+
+		it("una clave que solo tiene el bloqueo también es un jugador nuevo", function()
+			local _, status = SaveData.sanitize({ _lock = { id = "a", at = NOW } })
+			expect(status).toBe("new")
+		end)
+
+		it("datos válidos pasan sin cambios (y sin el bloqueo)", function()
+			local data, status = SaveData.sanitize(stored(500, { id = "a", at = NOW }))
+			expect(status).toBe("ok")
+			expect(data).toEqual({
+				version = SaveData.VERSION,
+				wallet = { coins = 500, upgrades = 2, rebirths = 1 },
+				lastSeen = NOW - 100,
+			})
+		end)
+
+		it("repara valores corruptos en vez de fallar", function()
+			local nan = 0 / 0
+			local data, status = SaveData.sanitize({
+				version = 1,
+				wallet = { coins = -50, upgrades = 3.7, rebirths = nan },
+				lastSeen = "ayer",
+			})
+			expect(status).toBe("repaired")
+			expect(data).toEqual({ version = 1, wallet = { coins = 0, upgrades = 3, rebirths = 0 } })
+		end)
+
+		it("repara un valor que ni siquiera es una tabla", function()
+			local data, status = SaveData.sanitize("basura")
+			expect(status).toBe("repaired")
+			expect(data).toEqual(SaveData.default())
+		end)
+
+		it("repara infinito", function()
+			local data = SaveData.sanitize({ version = 1, wallet = { coins = math.huge, upgrades = 0, rebirths = 0 } })
+			expect((data :: SaveData.Data).wallet.coins).toBe(0)
+		end)
+
+		it("migra el formato antiguo sin versión", function()
+			local data, status = SaveData.sanitize({ coins = 70, upgrades = 4, rebirths = 2, lastSeen = NOW })
+			expect(status).toBe("migrated")
+			expect(data).toEqual({
+				version = 1,
+				wallet = { coins = 70, upgrades = 4, rebirths = 2 },
+				lastSeen = NOW,
+			})
+		end)
+
+		it("no toca datos de una versión más nueva del juego", function()
+			local data, status = SaveData.sanitize({ version = SaveData.VERSION + 1, wallet = {} })
+			expect(status).toBe("newer")
+			expect(data).toBeNil()
+		end)
+	end)
+
+	describe("secondsAway", function()
+		it("sin lastSeen no hay tiempo fuera", function()
+			expect(SaveData.secondsAway(nil, NOW)).toBe(0)
+		end)
+
+		it("cuenta los segundos desde el último guardado", function()
+			expect(SaveData.secondsAway(NOW - 3600, NOW)).toBe(3600)
+		end)
+
+		it("nunca es negativo aunque los relojes estén desfasados", function()
+			expect(SaveData.secondsAway(NOW + 30, NOW)).toBe(0)
+		end)
+	end)
+
+	describe("acquire", function()
+		it("bloquea una clave vacía (jugador nuevo)", function()
+			local value, status = SaveData.acquire(nil, "srv-A", NOW)
+			expect(status).toBe("ok")
+			expect(value).toEqual({ _lock = { id = "srv-A", at = NOW } })
+		end)
+
+		it("conserva los datos y añade el bloqueo", function()
+			local value = SaveData.acquire(stored(500), "srv-A", NOW) :: any
+			expect(value.wallet.coins).toBe(500)
+			expect(value._lock).toEqual({ id = "srv-A", at = NOW })
+		end)
+
+		it("no modifica la tabla original", function()
+			local original = stored(500)
+			SaveData.acquire(original, "srv-A", NOW)
+			expect(original._lock).toBeNil()
+		end)
+
+		it("rechaza si otro servidor tiene un bloqueo vigente", function()
+			local value, status = SaveData.acquire(stored(500, { id = "srv-B", at = NOW - 10 }), "srv-A", NOW)
+			expect(status).toBe("locked")
+			expect(value).toBeNil()
+		end)
+
+		it("se queda con un bloqueo caducado (el otro servidor se cayó)", function()
+			local _, status = SaveData.acquire(stored(500, { id = "srv-B", at = NOW - EXPIRY - 1 }), "srv-A", NOW)
+			expect(status).toBe("ok")
+		end)
+
+		it("acepta su propio bloqueo (reintento tras un fallo de red)", function()
+			local _, status = SaveData.acquire(stored(500, { id = "srv-A", at = NOW - 10 }), "srv-A", NOW)
+			expect(status).toBe("ok")
+		end)
+	end)
+
+	describe("commit", function()
+		local data: SaveData.Data = {
+			version = SaveData.VERSION,
+			wallet = { coins = 900, upgrades = 5, rebirths = 1 },
+		}
+
+		it("guarda los datos, actualiza lastSeen y renueva el bloqueo", function()
+			local value, status =
+				SaveData.commit(stored(500, { id = "srv-A", at = NOW - 200 }), "srv-A", NOW, data, false)
+			expect(status).toBe("ok")
+			expect(value).toEqual({
+				version = SaveData.VERSION,
+				wallet = { coins = 900, upgrades = 5, rebirths = 1 },
+				lastSeen = NOW,
+				_lock = { id = "srv-A", at = NOW },
+			})
+		end)
+
+		it("al salir libera el bloqueo", function()
+			local value = SaveData.commit(stored(500, { id = "srv-A", at = NOW }), "srv-A", NOW, data, true) :: any
+			expect(value._lock).toBeNil()
+			expect(value.wallet.coins).toBe(900)
+		end)
+
+		it("no escribe si otro servidor le quitó el bloqueo", function()
+			local value, status = SaveData.commit(stored(500, { id = "srv-B", at = NOW }), "srv-A", NOW, data, false)
+			expect(status).toBe("lost")
+			expect(value).toBeNil()
+		end)
+
+		it("no escribe si el bloqueo desapareció", function()
+			local _, status = SaveData.commit(stored(500), "srv-A", NOW, data, true)
+			expect(status).toBe("lost")
+		end)
+
+		it("releaseOnly quita el bloqueo y conserva todo lo demás, también campos desconocidos", function()
+			local newer =
+				{ version = 99, wallet = { gems = 5 }, futureField = true, _lock = { id = "srv-A", at = NOW } }
+			local value, status = SaveData.releaseOnly(newer, "srv-A")
+			expect(status).toBe("ok")
+			expect(value).toEqual({ version = 99, wallet = { gems = 5 }, futureField = true })
+		end)
+
+		it("releaseOnly no toca un bloqueo ajeno", function()
+			local _, status = SaveData.releaseOnly(stored(1, { id = "srv-B", at = NOW }), "srv-A")
+			expect(status).toBe("lost")
+		end)
+
+		it("lo guardado se vuelve a cargar igual", function()
+			local value = SaveData.commit(stored(0, { id = "srv-A", at = NOW }), "srv-A", NOW, data, true)
+			local loaded, status = SaveData.sanitize(value)
+			expect(status).toBe("ok")
+			expect(loaded).toEqual({ version = SaveData.VERSION, wallet = data.wallet, lastSeen = NOW })
+		end)
+	end)
+end)
+
+return {}

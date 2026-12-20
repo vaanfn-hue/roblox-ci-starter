@@ -9,9 +9,11 @@ local Test = require("./lib/Test")
 local SPECS = {
 	"Economy.spec.luau",
 	"Simulate.spec.luau",
+	"SaveData.spec.luau",
 }
 require("./Economy.spec")
 require("./Simulate.spec")
+require("./SaveData.spec")
 
 -- Si alguien crea un spec y olvida registrarlo, el CI falla en vez de saltárselo.
 local registered = {}

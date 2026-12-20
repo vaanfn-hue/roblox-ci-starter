@@ -34,6 +34,31 @@ tests/       → *.spec.luau + runner de Lune
 sim/         → simulador de economía (Monte Carlo)
 ```
 
+## Datos del jugador (DataStore)
+
+`src/server/PlayerStore.luau` guarda monedas, mejoras, rebirths y la hora de la última conexión,
+siguiendo las [buenas prácticas de Roblox](https://create.roblox.com/docs/cloud-services/data-stores/best-practices):
+
+- Un único DataStore `PlayerData`, clave `User_{UserId}` y `UserIds` en cada escritura.
+- `UpdateAsync` con **bloqueo de sesión**: si el jugador entra en otro servidor antes de que el
+  anterior termine de guardar, espera; si otro servidor le quita los datos, este deja de guardar y
+  lo expulsa (evita duplicar monedas). El bloqueo caduca a los 10 min si un servidor se cae.
+- Reintentos con espera exponencial + aleatoria, en orden por clave, respetando el presupuesto.
+- Guardado al salir, cada ~3 min (con desfase aleatorio entre servidores) y en `BindToClose`.
+- Si los datos no cargan, el jugador es expulsado con un mensaje en vez de jugar con datos vacíos
+  que luego pisarían los buenos. Datos corruptos se reparan; formatos antiguos se migran.
+- Las ganancias offline se calculan en el servidor con la hora del último guardado.
+
+Toda la lógica de decisiones está en `src/server/SaveData.luau`, con tests en `tests/SaveData.spec.luau`.
+
+**Probar en Studio:** publica el juego, y en *File > Experience Settings > Security* activa
+*Enable Studio Access to API Services* — solo en una copia de prueba, nunca en el juego publicado.
+Sin eso, el juego funciona pero avisa de que **no guarda nada**.
+
+**Borrado por petición del jugador (RTBF):** en el Creator Dashboard, *Configurations > Data stores
+manager > RTBF Deletion*, crea una plantilla *Standard Key* con data store `PlayerData`, clave
+`User_{UserId}` y scope `global`. Así Roblox borra los datos del jugador automáticamente.
+
 ## Simulador de economía
 
 Simula miles de jugadores durante 30 días usando el `Economy.luau` **real** del juego, así que
@@ -51,8 +76,7 @@ lune run sim/sweep.luau                   # prueba cientos de combinaciones y li
   duración, eficiencia y cuándo dejan de comprar mejoras para ahorrar. Ajústalos con tus analytics.
 - **`sim/Targets.luau`**: objetivos de diseño (horas hasta el 1er rebirth, muros, inflación…).
 - Las sesiones se reparten a lo largo del día y, al volver, cada jugador cobra las ganancias
-  offline (`Economy.offlineEarnings`). En el servidor real hace falta guardar `os.time()` al salir
-  (DataStore) para calcular el tiempo fuera.
+  offline (`Economy.offlineEarnings`), igual que en el servidor real.
 - **`sim/sweep.luau`**: barrido de parámetros. Edita `GRID` para explorar otros valores; no toca
   `Economy.luau`, copia a mano los que elijas.
 
