@@ -1,6 +1,7 @@
 --!strict
 -- Simulación por eventos: salta de compra en compra en vez de avanzar segundo a segundo,
--- así miles de jugadores × 30 días tardan menos de un segundo.
+-- así miles de jugadores × 30 días tardan pocos segundos.
+-- Incluye las ganancias offline entre sesiones (Economy.offlineEarnings).
 
 local Economy = require("../src/shared/Economy")
 local Archetypes = require("./Archetypes")
@@ -43,15 +44,26 @@ function Simulate.player(arch: Archetypes.Archetype, horizonDays: number, rand: 
 		lastProgressAt = playtime
 	end
 
+	-- Las sesiones se reparten por igual a lo largo del día (tiempo de calendario, en segundos).
+	local sessionSpacing = 86400 / arch.sessionsPerDay
+	local lastSessionEnd: number? = nil
+
 	for day = 1, horizonDays do
 		if result.runaway then
 			break
 		end
-		for _ = 1, arch.sessionsPerDay do
+		for session = 1, arch.sessionsPerDay do
 			if result.runaway then
 				break
 			end
 			local remaining = arch.sessionMinutes * 60 * (0.5 + rand())
+			local sessionStart = (day - 1) * 86400 + (session - 1) * sessionSpacing
+
+			-- Al volver, cobra las ganancias offline del tiempo que estuvo fuera.
+			if lastSessionEnd then
+				wallet = Economy.offlineEarnings(wallet, math.max(0, sessionStart - lastSessionEnd))
+			end
+			lastSessionEnd = sessionStart + remaining
 
 			local events = 0
 			while remaining > 0 do

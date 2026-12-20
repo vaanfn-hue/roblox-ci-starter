@@ -91,6 +91,54 @@ describe("Economy", function()
 		end)
 	end)
 
+	describe("offlineEarnings", function()
+		-- Valores fijos para que el test no dependa del balance actual.
+		local function withOffline(rate: number, capHours: number, fn: () -> ())
+			local oldRate, oldCap = Economy.OFFLINE_RATE, Economy.OFFLINE_CAP_HOURS
+			Economy.OFFLINE_RATE, Economy.OFFLINE_CAP_HOURS = rate, capHours
+			local ok, err = pcall(fn)
+			Economy.OFFLINE_RATE, Economy.OFFLINE_CAP_HOURS = oldRate, oldCap
+			if not ok then
+				error(err, 0)
+			end
+		end
+
+		it("paga una fracción de los ingresos base por el tiempo fuera", function()
+			withOffline(0.1, 8, function()
+				local w = wallet(0, 0)
+				local expected = math.floor(Economy.baseIncomePerSecond(w) * 3600 * 0.1)
+				expect(Economy.offlineEarnings(w, 3600).coins).toBe(expected)
+			end)
+		end)
+
+		it("no acumula más allá del tope", function()
+			withOffline(0.1, 8, function()
+				local w = wallet(0, 10)
+				expect(Economy.offlineEarnings(w, 48 * 3600)).toEqual(Economy.offlineEarnings(w, 8 * 3600))
+			end)
+		end)
+
+		it("aplica el multiplicador de rebirth", function()
+			withOffline(0.1, 8, function()
+				local sin = Economy.offlineEarnings(wallet(0, 0, 0), 3600).coins
+				local con = Economy.offlineEarnings(wallet(0, 0, 2), 3600).coins
+				expect(con).toBe(math.floor(sin * (1 + 2 * Economy.REBIRTH_BONUS)))
+			end)
+		end)
+
+		it("con OFFLINE_RATE = 0 no paga nada", function()
+			withOffline(0, 8, function()
+				expect(Economy.offlineEarnings(wallet(5, 10), 3600)).toEqual(wallet(5, 10))
+			end)
+		end)
+
+		it("rechaza tiempos negativos", function()
+			expect(function()
+				Economy.offlineEarnings(wallet(0), -1)
+			end).toThrow()
+		end)
+	end)
+
 	describe("buy", function()
 		it("resta el precio si hay dinero", function()
 			expect(Economy.buy(wallet(50, 3), 30)).toEqual(wallet(20, 3))

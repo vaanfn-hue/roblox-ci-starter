@@ -3,6 +3,7 @@
 --   lune run sim/run.luau                       informe
 --   lune run sim/run.luau --check               además falla (exit 1) si no se cumplen los objetivos
 --   lune run sim/run.luau --players 5000 --days 14 --seed 7
+--   lune run sim/run.luau --set OFFLINE_RATE=0.1 --set OFFLINE_CAP_HOURS=4   prueba valores sin editar
 local process = require("@lune/process")
 
 local Archetypes = require("./Archetypes")
@@ -16,6 +17,14 @@ while i <= #process.args do
 	local arg = process.args[i]
 	if arg == "--check" then
 		options.check = true
+	elseif arg == "--set" then
+		-- Prueba un valor sin tocar Economy.luau:  --set OFFLINE_RATE=0.1
+		local key, raw = string.match(process.args[i + 1] or "", "^([%u_]+)=(.+)$")
+		local value = tonumber(raw)
+		assert(key and value, "--set necesita CLAVE=número, p. ej. --set OFFLINE_RATE=0.1")
+		assert(type((Economy :: any)[key]) == "number", `Economy.{key} no existe o no es un número`);
+		(Economy :: any)[key] = value
+		i += 1
 	elseif arg == "--players" or arg == "--days" or arg == "--seed" then
 		local value = tonumber(process.args[i + 1])
 		assert(value, `{arg} necesita un número`)
@@ -40,7 +49,8 @@ end
 
 print(
 	`Economía: precio x{Economy.PRICE_GROWTH}, ingreso por mejora x{Economy.INCOME_GROWTH}, `
-		.. `rebirth {Economy.REBIRTH_COST} (x{Economy.REBIRTH_COST_GROWTH} cada vez), bonus +{Economy.REBIRTH_BONUS * 100}%`
+		.. `rebirth {Economy.REBIRTH_COST} (x{Economy.REBIRTH_COST_GROWTH} cada vez), bonus +{Economy.REBIRTH_BONUS * 100}%, `
+		.. `offline {Economy.OFFLINE_RATE * 100}% (tope {Economy.OFFLINE_CAP_HOURS} h)`
 )
 print(`Simulación: {options.players} jugadores por perfil, {options.days} días, semilla {options.seed}`)
 print("Columnas = mediana (p50) salvo indicación. 'muro' = mayor tramo jugando sin comprar nada.\n")

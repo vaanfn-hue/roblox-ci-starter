@@ -60,6 +60,15 @@ local Targets: { Target } = {
 		why = "más de media hora sin comprar nada es un muro donde se abandona",
 	},
 	{
+		archetype = "casual",
+		label = "mayor espera antes del 1er rebirth, min (p50)",
+		get = function(s)
+			return s.earlyWaitMinutesP50
+		end,
+		max = 30,
+		why = "con sesiones de 20 min, un muro largo son días seguidos sin progresar",
+	},
+	{
 		archetype = "hardcore",
 		label = "rebirths al final del horizonte (p50)",
 		get = function(s)

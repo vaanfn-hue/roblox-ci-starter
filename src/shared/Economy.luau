@@ -18,6 +18,8 @@ Economy.PRICE_GROWTH = 1.06
 Economy.REBIRTH_COST = 100_000_000 -- coste del 1er rebirth
 Economy.REBIRTH_COST_GROWTH = 3 -- cada rebirth cuesta x esto más que el anterior
 Economy.REBIRTH_BONUS = 0.5 -- +50 % de ingresos por cada rebirth
+Economy.OFFLINE_RATE = 0.2 -- fracción de los ingresos que se gana desconectado (0 = desactivado)
+Economy.OFFLINE_CAP_HOURS = 8 -- como mucho se acumulan estas horas desconectado
 
 function Economy.newWallet(): Wallet
 	return { coins = 0, upgrades = 0, rebirths = 0 }
@@ -72,6 +74,14 @@ function Economy.earn(wallet: Wallet, amount: number): Wallet
 		upgrades = wallet.upgrades,
 		rebirths = wallet.rebirths,
 	}
+end
+
+-- Ganancias por el tiempo desconectado (`secondsAway`), con tope y multiplicador de rebirth.
+-- En el servidor: guarda os.time() al salir y llama a esto al volver a entrar.
+function Economy.offlineEarnings(wallet: Wallet, secondsAway: number): Wallet
+	assert(secondsAway >= 0, "secondsAway no puede ser negativo")
+	local seconds = math.min(secondsAway, Economy.OFFLINE_CAP_HOURS * 3600)
+	return Economy.earn(wallet, Economy.baseIncomePerSecond(wallet) * seconds * Economy.OFFLINE_RATE)
 end
 
 function Economy.canAfford(wallet: Wallet, price: number): boolean

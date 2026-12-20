@@ -43,12 +43,16 @@ lo que simula es exactamente lo que se ejecuta en Roblox.
 lune run sim/run.luau                     # informe por perfil de jugador
 lune run sim/run.luau --check             # además falla si no se cumplen los objetivos (lo usa el CI)
 lune run sim/run.luau --players 5000 --days 14 --seed 7
+lune run sim/run.luau --set OFFLINE_RATE=0.1   # prueba un valor sin editar Economy.luau
 lune run sim/sweep.luau                   # prueba cientos de combinaciones y lista las mejores
 ```
 
 - **`sim/Archetypes.luau`**: perfiles de jugador (casual, regular, hardcore): sesiones al día,
   duración, eficiencia y cuándo dejan de comprar mejoras para ahorrar. Ajústalos con tus analytics.
 - **`sim/Targets.luau`**: objetivos de diseño (horas hasta el 1er rebirth, muros, inflación…).
+- Las sesiones se reparten a lo largo del día y, al volver, cada jugador cobra las ganancias
+  offline (`Economy.offlineEarnings`). En el servidor real hace falta guardar `os.time()` al salir
+  (DataStore) para calcular el tiempo fuera.
 - **`sim/sweep.luau`**: barrido de parámetros. Edita `GRID` para explorar otros valores; no toca
   `Economy.luau`, copia a mano los que elijas.
 
