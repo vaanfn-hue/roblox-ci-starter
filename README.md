@@ -59,6 +59,17 @@ Sin eso, el juego funciona pero avisa de que **no guarda nada**.
 manager > RTBF Deletion*, crea una plantilla *Standard Key* con data store `PlayerData`, clave
 `User_{UserId}` y scope `global`. Así Roblox borra los datos del jugador automáticamente.
 
+## Tienda de mejoras
+
+Un botón abajo en el centro muestra la siguiente mejora, cuánto ingreso añade y su precio
+(verde si te llega, gris si no). Se compra con **clic/toque**, la tecla **E** o el botón **X** del mando
+(Input Action System; la pista de la tecla cambia según el dispositivo).
+
+- El cliente solo **pide** comprar (`ReplicatedStorage.Remotes.BuyUpgrade`); el servidor comprueba
+  el dinero con su propia copia de la cartera, así que un cliente modificado no puede hacer trampas.
+- Límite anti-spam por jugador (`src/server/RateLimit.luau`): ráfagas de 10 compras, 8/s sostenidas.
+- Los números grandes se muestran abreviados (`src/shared/Format.luau`: 1.23K, 2.5M…).
+
 ## Simulador de economía
 
 Simula miles de jugadores durante 30 días usando el `Economy.luau` **real** del juego, así que

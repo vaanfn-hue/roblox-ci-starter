@@ -1,8 +1,12 @@
 --!strict
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local PlayerStore = require(script.PlayerStore)
+local RateLimit = require(script.RateLimit)
+
+local buyUpgradeRemote = ReplicatedStorage.Remotes.BuyUpgrade :: RemoteFunction
 
 -- La cartera vive SOLO en el servidor: el cliente nunca decide cuánto dinero tiene.
 
@@ -42,6 +46,33 @@ PlayerStore.start({
 		refreshLeaderstats(player, profile.data.wallet)
 	end,
 })
+
+-- Compra de mejoras. El cliente solo PIDE comprar: el servidor comprueba el dinero y el precio
+-- con su propia copia de la cartera, así que un cliente modificado no puede hacer trampas.
+type BuyResult = { ok: boolean, reason: ("dinero" | "cargando" | "espera")? }
+
+local purchaseLimiter = RateLimit.new(10, 8) -- ráfagas de 10 compras, 8/s sostenidas
+
+buyUpgradeRemote.OnServerInvoke = function(player: Player): BuyResult
+	if not purchaseLimiter:allow(player.UserId, os.clock()) then
+		return { ok = false, reason = "espera" }
+	end
+	local profile = PlayerStore.get(player)
+	if profile == nil then
+		return { ok = false, reason = "cargando" }
+	end
+	local nextWallet = Economy.buyUpgrade(profile.data.wallet)
+	if nextWallet == nil then
+		return { ok = false, reason = "dinero" }
+	end
+	profile.data.wallet = nextWallet
+	refreshLeaderstats(player, nextWallet)
+	return { ok = true }
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	purchaseLimiter:forget(player.UserId)
+end)
 
 -- Ingresos pasivos cada segundo para los jugadores con datos cargados.
 task.spawn(function()

@@ -10,10 +10,12 @@ local SPECS = {
 	"Economy.spec.luau",
 	"Simulate.spec.luau",
 	"SaveData.spec.luau",
+	"Shop.spec.luau",
 }
 require("./Economy.spec")
 require("./Simulate.spec")
 require("./SaveData.spec")
+require("./Shop.spec")
 
 -- Si alguien crea un spec y olvida registrarlo, el CI falla en vez de saltárselo.
 local registered = {}
