@@ -8,7 +8,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local wallets: { [Player]: Economy.Wallet } = {}
 
 Players.PlayerAdded:Connect(function(player)
-	wallets[player] = { coins = 0, rebirths = 0 }
+	wallets[player] = Economy.newWallet()
 end)
 
 Players.PlayerRemoving:Connect(function(player)

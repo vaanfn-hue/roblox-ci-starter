@@ -8,8 +8,10 @@ local Test = require("./lib/Test")
 -- Registra aquí cada archivo *.spec.luau nuevo.
 local SPECS = {
 	"Economy.spec.luau",
+	"Simulate.spec.luau",
 }
 require("./Economy.spec")
+require("./Simulate.spec")
 
 -- Si alguien crea un spec y olvida registrarlo, el CI falla en vez de saltárselo.
 local registered = {}

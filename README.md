@@ -9,6 +9,7 @@ Plantilla de proyecto Roblox con CI: formato, lint, tests unitarios y build en c
 | Formato | StyLua | el código no está formateado |
 | Lint | Selene | hay globales, variables sin usar o APIs mal usadas |
 | Tests | Lune | falla un test o hay un `*.spec.luau` sin registrar |
+| Balance | Simulador (Lune) | un cambio en la economía rompe un objetivo de diseño |
 | Build | Rojo | el proyecto no genera un `.rbxl` válido |
 
 El `.rbxl` generado se guarda como artefacto descargable de cada ejecución.
@@ -30,7 +31,35 @@ src/shared   → ReplicatedStorage.Shared   (lógica pura, testeable)
 src/server   → ServerScriptService.Server
 src/client   → StarterPlayer.StarterPlayerScripts.Client
 tests/       → *.spec.luau + runner de Lune
+sim/         → simulador de economía (Monte Carlo)
 ```
+
+## Simulador de economía
+
+Simula miles de jugadores durante 30 días usando el `Economy.luau` **real** del juego, así que
+lo que simula es exactamente lo que se ejecuta en Roblox.
+
+```powershell
+lune run sim/run.luau                     # informe por perfil de jugador
+lune run sim/run.luau --check             # además falla si no se cumplen los objetivos (lo usa el CI)
+lune run sim/run.luau --players 5000 --days 14 --seed 7
+lune run sim/sweep.luau                   # prueba cientos de combinaciones y lista las mejores
+```
+
+- **`sim/Archetypes.luau`**: perfiles de jugador (casual, regular, hardcore): sesiones al día,
+  duración, eficiencia y cuándo dejan de comprar mejoras para ahorrar. Ajústalos con tus analytics.
+- **`sim/Targets.luau`**: objetivos de diseño (horas hasta el 1er rebirth, muros, inflación…).
+- **`sim/sweep.luau`**: barrido de parámetros. Edita `GRID` para explorar otros valores; no toca
+  `Economy.luau`, copia a mano los que elijas.
+
+Métricas clave del informe:
+
+| Métrica | Qué significa |
+|---|---|
+| 1er rebirth h | horas **de juego** (no de calendario) hasta el primer rebirth |
+| muro pre-rebirth | mayor tramo jugando sin poder comprar nada antes del 1er rebirth: donde se abandona |
+| muro total | lo mismo en todo el horizonte; si es enorme, se ha acabado el contenido |
+| % economía desbocada | jugadores cuyos números crecen sin control (mejoras que rinden tanto como cuestan) |
 
 ## Regla de oro
 

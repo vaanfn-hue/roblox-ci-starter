@@ -20,13 +20,16 @@ jobs:
         uses: CompeyDev/setup-rokit@v0.2.2
 
       - name: Formato (StyLua)
-        run: stylua --check src tests
+        run: stylua --check src tests sim
 
       - name: Lint (Selene)
-        run: selene src tests
+        run: selene src tests sim
 
       - name: Tests unitarios (Lune)
         run: lune run tests/run.luau
+
+      - name: Balance de la economía (simulador)
+        run: lune run sim/run.luau --check --players 500
 
       - name: Build del place (Rojo)
         run: rojo build default.project.json --output build.rbxl
