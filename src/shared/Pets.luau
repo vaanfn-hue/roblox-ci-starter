@@ -179,6 +179,40 @@ function Pets.equipBest(state: State): State
 	return nextState
 end
 
+-- Tipos de las mascotas equipadas como texto ("dragon,perro"), de mayor a menor bonus.
+-- El servidor lo publica en un atributo del jugador para que todos los clientes las dibujen.
+function Pets.encodeEquipped(state: State): string
+	local kinds = {}
+	for _, petId in state.equipped do
+		local pet = find(state, petId)
+		if pet and byId[pet.kind] then
+			table.insert(kinds, pet.kind)
+		end
+	end
+	table.sort(kinds, function(a, b)
+		local ba, bb = (byId[a] :: Kind).bonus, (byId[b] :: Kind).bonus
+		if ba ~= bb then
+			return ba > bb
+		end
+		return a < b
+	end)
+	return table.concat(kinds, ",")
+end
+
+-- Lo contrario: solo tipos que existen y como mucho MAX_EQUIPPED (el atributo viene de fuera).
+function Pets.decodeEquipped(text: any): { string }
+	local kinds = {}
+	if type(text) ~= "string" then
+		return kinds
+	end
+	for kind in string.gmatch(text, "[^,]+") do
+		if byId[kind] and #kinds < Pets.MAX_EQUIPPED then
+			table.insert(kinds, kind)
+		end
+	end
+	return kinds
+end
+
 local function isCount(value: any): boolean
 	return type(value) == "number" and value == value and value >= 0 and value ~= math.huge and value % 1 == 0
 end

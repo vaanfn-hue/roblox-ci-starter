@@ -10,6 +10,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local PetsUI = require(script.PetsUI)
+local PetWorld = require(script.PetWorld)
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -221,6 +222,9 @@ player:GetAttributeChangedSignal("PetMultiplier"):Connect(refresh)
 refresh()
 
 -- ===== Mascotas =====
+
+-- Las mascotas equipadas de todos los jugadores, en 3D siguiendo a su dueño.
+PetWorld.start()
 
 local petsPanel = PetsUI.mount(gui, {
 	coins = coinsValue,

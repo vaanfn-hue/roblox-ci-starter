@@ -90,6 +90,10 @@ Botón azul a la izquierda (tecla **P**, cruceta arriba del mando) que abre el p
 - Hasta **3 equipadas**; sus bonus se suman y multiplican los ingresos pasivos y offline
   (máximo x4 con tres dragones). Inventario de 50. "Equipar mejores" elige las 3 de más bonus.
 - Tocar una tarjeta la equipa o la quita; "Soltar" pide confirmación (doble pulsación en 3 s).
+- Las equipadas **siguen al personaje** en 3D, flotando detrás de él; todos los jugadores ven las
+  de todos. El servidor publica qué lleva cada uno en el atributo `EquippedPets` y cada cliente
+  las dibuja y mueve por su cuenta (`src/client/PetWorld.luau`, cálculos en `src/shared/PetFollow.luau`):
+  sin física ni coste de red. Los modelos son piezas simples, fáciles de cambiar por los tuyos.
 - Todo lo decide el servidor (`ReplicatedStorage.Remotes.Pets`, el azar incluido) y se guarda
   con los datos del jugador (formato de guardado v2; los datos v1 se migran solos).
 - Lógica pura y testeada en `src/shared/Pets.luau`; el panel está en `src/client/PetsUI.luau`.

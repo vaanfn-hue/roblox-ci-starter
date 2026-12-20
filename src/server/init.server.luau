@@ -37,9 +37,11 @@ local function refreshLeaderstats(player: Player, wallet: Economy.Wallet)
 	(folder:FindFirstChild("Rebirths") :: IntValue).Value = wallet.rebirths
 end
 
--- El cliente lee el multiplicador de mascotas de este atributo (para mostrar ingresos reales).
+-- Atributos que leen los clientes: el multiplicador (para mostrar ingresos reales) y qué
+-- mascotas lleva equipadas (para dibujarlas siguiéndole; lo ven todos los jugadores).
 local function refreshPetMultiplier(player: Player, pets: Pets.State)
 	player:SetAttribute("PetMultiplier", Pets.multiplier(pets))
+	player:SetAttribute("EquippedPets", Pets.encodeEquipped(pets))
 end
 
 PlayerStore.start({
