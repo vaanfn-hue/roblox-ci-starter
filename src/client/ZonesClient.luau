@@ -97,7 +97,9 @@ function ZonesClient.start(gui: ScreenGui)
 			p.barrier.CanCollide = not open
 			p.barrier.Transparency = if open then 1 else 0.2
 			setPromptEnabled(p.promptPoint, not open)
-			p.sign.Text = if open then "Desbloqueada: pasa y gana más" else `Cuesta {Format.number(zone.price)} monedas`
+			p.sign.Text = if open
+				then "Desbloqueada: pasa y gana más"
+				else `Cuesta {Format.number(zone.price)} monedas`
 		end
 	end
 
