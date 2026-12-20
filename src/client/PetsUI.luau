@@ -194,7 +194,7 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 8,
-		CanvasSize = UDim2.new(),
+		CanvasSize = UDim2.fromScale(0, 0),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 	}, panel)
