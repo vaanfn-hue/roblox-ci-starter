@@ -104,12 +104,19 @@ Botón azul a la izquierda (tecla **P**, cruceta arriba del mando) que abre el p
 
 ### Zonas
 
-Al este del spawn está el **Bosque**, cerrado por una barrera verde. Acércate al cartel y
-mantén **F** (botón **B** del mando, o toca el aviso en el móvil) para desbloquearlo.
+Al este del spawn hay dos zonas seguidas, cada una cerrada por una barrera. Acércate al cartel y
+mantén **F** (botón **B** del mando, o toca el aviso en el móvil) para desbloquearla.
 
-- Cuesta **1B monedas** una sola vez (precio elegido con el simulador) y se conserva al hacer rebirth.
-- Mientras estás dentro ganas **x2** (arriba aparece "Bosque · ingresos x2"). Las ganancias
-  offline no llevan el bonus de zona.
+| Zona | Precio | Dentro ganas | Se entra desde |
+|---|---|---|---|
+| **Bosque** (verde) | 1B | x2 | la zona inicial |
+| **Volcán** (naranja) | 100B | x3 | el fondo del Bosque |
+
+- Se pagan una sola vez (precios elegidos con el simulador) y se conservan al hacer rebirth.
+- Se abren **en orden**: el servidor no deja pagar el Volcán sin haber abierto el Bosque, y su
+  cartel dice "Primero abre Bosque".
+- Mientras estás dentro aparece arriba, p. ej., "Volcán · ingresos x3". Las ganancias offline no
+  llevan el bonus de zona.
 - El servidor cobra, comprueba que estás junto al cartel y guarda el desbloqueo (formato de
   guardado v3; los datos v2 se migran solos). El bonus solo se da si el personaje está dentro
   de una zona **pagada**: cruzar la barrera con trampas no da nada.
@@ -129,7 +136,7 @@ lune run sim/run.luau                     # informe por perfil de jugador
 lune run sim/run.luau --check             # además falla si no se cumplen los objetivos (lo usa el CI)
 lune run sim/run.luau --players 5000 --days 14 --seed 7
 lune run sim/run.luau --set OFFLINE_RATE=0.1   # prueba un valor sin editar Economy.luau
-lune run sim/run.luau --set ZONE_PRICE=3e9     # precio de la zona (también ZONE_BONUS)
+lune run sim/run.luau --set ZONE_PRICE=3e9     # precio de la 1ª zona (ZONE2_PRICE la 2ª; también *_BONUS)
 lune run sim/run.luau --sin-zonas              # compara sin zonas (o --sin-mascotas)
 lune run sim/sweep.luau                   # prueba cientos de combinaciones y lista las mejores
 ```

@@ -8,6 +8,7 @@ local Zones = require("../src/shared/Zones")
 local describe, it, expect = Test.describe, Test.it, Test.expect
 
 local bosque = Zones.get("bosque") :: Zones.Zone
+local volcan = Zones.get("volcan") :: Zones.Zone
 
 describe("Zones", function()
 	it("una zona nueva empieza cerrada", function()
@@ -50,6 +51,30 @@ describe("Zones", function()
 		expect(Zones.bestBonus(closed)).toBe(1)
 		expect(Zones.bestBonus(open)).toBe(bosque.bonus)
 		expect((Zones.nextLocked(closed) :: Zones.Zone).id).toBe("bosque")
+	end)
+
+	it("el Volcán es más caro, da más y solo se abre después del Bosque", function()
+		expect(volcan.price > bosque.price).toBe(true)
+		expect(volcan.bonus > bosque.bonus).toBe(true)
+		local closed = Zones.newState()
+		local blocked, reason = Zones.unlock(closed, "volcan")
+		expect(blocked).toBeNil()
+		expect(reason).toBe("orden")
+		expect((Zones.missingBefore(closed, "volcan") :: Zones.Zone).id).toBe("bosque")
+		local withBosque = Zones.unlock(closed, "bosque") :: Zones.State
+		expect((Zones.nextLocked(withBosque) :: Zones.Zone).id).toBe("volcan")
+		local both = Zones.unlock(withBosque, "volcan") :: Zones.State
+		expect(Zones.isUnlocked(both, "volcan")).toBe(true)
+		expect(Zones.nextLocked(both)).toBeNil()
+		expect(Zones.bestBonus(both)).toBe(volcan.bonus)
+	end)
+
+	it("cada zona da su propio bonus según dónde estés", function()
+		local both = Zones.unlock(Zones.unlock(Zones.newState(), "bosque") :: Zones.State, "volcan") :: Zones.State
+		expect((Zones.at(556, 0) :: Zones.Zone).id).toBe("volcan")
+		expect(Zones.multiplierAt(both, 356, 0)).toBe(bosque.bonus)
+		expect(Zones.multiplierAt(both, 556, 0)).toBe(volcan.bonus)
+		expect(Zones.multiplierAt(both, 700, 0)).toBe(1)
 	end)
 
 	it("atributo: ida y vuelta, ignorando basura y repetidas", function()

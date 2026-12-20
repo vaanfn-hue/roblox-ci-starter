@@ -90,16 +90,21 @@ function ZonesClient.start(gui: ScreenGui)
 	end
 
 	local function apply()
-		local unlocked = Zones.decode(player:GetAttribute("UnlockedZones"))
+		local state: Zones.State = { unlocked = Zones.decode(player:GetAttribute("UnlockedZones")) }
 		for _, zone in Zones.LIST do
 			local p = parts[zone.id]
-			local open = table.find(unlocked, zone.id) ~= nil
+			local open = Zones.isUnlocked(state, zone.id)
+			local before = if open then nil else Zones.missingBefore(state, zone.id)
 			p.barrier.CanCollide = not open
 			p.barrier.Transparency = if open then 1 else 0.2
-			setPromptEnabled(p.promptPoint, not open)
-			p.sign.Text = if open
-				then "Desbloqueada: pasa y gana más"
-				else `Cuesta {Format.number(zone.price)} monedas`
+			setPromptEnabled(p.promptPoint, not open and before == nil)
+			if open then
+				p.sign.Text = "Desbloqueada: pasa y gana más"
+			elseif before then
+				p.sign.Text = `Primero abre {before.name}`
+			else
+				p.sign.Text = `Cuesta {Format.number(zone.price)} monedas`
+			end
 		end
 	end
 

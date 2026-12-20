@@ -212,17 +212,19 @@ local function unlockZone(player: Player, zone: Zones.Zone, promptPoint: Attachm
 		return
 	end
 	local zones: Zones.State = profile.data.zones
-	if Zones.isUnlocked(zones, zone.id) then
+	-- Antes de cobrar: ya abierta, o falta abrir una zona anterior (se abren en orden).
+	local nextZones, reason = Zones.unlock(zones, zone.id)
+	if nextZones == nil then
+		local before = if reason == "orden" then Zones.missingBefore(zones, zone.id) else nil
+		if before then
+			notifyRemote:FireClient(player, `Primero tienes que abrir {before.name}`)
+		end
 		return
 	end
 	local nextWallet = Economy.buy(profile.data.wallet, zone.price)
 	if nextWallet == nil then
 		local missing = zone.price - profile.data.wallet.coins
 		notifyRemote:FireClient(player, `Te faltan {Format.number(missing)} monedas para abrir {zone.name}`)
-		return
-	end
-	local nextZones = Zones.unlock(zones, zone.id)
-	if nextZones == nil then
 		return
 	end
 	profile.data.wallet = nextWallet

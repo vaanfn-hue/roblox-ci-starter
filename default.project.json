@@ -87,17 +87,6 @@
               "CastShadow": false
             }
           },
-          "WallEnd": {
-            "$className": "Part",
-            "$properties": {
-              "Anchored": true,
-              "Locked": true,
-              "Size": [2, 40, 204],
-              "Position": [457, 20, 0],
-              "Transparency": 1,
-              "CastShadow": false
-            }
-          },
           "Tree1": {
             "$className": "Model",
             "Trunk": {
@@ -236,7 +225,7 @@
                 "Anchored": true,
                 "Locked": true,
                 "Size": [1.6, 8, 1.6],
-                "Position": [440, 4, 0],
+                "Position": [430, 4, 45],
                 "Material": "Wood",
                 "Color": [0.42, 0.28, 0.16]
               }
@@ -248,10 +237,161 @@
                 "Locked": true,
                 "Shape": "Ball",
                 "Size": [8, 8, 8],
-                "Position": [440, 10, 0],
+                "Position": [430, 10, 45],
                 "Material": "Grass",
                 "Color": [0.16, 0.5, 0.22]
               }
+            }
+          }
+        },
+        "Volcán": {
+          "$className": "Model",
+          "Floor": {
+            "$className": "Part",
+            "$properties": {
+              "Anchored": true,
+              "TopSurface": "Smooth",
+              "Color": [0.22, 0.18, 0.17],
+              "Size": [200, 16, 200],
+              "Material": "Basalt",
+              "BottomSurface": "Smooth",
+              "Position": [556, -8, 0],
+              "Locked": true
+            }
+          },
+          "Barrier": {
+            "$className": "Part",
+            "$properties": {
+              "Anchored": true,
+              "CastShadow": false,
+              "Color": [1, 0.45, 0.15],
+              "Size": [2, 40, 200],
+              "Material": "ForceField",
+              "Transparency": 0.2,
+              "Position": [456, 20, 0],
+              "Locked": true
+            },
+            "PromptPoint": {
+              "$className": "Attachment",
+              "$properties": {
+                "Position": [-3, -17, 0]
+              }
+            }
+          },
+          "WallLeft": {
+            "$className": "Part",
+            "$properties": {
+              "Locked": true,
+              "Position": [556, 20, -101],
+              "Anchored": true,
+              "Transparency": 1,
+              "CastShadow": false,
+              "Size": [200, 40, 2]
+            }
+          },
+          "WallRight": {
+            "$className": "Part",
+            "$properties": {
+              "Locked": true,
+              "Position": [556, 20, 101],
+              "Anchored": true,
+              "Transparency": 1,
+              "CastShadow": false,
+              "Size": [200, 40, 2]
+            }
+          },
+          "WallEnd": {
+            "$className": "Part",
+            "$properties": {
+              "Locked": true,
+              "Position": [657, 20, 0],
+              "Anchored": true,
+              "Transparency": 1,
+              "CastShadow": false,
+              "Size": [2, 40, 204]
+            }
+          },
+          "Lava1": {
+            "$className": "Part",
+            "$properties": {
+              "Anchored": true,
+              "CastShadow": false,
+              "CanCollide": false,
+              "Color": [1, 0.35, 0.05],
+              "Size": [24, 0.4, 16],
+              "Material": "Neon",
+              "Position": [520, 0.2, -55],
+              "Locked": true
+            }
+          },
+          "Lava2": {
+            "$className": "Part",
+            "$properties": {
+              "Anchored": true,
+              "CastShadow": false,
+              "CanCollide": false,
+              "Color": [1, 0.35, 0.05],
+              "Size": [24, 0.4, 16],
+              "Material": "Neon",
+              "Position": [600, 0.2, 50],
+              "Locked": true
+            }
+          },
+          "Lava3": {
+            "$className": "Part",
+            "$properties": {
+              "Anchored": true,
+              "CastShadow": false,
+              "CanCollide": false,
+              "Color": [1, 0.35, 0.05],
+              "Size": [24, 0.4, 16],
+              "Material": "Neon",
+              "Position": [630, 0.2, -30],
+              "Locked": true
+            }
+          },
+          "Rock1": {
+            "$className": "Part",
+            "$properties": {
+              "Locked": true,
+              "Position": [500, 2.5, 60],
+              "Anchored": true,
+              "Color": [0.3, 0.28, 0.27],
+              "Material": "Slate",
+              "Size": [6, 5, 7]
+            }
+          },
+          "Rock2": {
+            "$className": "Part",
+            "$properties": {
+              "Locked": true,
+              "Position": [560, 3, -80],
+              "Anchored": true,
+              "Color": [0.3, 0.28, 0.27],
+              "Material": "Slate",
+              "Size": [8, 6, 6]
+            }
+          },
+          "Rock3": {
+            "$className": "Part",
+            "$properties": {
+              "Locked": true,
+              "Position": [640, 2.5, 70],
+              "Anchored": true,
+              "Color": [0.3, 0.28, 0.27],
+              "Material": "Slate",
+              "Size": [7, 5, 8]
+            }
+          },
+          "Rock4": {
+            "$className": "Part",
+            "$properties": {
+              "Locked": true,
+              "Position": [580, 2, 25],
+              "Anchored": true,
+              "Color": [0.3, 0.28, 0.27],
+              "Material": "Slate",
+              "Size": [5, 4, 5]
             }
           }
         }

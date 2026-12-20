@@ -30,6 +30,7 @@ export type PlayerResult = {
 	petMultiplier: number, -- multiplicador de mascotas al final
 	petMultiplierAtFirstRebirth: number?,
 	zoneUnlockHours: number?, -- horas de juego hasta desbloquear la primera zona
+	zone2UnlockHours: number?, -- horas de juego hasta desbloquear la segunda
 }
 
 -- Generador pseudoaleatorio con semilla propia (LCG de 32 bits): resultados reproducibles.
@@ -177,8 +178,10 @@ function Simulate.player(arch: Archetypes.Archetype, horizonDays: number, rand: 
 					wallet = Economy.buy(wallet, zonePrice) :: Economy.Wallet
 					zones = Zones.unlock(zones, zone.id) :: Zones.State
 					zoneMultiplier = Zones.bestBonus(zones)
-					if result.zoneUnlockHours == nil then
+					if #zones.unlocked == 1 then
 						result.zoneUnlockHours = playtime / 3600
+					elseif #zones.unlocked == 2 then
+						result.zone2UnlockHours = playtime / 3600
 					end
 					progress()
 				elseif
@@ -252,6 +255,8 @@ export type Summary = {
 	petMultiplierAtFirstRebirthP50: number?,
 	zoneUnlockedPct: number, -- % que desbloquea la primera zona dentro del horizonte
 	zoneUnlockHoursP50: number?, -- horas de juego hasta desbloquearla
+	zone2UnlockedPct: number, -- lo mismo para la segunda zona
+	zone2UnlockHoursP50: number?,
 }
 
 local function percentile(values: { number }, p: number): number?
@@ -267,7 +272,7 @@ function Simulate.archetype(arch: Archetypes.Archetype, players: number, horizon
 	local rand = Simulate.rng(seed)
 	local firstHours, firstDays, upgrades, rebirths, play, waits, earlyWaits = {}, {}, {}, {}, {}, {}, {}
 	local eggs, petMults, petMultsAtRebirth = {}, {}, {}
-	local zoneHours = {}
+	local zoneHours, zone2Hours = {}, {}
 	local runaways = 0
 
 	for _ = 1, players do
@@ -289,6 +294,9 @@ function Simulate.archetype(arch: Archetypes.Archetype, players: number, horizon
 		table.insert(petMults, r.petMultiplier)
 		if r.zoneUnlockHours then
 			table.insert(zoneHours, r.zoneUnlockHours)
+		end
+		if r.zone2UnlockHours then
+			table.insert(zone2Hours, r.zone2UnlockHours)
 		end
 	end
 
@@ -315,6 +323,8 @@ function Simulate.archetype(arch: Archetypes.Archetype, players: number, horizon
 		petMultiplierAtFirstRebirthP50 = percentile(petMultsAtRebirth, 0.5),
 		zoneUnlockedPct = #zoneHours / players * 100,
 		zoneUnlockHoursP50 = percentile(zoneHours, 0.5),
+		zone2UnlockedPct = #zone2Hours / players * 100,
+		zone2UnlockHoursP50 = percentile(zone2Hours, 0.5),
 	}
 end
 

@@ -126,6 +126,25 @@ local Targets: { Target } = {
 		min = 50,
 		why = "la mayoría de casuales tiene que llegar a ver la zona nueva",
 	},
+	{
+		archetype = "regular",
+		label = "horas hasta desbloquear la 2ª zona (p50)",
+		get = function(s)
+			return s.zone2UnlockHoursP50
+		end,
+		min = 3,
+		max = 8,
+		why = "la 2ª zona es una meta claramente posterior a la 1ª, no una compra seguida",
+	},
+	{
+		archetype = "regular",
+		label = "% que desbloquea la 2ª zona en el horizonte",
+		get = function(s)
+			return s.zone2UnlockedPct
+		end,
+		min = 80,
+		why = "más cara sí, pero un jugador habitual tiene que llegar en un mes",
+	},
 }
 
 export type Check = { target: Target, value: number?, ok: boolean }

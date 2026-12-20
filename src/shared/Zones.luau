@@ -1,7 +1,8 @@
 --!strict
 -- Zonas desbloqueables: se abren pagando monedas una vez y dentro se gana más.
 -- Lógica pura (sin servicios de Roblox): se testea con Lune y la usan servidor, cliente y simulador.
--- Las zonas desbloqueadas se conservan al hacer rebirth.
+-- Las zonas desbloqueadas se conservan al hacer rebirth. Se abren en orden: cada zona está detrás
+-- de la anterior en el mapa, y el servidor no deja pagar una sin haber abierto las de antes.
 
 local Zones = {}
 
@@ -31,6 +32,16 @@ Zones.LIST = {
 		minZ = -100,
 		maxZ = 100,
 	},
+	{
+		id = "volcan",
+		name = "Volcán",
+		price = 100_000_000_000, -- elegido con el simulador (sim/run.luau)
+		bonus = 3,
+		minX = 456, -- empieza donde acaba el Bosque: se entra desde él
+		maxX = 656,
+		minZ = -100,
+		maxZ = 100,
+	},
 } :: { Zone }
 
 local byId: { [string]: Zone } = {}
@@ -50,13 +61,30 @@ function Zones.isUnlocked(state: State, id: string): boolean
 	return table.find(state.unlocked, id) ~= nil
 end
 
+-- Primera zona anterior a `id` que sigue cerrada (o nil si todas las anteriores están abiertas).
+function Zones.missingBefore(state: State, id: string): Zone?
+	for _, zone in Zones.LIST do
+		if zone.id == id then
+			return nil
+		end
+		if not Zones.isUnlocked(state, zone.id) then
+			return zone
+		end
+	end
+	return nil
+end
+
 -- Marca la zona como desbloqueada (el dinero lo cobra quien llama). Devuelve un estado nuevo.
+-- Motivos de rechazo: "no_existe", "ya" o "orden" (falta abrir una zona anterior).
 function Zones.unlock(state: State, id: string): (State?, string?)
 	if byId[id] == nil then
 		return nil, "no_existe"
 	end
 	if Zones.isUnlocked(state, id) then
 		return nil, "ya"
+	end
+	if Zones.missingBefore(state, id) ~= nil then
+		return nil, "orden"
 	end
 	local unlocked = table.clone(state.unlocked)
 	table.insert(unlocked, id)
