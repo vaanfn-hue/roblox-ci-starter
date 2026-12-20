@@ -38,8 +38,52 @@ export type Handlers = {
 	onLoaded: (player: Player, profile: Profile, secondsAway: number) -> (),
 }
 
-local store = DataStoreService:GetDataStore(STORE_NAME)
 local memoryOnly = false -- Studio sin acceso a la API: se juega sin guardar nada
+
+-- Mensajes con los que Studio indica que no puede usar DataStore (place sin publicar o sin acceso a la API).
+local STUDIO_NO_ACCESS = {
+	"StudioAccessToApisNotAllowed",
+	"API access is not enabled",
+	"Studio access to APIs is not allowed",
+	"publish this place to the web",
+}
+
+local function isStudioWithoutAccess(message: string): boolean
+	if not RunService:IsStudio() then
+		return false
+	end
+	for _, pattern in STUDIO_NO_ACCESS do
+		if string.find(message, pattern, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+local function enableMemoryOnly(reason: string)
+	if not memoryOnly then
+		memoryOnly = true
+		warn(
+			`[PlayerStore] DataStore no disponible ({reason}): se juega SIN GUARDAR. `
+				.. "Publica el juego y activa File > Experience Settings > Security > "
+				.. "Enable Studio Access to API Services (solo en una copia de prueba, nunca en el juego publicado)."
+		)
+	end
+end
+
+-- GetDataStore lanza un error en un place sin publicar: no debe romper el servidor.
+local store: DataStore? = nil
+do
+	local ok, result = pcall(DataStoreService.GetDataStore, DataStoreService, STORE_NAME)
+	if ok then
+		store = result
+	elseif isStudioWithoutAccess(tostring(result)) then
+		enableMemoryOnly(tostring(result))
+	else
+		error(result, 0)
+	end
+end
+
 local profiles: { [Player]: Profile } = {}
 local keyBusy: { [string]: boolean } = {}
 local pendingSaves = 0
@@ -69,22 +113,20 @@ local function waitForBudget()
 	end
 end
 
-local function isStudioWithoutAccess(message: string): boolean
-	return RunService:IsStudio() and string.find(message, "StudioAccessToApisNotAllowed", 1, true) ~= nil
-end
-
 -- UpdateAsync con reintentos. Devuelve true si la petición llegó a ejecutarse.
 local function updateWithRetry(key: string, transform: (any) -> (any, any)): (boolean, string?)
+	local dataStore = store :: DataStore
 	for attempt = 1, MAX_ATTEMPTS do
 		waitForBudget()
 		local ok, err = pcall(function()
-			store:UpdateAsync(key, transform)
+			dataStore:UpdateAsync(key, transform)
 		end)
 		if ok then
 			return true, nil
 		end
 		local message = tostring(err)
 		if isStudioWithoutAccess(message) then
+			enableMemoryOnly(message)
 			return false, "studio"
 		end
 		warn(`[PlayerStore] {key}: intento {attempt}/{MAX_ATTEMPTS} falló: {message}`)
@@ -93,17 +135,6 @@ local function updateWithRetry(key: string, transform: (any) -> (any, any)): (bo
 		end
 	end
 	return false, "failed"
-end
-
-local function enableMemoryOnly()
-	if not memoryOnly then
-		memoryOnly = true
-		warn(
-			"[PlayerStore] Studio no tiene acceso a DataStore: se juega SIN GUARDAR. "
-				.. "Actívalo en File > Experience Settings > Security > Enable Studio Access to API Services "
-				.. "(solo en una copia de prueba, nunca en el juego publicado)."
-		)
-	end
 end
 
 -- Carga y bloquea los datos. Devuelve el perfil, o nil y el motivo ("locked", "failed", "newer").
@@ -129,8 +160,7 @@ local function load(player: Player): (Profile?, number, string?)
 
 		if not ok then
 			if reason == "studio" then
-				enableMemoryOnly()
-				return load(player)
+				return load(player) -- updateWithRetry ya activó el modo sin guardar
 			end
 			return nil, 0, "failed"
 		end
