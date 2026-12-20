@@ -263,14 +263,14 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		}, card)
 		label(card, {
 			Name = "PetName",
-			Size = UDim2.new(1, 0, 0.3, 0),
+			Size = UDim2.fromScale(1, 0.3),
 			FontFace = Font.new(FONT, Enum.FontWeight.Bold),
 			Text = kind.name,
 		})
 		label(card, {
 			Name = "Info",
 			Position = UDim2.fromScale(0, 0.3),
-			Size = UDim2.new(1, 0, 0.22, 0),
+			Size = UDim2.fromScale(1, 0.22),
 			Text = `{kind.rarity} · {bonusText(kind.bonus)}`,
 		})
 
@@ -281,7 +281,7 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 			Name = "Release",
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.fromScale(0.5, 1),
-			Size = UDim2.new(1, 0, 0.34, 0),
+			Size = UDim2.fromScale(1, 0.34),
 			BackgroundColor3 = if confirming then COLOR_DANGER else Color3.fromRGB(40, 40, 48),
 			Text = if confirming then "¿Seguro?" else (if equipped then "Equipada · Soltar" else "Soltar"),
 		})
