@@ -80,6 +80,24 @@ hacia el coste y el multiplicador actual → siguiente (x1 → x1.5). Tecla **R*
 - Validado en el servidor (`ReplicatedStorage.Remotes.Rebirth`) con el mismo límite anti-spam que la tienda.
 - Coste: 100M el primero, x3 cada siguiente; cada rebirth da +50 % de ingresos (`Economy.luau`).
 
+### Mascotas
+
+Botón azul a la izquierda (tecla **P**, cruceta arriba del mando) que abre el panel de mascotas.
+
+- **Huevos** a cambio de monedas: el primero cuesta 1K y cada uno sube un 10 %. Las
+  probabilidades se muestran en el panel: Perro 60 % (+5 %), Gato 25 % (+10 %), Zorro 10 % (+25 %),
+  Búho 4 % (+50 %), Dragón 1 % (+100 %).
+- Hasta **3 equipadas**; sus bonus se suman y multiplican los ingresos pasivos y offline
+  (máximo x4 con tres dragones). Inventario de 50. "Equipar mejores" elige las 3 de más bonus.
+- Tocar una tarjeta la equipa o la quita; "Soltar" pide confirmación (doble pulsación en 3 s).
+- Todo lo decide el servidor (`ReplicatedStorage.Remotes.Pets`, el azar incluido) y se guarda
+  con los datos del jugador (formato de guardado v2; los datos v1 se migran solos).
+- Lógica pura y testeada en `src/shared/Pets.luau`; el panel está en `src/client/PetsUI.luau`.
+
+> **Si algún día vendes huevos o monedas por Robux**, pasan a ser objetos aleatorios de pago:
+> Roblox obliga a mostrar las probabilidades (ya se hace) y a comprobar con `PolicyService`
+> (`ArePaidRandomItemsRestricted`) si el jugador puede comprarlos en su país.
+
 ## Simulador de economía
 
 Simula miles de jugadores durante 30 días usando el `Economy.luau` **real** del juego, así que

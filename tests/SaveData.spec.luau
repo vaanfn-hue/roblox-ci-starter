@@ -47,7 +47,7 @@ describe("SaveData", function()
 				lastSeen = "ayer",
 			})
 			expect(status).toBe("repaired")
-			expect(data).toEqual({ version = 1, wallet = { coins = 0, upgrades = 3, rebirths = 0 } })
+			expect(data).toEqual({ version = SaveData.VERSION, wallet = { coins = 0, upgrades = 3, rebirths = 0 } })
 		end)
 
 		it("repara un valor que ni siquiera es una tabla", function()
@@ -65,10 +65,42 @@ describe("SaveData", function()
 			local data, status = SaveData.sanitize({ coins = 70, upgrades = 4, rebirths = 2, lastSeen = NOW })
 			expect(status).toBe("migrated")
 			expect(data).toEqual({
-				version = 1,
+				version = SaveData.VERSION,
 				wallet = { coins = 70, upgrades = 4, rebirths = 2 },
 				lastSeen = NOW,
 			})
+		end)
+
+		it("migra la versión 1 (sin mascotas) conservando la cartera", function()
+			local data, status = SaveData.sanitize({
+				version = 1,
+				wallet = { coins = 4259, upgrades = 14, rebirths = 1 },
+				lastSeen = NOW,
+				_lock = { id = "a", at = NOW },
+			})
+			expect(status).toBe("migrated")
+			expect(data).toEqual({
+				version = SaveData.VERSION,
+				wallet = { coins = 4259, upgrades = 14, rebirths = 1 },
+				lastSeen = NOW,
+			})
+		end)
+
+		it("conserva el bloque de mascotas como copia, no como la misma tabla", function()
+			local raw = stored(5)
+			raw.pets = { owned = { { id = 1, kind = "perro" } }, equipped = { 1 }, nextId = 2, hatched = 1 }
+			local data = SaveData.sanitize(raw) :: SaveData.Data
+			expect(data.pets).toEqual(raw.pets)
+			data.pets.owned[1].kind = "dragon"
+			expect(raw.pets.owned[1].kind).toBe("perro")
+		end)
+
+		it("unas mascotas que no son una tabla se descartan y se marca como reparado", function()
+			local raw = stored(5)
+			raw.pets = "rotas"
+			local data, status = SaveData.sanitize(raw)
+			expect(status).toBe("repaired")
+			expect((data :: SaveData.Data).pets).toBeNil()
 		end)
 
 		it("no toca datos de una versión más nueva del juego", function()
@@ -181,6 +213,17 @@ describe("SaveData", function()
 			local loaded, status = SaveData.sanitize(value)
 			expect(status).toBe("ok")
 			expect(loaded).toEqual({ version = SaveData.VERSION, wallet = data.wallet, lastSeen = NOW })
+		end)
+
+		it("las mascotas se guardan y se vuelven a cargar igual", function()
+			local withPets: SaveData.Data = {
+				version = SaveData.VERSION,
+				wallet = { coins = 1, upgrades = 0, rebirths = 0 },
+				pets = { owned = { { id = 3, kind = "zorro" } }, equipped = { 3 }, nextId = 4, hatched = 3 },
+			}
+			local value = SaveData.commit(stored(0, { id = "srv-A", at = NOW }), "srv-A", NOW, withPets, true)
+			local loaded = SaveData.sanitize(value) :: SaveData.Data
+			expect(loaded.pets).toEqual(withPets.pets)
 		end)
 	end)
 end)

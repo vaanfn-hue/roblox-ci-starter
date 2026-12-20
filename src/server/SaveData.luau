@@ -5,7 +5,7 @@
 
 local SaveData = {}
 
-SaveData.VERSION = 1
+SaveData.VERSION = 2
 -- Si un servidor no renueva su bloqueo en este tiempo (se cayó), otro puede quitárselo.
 -- Debe ser bastante mayor que el intervalo de autoguardado de PlayerStore (180 s).
 SaveData.LOCK_EXPIRY_SECONDS = 600
@@ -15,6 +15,9 @@ export type Wallet = { coins: number, upgrades: number, rebirths: number }
 export type Data = {
 	version: number,
 	wallet: Wallet,
+	-- Bloque de mascotas. SaveData solo lo guarda y lo copia; quien lo valida es Pets.sanitize
+	-- (en src/shared, que este módulo no puede requerir igual en Lune y en Roblox).
+	pets: any,
 	lastSeen: number?, -- os.time() del último guardado: sirve para las ganancias offline
 }
 
@@ -35,7 +38,26 @@ export type Stored = {
 export type LoadStatus = "new" | "ok" | "repaired" | "migrated" | "newer"
 
 function SaveData.default(): Data
-	return { version = SaveData.VERSION, wallet = { coins = 0, upgrades = 0, rebirths = 0 }, lastSeen = nil }
+	return {
+		version = SaveData.VERSION,
+		wallet = { coins = 0, upgrades = 0, rebirths = 0 },
+		pets = nil,
+		lastSeen = nil,
+	}
+end
+
+-- Copia profunda de datos simples (tablas, números, textos), para no compartir tablas
+-- entre lo que se guarda y lo que el servidor sigue modificando.
+local function deepCopy(value: any, depth: number?): any
+	local level = depth or 0
+	if type(value) ~= "table" or level > 20 then
+		return if type(value) == "table" then nil else value
+	end
+	local result = {}
+	for key, item in value do
+		result[key] = deepCopy(item, level + 1)
+	end
+	return result
 end
 
 -- Entero >= 0 y finito; si no, 0. Devuelve también si hubo que corregirlo.
@@ -56,6 +78,10 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 			wallet = { coins = old.coins, upgrades = old.upgrades, rebirths = old.rebirths },
 			lastSeen = old.lastSeen,
 		}
+	end,
+	-- v1 → v2: llegan las mascotas (estado vacío; Pets.sanitize lo completa)
+	[1] = function(old)
+		return { version = 2, wallet = old.wallet, pets = nil, lastSeen = old.lastSeen }
 	end,
 }
 
@@ -102,9 +128,14 @@ function SaveData.sanitize(raw: any): (Data?, LoadStatus)
 		status = "repaired"
 	end
 
+	if current.pets ~= nil and type(current.pets) ~= "table" then
+		status = "repaired"
+	end
+
 	return {
 		version = SaveData.VERSION,
 		wallet = { coins = coins, upgrades = upgrades, rebirths = rebirths },
+		pets = if type(current.pets) == "table" then deepCopy(current.pets) else nil,
 		lastSeen = lastSeen,
 	},
 		status
@@ -155,6 +186,7 @@ function SaveData.commit(current: any, lockId: string, now: number, data: Data, 
 	return {
 		version = data.version,
 		wallet = table.clone(data.wallet),
+		pets = deepCopy(data.pets),
 		lastSeen = now,
 		_lock = if release then nil else { id = lockId, at = now },
 	},

@@ -41,6 +41,9 @@
         },
         "Rebirth": {
           "$className": "RemoteFunction"
+        },
+        "Pets": {
+          "$className": "RemoteFunction"
         }
       }
     },

@@ -8,6 +8,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Format = require(ReplicatedStorage.Shared.Format)
+local Pets = require(ReplicatedStorage.Shared.Pets)
+local PetsUI = require(script.PetsUI)
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -93,6 +95,13 @@ local upgrade =
 local rebirth =
 	makeActionButton("RebirthButton", Vector2.new(1, 0.5), UDim2.new(1, -16, 0.5, 0), Vector2.new(0.24, 0.12))
 
+-- Botón de mascotas: a la izquierda, a media altura.
+local petsButton =
+	makeActionButton("PetsButton", Vector2.new(0, 0.5), UDim2.new(0, 16, 0.5, 0), Vector2.new(0.18, 0.12))
+petsButton.button.BackgroundColor3 = Color3.fromRGB(50, 110, 200)
+petsButton.title.Text = "Mascotas"
+petsButton.detail.Text = "x1"
+
 -- Barra de progreso hacia el rebirth, dentro del botón.
 local progressBar = Instance.new("Frame")
 progressBar.Name = "Progress"
@@ -150,6 +159,7 @@ end
 
 local upgradeAction = makeAction("BuyUpgrade", Enum.KeyCode.E, Enum.KeyCode.ButtonX, upgrade)
 local rebirthAction = makeAction("Rebirth", Enum.KeyCode.R, Enum.KeyCode.ButtonY, rebirth)
+local petsAction = makeAction("TogglePets", Enum.KeyCode.P, Enum.KeyCode.DPadUp, petsButton)
 
 context.Parent = player:WaitForChild("PlayerScripts")
 
@@ -175,7 +185,10 @@ local function refresh()
 	local w = wallet()
 
 	local price = Economy.nextUpgradePrice(w)
-	local gain = Economy.nextUpgradeIncome(w) * Economy.incomeMultiplier(w)
+	local petMultiplier = player:GetAttribute("PetMultiplier")
+	local gain = Economy.nextUpgradeIncome(w)
+		* Economy.incomeMultiplier(w)
+		* (if type(petMultiplier) == "number" then petMultiplier else 1)
 	local gainText = if gain < 100 then Format.decimal(gain, 1) else Format.number(gain)
 	upgrade.title.Text = `Mejora {w.upgrades + 1}  ·  +{gainText}/s`
 	upgrade.detail.Text = `{Format.number(price)} monedas`
@@ -204,7 +217,21 @@ end
 coinsValue.Changed:Connect(refresh)
 upgradesValue.Changed:Connect(refresh)
 rebirthsValue.Changed:Connect(refresh)
+player:GetAttributeChangedSignal("PetMultiplier"):Connect(refresh)
 refresh()
+
+-- ===== Mascotas =====
+
+local petsPanel = PetsUI.mount(gui, {
+	coins = coinsValue,
+	onStateChanged = function(state)
+		petsButton.detail.Text = `x{Format.decimal(Pets.multiplier(state), 2)} · {#state.equipped}/{Pets.MAX_EQUIPPED}`
+	end,
+})
+
+petsAction.Pressed:Connect(function()
+	petsPanel.toggle()
+end)
 
 local function flash(ui: ActionButton, message: string)
 	flashing[ui.button] = true

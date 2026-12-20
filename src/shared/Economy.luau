@@ -76,12 +76,28 @@ function Economy.earn(wallet: Wallet, amount: number): Wallet
 	}
 end
 
+-- Igual que earn, pero sin perder decimales: con ingresos pequeños (p. ej. 1.7/s), redondear
+-- cada segundo anularía los multiplicadores. Devuelve el resto (< 1) para sumarlo la próxima vez.
+function Economy.earnWithRemainder(wallet: Wallet, amount: number, remainder: number?): (Wallet, number)
+	assert(amount >= 0, "amount no puede ser negativo")
+	local exact = amount * Economy.incomeMultiplier(wallet) + (remainder or 0)
+	local whole = math.floor(exact)
+	return {
+		coins = wallet.coins + whole,
+		upgrades = wallet.upgrades,
+		rebirths = wallet.rebirths,
+	},
+		exact - whole
+end
+
 -- Ganancias por el tiempo desconectado (`secondsAway`), con tope y multiplicador de rebirth.
+-- `extraMultiplier` (opcional): otros multiplicadores, como el de las mascotas equipadas.
 -- En el servidor: guarda os.time() al salir y llama a esto al volver a entrar.
-function Economy.offlineEarnings(wallet: Wallet, secondsAway: number): Wallet
+function Economy.offlineEarnings(wallet: Wallet, secondsAway: number, extraMultiplier: number?): Wallet
 	assert(secondsAway >= 0, "secondsAway no puede ser negativo")
 	local seconds = math.min(secondsAway, Economy.OFFLINE_CAP_HOURS * 3600)
-	return Economy.earn(wallet, Economy.baseIncomePerSecond(wallet) * seconds * Economy.OFFLINE_RATE)
+	local extra = extraMultiplier or 1
+	return Economy.earn(wallet, Economy.baseIncomePerSecond(wallet) * seconds * Economy.OFFLINE_RATE * extra)
 end
 
 function Economy.canAfford(wallet: Wallet, price: number): boolean
