@@ -421,15 +421,20 @@ function SocialService.load(player: Player)
 	end
 	loaded[player] = true
 	publish(player)
-	applyTitle(player)
-	player.CharacterAdded:Connect(function(character)
-		character:WaitForChild("Head", 10)
+	-- Cada vez que el personaje recibe una cabeza (al aparecer y cuando Roblox la cambia al cargar el
+	-- avatar) el cartel se vuelve a poner apuntando a la cabeza nueva.
+	local function watch(character: Model)
+		character.ChildAdded:Connect(function(child)
+			if child.Name == "Head" then
+				task.defer(applyTitle, player)
+			end
+		end)
 		applyTitle(player)
-	end)
-	-- Al terminar de cargar el avatar (puede haber cambiado la cabeza).
-	player.CharacterAppearanceLoaded:Connect(function()
-		applyTitle(player)
-	end)
+	end
+	if player.Character then
+		watch(player.Character)
+	end
+	player.CharacterAdded:Connect(watch)
 	checkAchievements(player)
 	task.spawn(claimSeason, player)
 end
