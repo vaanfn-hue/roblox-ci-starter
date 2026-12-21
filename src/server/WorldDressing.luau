@@ -322,7 +322,7 @@ local function lavaSea(parent: Instance)
 end
 
 -- ===== Hub: plaza volcánica =====
--- El hub es una plaza de piedra sobre basalto agrietado, rodeada de volcanes y montañas (abierta solo
+-- El hub es una plaza de piedra sobre roca volcánica agrietada, rodeada de volcanes y montañas (abierta solo
 -- al este, hacia las zonas). Todo sale de la plaza en cuatro ejes, cada uno con su color pintado en el
 -- suelo de la plaza para que se vea adónde lleva:
 --   oeste (morado) → entrada del minijuego y Torre del Caos · este (verde) → calzada a las zonas
@@ -344,7 +344,7 @@ local AXES: { Axis } = {
 
 -- ===== Suelo de terreno =====
 -- El suelo plano de piezas (Baseplate y el del Bosque) se ve de plástico. Debajo se rellena terreno:
--- basalto con grietas de lava en el hub y hierba en el Bosque. La pieza se vuelve invisible pero sigue
+-- pizarra oscura con grietas de lava en el hub y hierba en el Bosque. La pieza se vuelve invisible pero sigue
 -- ahí con su colisión, así que el juego se juega exactamente igual.
 local GROUND_DEPTH = 8
 -- Roblox dibuja la superficie del terreno 2 studs por encima del bloque rellenado (medido en Studio).
@@ -369,17 +369,16 @@ end
 
 local function terrainGround()
 	local terrain = Workspace.Terrain
-	terrain:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(78, 50, 50))
+	terrain:SetMaterialColor(Enum.Material.Slate, Color3.fromRGB(70, 52, 54))
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(92, 66, 64))
-	terrain:SetMaterialColor(Enum.Material.CrackedLava, Color3.fromRGB(255, 108, 36))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(66, 132, 58))
-	terrainUnder(Workspace:FindFirstChild("Baseplate") :: BasePart?, Enum.Material.Basalt)
+	terrainUnder(Workspace:FindFirstChild("Baseplate") :: BasePart?, Enum.Material.Slate)
 	local zones = Workspace:FindFirstChild("Zones")
 	local bosque = zones and zones:FindFirstChild("Bosque")
 	terrainUnder(bosque and bosque:FindFirstChild("Floor") :: BasePart?, Enum.Material.LeafyGrass)
 end
 
--- Grieta de lava serpenteante en el suelo: tramos de terreno de lava a ras del basalto.
+-- Grieta de lava serpenteante en el suelo: tramos de terreno de lava a ras de la pizarra.
 local function lavaCrack(start: Vector3, heading: number, segments: number)
 	local position = Vector3.new(start.X, GROUND_Y, start.Z)
 	for _ = 1, segments do
@@ -399,7 +398,7 @@ local function lavaCrack(start: Vector3, heading: number, segments: number)
 	end
 end
 
--- Montaña: varias bolas de terreno de basalto y roca solapadas.
+-- Montaña: varias bolas de terreno de pizarra y roca solapadas.
 local function mountain(center: Vector3, size: number)
 	for _ = 1, rng:NextInteger(3, 5) do
 		local offset = Vector3.new(
@@ -410,7 +409,7 @@ local function mountain(center: Vector3, size: number)
 		Workspace.Terrain:FillBall(
 			center + offset,
 			size * rng:NextNumber(0.55, 1),
-			if rng:NextNumber() < 0.65 then Enum.Material.Basalt else Enum.Material.Rock
+			if rng:NextNumber() < 0.65 then Enum.Material.Slate else Enum.Material.Rock
 		)
 	end
 end
@@ -425,7 +424,7 @@ local function backdropVolcano(parent: Instance, base: Vector3, radius: number, 
 			CFrame.new(base + Vector3.new(0, i * stepHeight + stepHeight / 2 - 6, 0)),
 			stepHeight + 2,
 			radius * (1 - (i / steps) * 0.82),
-			Enum.Material.Basalt
+			Enum.Material.Slate
 		)
 	end
 	local top = base + Vector3.new(0, height - 6, 0)
