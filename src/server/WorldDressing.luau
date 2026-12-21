@@ -1063,10 +1063,10 @@ local function planter(parent: Instance, base: Vector3, color: Color3)
 		CFrame = CFrame.new(base + Vector3.new(0, 2.05, 0)) * CFrame.Angles(0, 0, math.rad(90)),
 		CastShadow = false,
 	})
-	crystal(parent, base + Vector3.new(0, 2, 0), color, 0.8)
+	crystal(parent, base + Vector3.new(0, 2, 0), color, 0.5)
 	for i = 0, 2 do
 		local angle = i / 3 * math.pi * 2 + 0.4
-		crystal(parent, base + Vector3.new(math.cos(angle) * 1.3, 2, math.sin(angle) * 1.3), PALETTE.orange, 0.4)
+		crystal(parent, base + Vector3.new(math.cos(angle) * 1.3, 2, math.sin(angle) * 1.3), PALETTE.orange, 0.28)
 	end
 end
 
@@ -1411,8 +1411,8 @@ local function plazaLife(parent: Instance)
 	end
 	-- Puestos de mercado al otro lado del foso, entre los monumentos y la caldera o el tablón.
 	local stalls: { { degrees: number, title: string, color: Color3, goods: StallGoods } } = {
-		{ degrees = 68, title = "Pociones", color = PALETTE.purple, goods = "potions" },
-		{ degrees = 112, title = "Cristales", color = PALETTE.blue, goods = "crystals" },
+		{ degrees = 58, title = "Pociones", color = PALETTE.purple, goods = "potions" },
+		{ degrees = 122, title = "Cristales", color = PALETTE.blue, goods = "crystals" },
 		{ degrees = 248, title = "Forja", color = PALETTE.orange, goods = "forge" },
 		{ degrees = 292, title = "Huevos", color = PALETTE.yellow, goods = "eggs" },
 	}
