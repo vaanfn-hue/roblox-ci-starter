@@ -281,6 +281,26 @@ entrada del minijuego (`freeSpot`). La rareza y el icono de cada evento están e
 
 Mejora opcional que solo puedes hacer tú: en Studio, *Lighting → Technology = Future*
 para luces y sombras más realistas (no se puede cambiar desde un script).
+## Tutorial (primeros minutos)
+
+Cinco objetivos con premio para que un jugador nuevo sepa qué hacer desde el primer segundo:
+
+| # | Objetivo | Guía | Premio (mín. o segundos de ingresos) |
+|---|---|---|---|
+| 1 | Compra tu primera mejora | el botón de mejora brilla | 25 · 30 s |
+| 2 | Consigue 5 mejoras | ídem, con barra de progreso | 60 · 60 s |
+| 3 | Únete a Torres del Caos | rayo desde el personaje hasta la entrada | 80 · 60 s |
+| 4 | Juega una ronda | ídem | 200 · 120 s |
+| 5 | Abre tu primer huevo | el botón de mascotas brilla | 1000 · 300 s |
+
+- **Pasos y premios:** `src/shared/Tutorial.luau` (con tests). Para añadir un paso, una entrada en
+  `Tutorial.STEPS` con su comprobación `done`.
+- **Servidor:** `TutorialService` comprueba el paso cada segundo con los datos reales, paga cada premio
+  una sola vez (primero guarda el paso nuevo) y lo guarda en `progress.tutorial`. No empieza hasta que
+  `Player.Presence` es `Connected` (en móvil puede haber un anuncio mientras carga).
+- **Cliente:** `TutorialUI` muestra el panel, la guía y las celebraciones; "Saltar" pide doble pulsación.
+- Quien ya había jugado antes de que existiera el tutorial (mejoras, rondas, huevos o rebirths) no lo
+  repite.
 ## Simulador de economía
 
 Simula miles de jugadores durante 30 días usando el `Economy.luau` **real** del juego, así que
