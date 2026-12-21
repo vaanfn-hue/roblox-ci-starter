@@ -978,8 +978,452 @@ local function lobbyGate(parent: Instance, center: Vector3)
 	end
 end
 
+-- ===== Vida en la plaza =====
+-- La plaza estaba vacía: suelo, rayas y el spawn. Aquí se le pone un emblema que flota sobre el spawn,
+-- jardineras con cristales y bancos entre las rayas, estandartes en las cuatro salidas, guirnaldas de
+-- farolillos entre los monumentos, farolillos que flotan sobre el foso y cuatro puestos de mercado.
+-- Nada se pone en el spawn (radio 9.5), en las rayas de los ejes ni en los puentes: se camina igual.
+
+-- Emblema del Caos: un cristal que gira y sube y baja sobre el spawn, con dos anillos y luz.
+local function chaosEmblem(parent: Instance)
+	local center = Vector3.new(0, 17, 0)
+	local core = prop(parent, {
+		Name = "EmblemCore",
+		Material = Enum.Material.Neon,
+		Color = PALETTE.orange,
+		Size = Vector3.new(3.2, 3.2, 3.2),
+		CFrame = CFrame.new(center) * CFrame.Angles(math.rad(45), 0, math.rad(45)),
+		CastShadow = false,
+	})
+	core:SetAttribute("SpinSpeed", 50)
+	CollectionService:AddTag(core, "ChaosSpin")
+	local light = Instance.new("PointLight")
+	light.Color = PALETTE.orange
+	light.Range = 28
+	light.Brightness = 1.6
+	light.Shadows = false
+	light.Parent = core
+	emitter(core, {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(PALETTE.yellow, PALETTE.lava),
+		LightEmission = 1,
+		Size = NumberSequence.new(0.5, 0),
+		Rate = 12,
+		Lifetime = NumberRange.new(1.5, 2.5),
+		Speed = NumberRange.new(2, 4),
+		SpreadAngle = Vector2.new(180, 180),
+	})
+	-- Cuatro esquirlas que flotan alrededor del cristal.
+	for i = 0, 3 do
+		local angle = i / 4 * math.pi * 2
+		local shard = Instance.new("Model")
+		shard.Name = "EmblemShard"
+		local piece = prop(shard, {
+			Name = "Shard",
+			Material = Enum.Material.Neon,
+			Color = if i % 2 == 0 then PALETTE.purple else PALETTE.yellow,
+			Size = Vector3.new(0.8, 1.6, 0.8),
+			CFrame = CFrame.new(center + Vector3.new(math.cos(angle) * 4.5, 0, math.sin(angle) * 4.5))
+				* CFrame.Angles(0, angle, math.rad(25)),
+			CastShadow = false,
+		})
+		shard.PrimaryPart = piece
+		shard.Parent = parent
+		CollectionService:AddTag(shard, "ChaosBob")
+	end
+	-- Haz de luz que baja hasta el spawn.
+	prop(parent, {
+		Name = "EmblemBeam",
+		Shape = Enum.PartType.Cylinder,
+		Material = Enum.Material.Neon,
+		Color = PALETTE.orange,
+		Transparency = 0.85,
+		Size = Vector3.new(15, 1.2, 1.2),
+		CFrame = CFrame.new(0, 8.5, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		CastShadow = false,
+	})
+end
+
+-- Jardinera de basalto con cristales y ascuas.
+local function planter(parent: Instance, base: Vector3, color: Color3)
+	part(parent, {
+		Name = "Planter",
+		Material = Enum.Material.Basalt,
+		Color = PALETTE.rockDark,
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1.4, 5, 5),
+		CFrame = CFrame.new(base + Vector3.new(0, 1.3, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+	})
+	prop(parent, {
+		Name = "PlanterGlow",
+		Material = Enum.Material.Neon,
+		Color = color,
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.2, 4.4, 4.4),
+		CFrame = CFrame.new(base + Vector3.new(0, 2.05, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		CastShadow = false,
+	})
+	crystal(parent, base + Vector3.new(0, 2, 0), color, 0.8)
+	for i = 0, 2 do
+		local angle = i / 3 * math.pi * 2 + 0.4
+		crystal(parent, base + Vector3.new(math.cos(angle) * 1.3, 2, math.sin(angle) * 1.3), PALETTE.orange, 0.4)
+	end
+end
+
+-- Banco de piedra mirando al centro.
+local function bench(parent: Instance, base: Vector3)
+	local face = CFrame.lookAt(base, Vector3.new(0, base.Y, 0))
+	part(parent, {
+		Name = "BenchSeat",
+		Material = Enum.Material.Slate,
+		Color = PALETTE.rockLight,
+		Size = Vector3.new(5, 0.6, 1.8),
+		CFrame = face * CFrame.new(0, 1.5, 0),
+	})
+	part(parent, {
+		Name = "BenchBack",
+		Material = Enum.Material.Slate,
+		Color = PALETTE.rock,
+		Size = Vector3.new(5, 1.6, 0.5),
+		CFrame = face * CFrame.new(0, 2.5, 0.75),
+	})
+	for _, x in { -2, 2 } do
+		part(parent, {
+			Name = "BenchLeg",
+			Material = Enum.Material.Basalt,
+			Color = PALETTE.rockDark,
+			Size = Vector3.new(0.8, 1.2, 1.6),
+			CFrame = face * CFrame.new(x, 0.6, 0),
+		})
+	end
+end
+
+-- Estandarte: mástil con la tela del color de la salida y un remate de fuego.
+local function banner(parent: Instance, base: Vector3, color: Color3)
+	part(parent, {
+		Name = "BannerPole",
+		Material = Enum.Material.Metal,
+		Color = Color3.fromRGB(60, 50, 56),
+		Size = Vector3.new(0.5, 11, 0.5),
+		Position = base + Vector3.new(0, 5.5, 0),
+	})
+	local cloth = prop(parent, {
+		Name = "BannerCloth",
+		Material = Enum.Material.Fabric,
+		Color = color,
+		Size = Vector3.new(0.15, 5.5, 2.6),
+		CFrame = CFrame.lookAt(base, Vector3.new(0, base.Y, 0))
+			* CFrame.new(0, 7.4, -0.4)
+			* CFrame.Angles(0, math.rad(90), 0),
+	})
+	prop(parent, {
+		Name = "BannerTrim",
+		Material = Enum.Material.Neon,
+		Color = PALETTE.yellow,
+		Size = Vector3.new(0.2, 0.25, 2.7),
+		CFrame = cloth.CFrame * CFrame.new(0, -2.75, 0),
+		CastShadow = false,
+	})
+	local top = prop(parent, {
+		Name = "BannerFinial",
+		Material = Enum.Material.Neon,
+		Color = PALETTE.orange,
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * 0.9,
+		Position = base + Vector3.new(0, 11.3, 0),
+	})
+	fire(top, 1.2)
+end
+
+-- Guirnalda de farolillos colgando entre dos puntos (con caída en el centro).
+local LANTERN_COLORS = { PALETTE.orange, PALETTE.yellow, PALETTE.purple, PALETTE.lava }
+local function garland(parent: Instance, a: Vector3, b: Vector3, sag: number)
+	local count = 12
+	local previous = a
+	for i = 1, count do
+		local t = i / count
+		local point = a:Lerp(b, t) - Vector3.new(0, math.sin(t * math.pi) * sag, 0)
+		local length = (point - previous).Magnitude
+		prop(parent, {
+			Name = "GarlandRope",
+			Material = Enum.Material.SmoothPlastic,
+			Color = Color3.fromRGB(40, 32, 36),
+			Size = Vector3.new(0.12, 0.12, length),
+			CFrame = CFrame.lookAt((point + previous) / 2, point),
+			CastShadow = false,
+		})
+		if i < count then
+			local lantern = prop(parent, {
+				Name = "Lantern",
+				Material = Enum.Material.Neon,
+				Color = LANTERN_COLORS[(i % #LANTERN_COLORS) + 1],
+				Size = Vector3.new(0.7, 0.9, 0.7),
+				Position = point - Vector3.new(0, 0.55, 0),
+				CastShadow = false,
+			})
+			if i % 4 == 0 then
+				local light = Instance.new("PointLight")
+				light.Color = lantern.Color
+				light.Range = 10
+				light.Brightness = 0.8
+				light.Shadows = false
+				light.Parent = lantern
+			end
+		end
+		previous = point
+	end
+end
+
+-- Farolillo que flota (sube y baja) sobre el foso de lava.
+local function floatingLantern(parent: Instance, position: Vector3, color: Color3)
+	local model = Instance.new("Model")
+	model.Name = "FloatingLantern"
+	local body = prop(model, {
+		Name = "Body",
+		Material = Enum.Material.Neon,
+		Color = color,
+		Size = Vector3.new(1.2, 1.6, 1.2),
+		Position = position,
+		CastShadow = false,
+	})
+	prop(model, {
+		Name = "Cap",
+		Material = Enum.Material.Metal,
+		Color = Color3.fromRGB(50, 40, 46),
+		Size = Vector3.new(1.4, 0.3, 1.4),
+		Position = position + Vector3.new(0, 0.95, 0),
+	})
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 9
+	light.Brightness = 0.9
+	light.Shadows = false
+	light.Parent = body
+	model.PrimaryPart = body
+	model.Parent = parent
+	CollectionService:AddTag(model, "ChaosBob")
+end
+
+-- Puesto de mercado: mostrador, toldo de rayas, cartel y mercancía.
+type StallGoods = "potions" | "crystals" | "eggs" | "forge"
+local function stall(parent: Instance, base: Vector3, title: string, color: Color3, goods: StallGoods)
+	local face = CFrame.lookAt(base, Vector3.new(0, base.Y, 0)) -- el frente mira a la plaza
+	part(parent, {
+		Name = "StallCounter",
+		Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(110, 74, 50),
+		Size = Vector3.new(8, 2.6, 2.4),
+		CFrame = face * CFrame.new(0, 1.3, 0),
+	})
+	part(parent, {
+		Name = "StallTop",
+		Material = Enum.Material.Slate,
+		Color = PALETTE.rockLight,
+		Size = Vector3.new(8.4, 0.3, 2.8),
+		CFrame = face * CFrame.new(0, 2.75, 0),
+	})
+	for _, x in { -3.8, 3.8 } do
+		for _, z in { -1, 3.4 } do
+			part(parent, {
+				Name = "StallPost",
+				Material = Enum.Material.Wood,
+				Color = Color3.fromRGB(90, 60, 40),
+				Size = Vector3.new(0.5, 7.5, 0.5),
+				CFrame = face * CFrame.new(x, 3.75, z),
+			})
+		end
+	end
+	-- Toldo inclinado con rayas del color del puesto.
+	for i = 0, 7 do
+		local x = -3.5 + i
+		prop(parent, {
+			Name = "Awning",
+			Material = Enum.Material.Fabric,
+			Color = if i % 2 == 0 then color else Color3.fromRGB(240, 230, 220),
+			Size = Vector3.new(1, 0.2, 5.6),
+			CFrame = face * CFrame.new(x, 7.8, 1.2) * CFrame.Angles(math.rad(-14), 0, 0),
+		})
+	end
+	-- Cartel con el nombre.
+	local sign = prop(parent, {
+		Name = "StallSign",
+		Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(70, 46, 32),
+		Size = Vector3.new(6, 1.4, 0.3),
+		CFrame = face * CFrame.new(0, 6.3, -1.4),
+	})
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.Text = title
+	label.TextColor3 = Color3.fromRGB(255, 236, 200)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2
+	stroke.Color = Color3.fromRGB(30, 18, 12)
+	stroke.Parent = label
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0.12, 0)
+	pad.PaddingBottom = UDim.new(0.12, 0)
+	pad.Parent = label
+	label.Parent = gui
+	gui.Parent = sign
+
+	-- Mercancía sobre el mostrador.
+	local shelf = face * CFrame.new(0, 2.9, 0)
+	for i = -1, 1 do
+		local spot = (shelf * CFrame.new(i * 2.6, 0, 0)).Position
+		if goods == "potions" then
+			for j = -1, 1 do
+				local bottle = prop(parent, {
+					Name = "Potion",
+					Material = Enum.Material.Neon,
+					Color = LANTERN_COLORS[((i + j + 3) % #LANTERN_COLORS) + 1],
+					Shape = Enum.PartType.Ball,
+					Size = Vector3.one * 0.8,
+					Position = spot + (face.RightVector * j * 0.75) + Vector3.new(0, 0.4, 0),
+					CastShadow = false,
+				})
+				prop(parent, {
+					Name = "PotionNeck",
+					Material = Enum.Material.Glass,
+					Color = Color3.fromRGB(220, 230, 240),
+					Size = Vector3.new(0.25, 0.5, 0.25),
+					Position = bottle.Position + Vector3.new(0, 0.6, 0),
+				})
+			end
+		elseif goods == "crystals" then
+			crystal(parent, spot, if i == 0 then PALETTE.blue else PALETTE.purple, 0.45)
+		elseif goods == "eggs" then
+			prop(parent, {
+				Name = "DisplayEgg",
+				Material = Enum.Material.SmoothPlastic,
+				Color = LANTERN_COLORS[i + 2],
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(1.2, 1.2, 1.2),
+				Position = spot + Vector3.new(0, 0.6, 0),
+			})
+		else
+			prop(parent, {
+				Name = "Ingot",
+				Material = Enum.Material.Metal,
+				Color = if i == 0 then PALETTE.yellow else Color3.fromRGB(150, 150, 160),
+				Size = Vector3.new(1.4, 0.5, 0.7),
+				Position = spot + Vector3.new(0, 0.25, 0),
+			})
+		end
+	end
+	if goods == "forge" then
+		-- Yunque y fragua humeante al lado.
+		local side = face * CFrame.new(5.6, 0, 0)
+		part(parent, {
+			Name = "Anvil",
+			Material = Enum.Material.Metal,
+			Color = Color3.fromRGB(70, 70, 78),
+			Size = Vector3.new(2, 1.4, 1),
+			CFrame = side * CFrame.new(0, 1.6, 0),
+		})
+		part(parent, {
+			Name = "AnvilBase",
+			Material = Enum.Material.Basalt,
+			Color = PALETTE.rockDark,
+			Size = Vector3.new(1.2, 1, 1.2),
+			CFrame = side * CFrame.new(0, 0.5, 0),
+		})
+	end
+	-- Farol que ilumina el puesto.
+	local lamp = prop(parent, {
+		Name = "StallLamp",
+		Material = Enum.Material.Neon,
+		Color = PALETTE.yellow,
+		Size = Vector3.new(0.6, 0.8, 0.6),
+		CFrame = face * CFrame.new(0, 7, 0.5),
+		CastShadow = false,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 200, 130)
+	light.Range = 14
+	light.Brightness = 1.2
+	light.Shadows = false
+	light.Parent = lamp
+	-- Cajas y barriles a los lados.
+	for _, x in { -5.2, 5.2 } do
+		if not (goods == "forge" and x > 0) then
+			part(parent, {
+				Name = "Crate",
+				Material = Enum.Material.WoodPlanks,
+				Color = Color3.fromRGB(130, 92, 60),
+				Size = Vector3.new(1.6, 1.6, 1.6),
+				CFrame = face * CFrame.new(x, 0.8, 1) * CFrame.Angles(0, math.rad(rng:NextNumber(-20, 20)), 0),
+			})
+		end
+	end
+	prop(parent, {
+		Name = "Barrel",
+		Material = Enum.Material.Wood,
+		Color = Color3.fromRGB(100, 66, 44),
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1.8, 1.4, 1.4),
+		CFrame = face * CFrame.new(-5.2, 2.5, 1) * CFrame.Angles(0, 0, math.rad(90)),
+	})
+end
+
+local function plazaLife(parent: Instance)
+	chaosEmblem(parent)
+	-- Jardineras en las diagonales de la plaza y bancos a los lados (entre las rayas de los ejes).
+	for i = 0, 3 do
+		local angle = math.rad(45 + i * 90)
+		local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		planter(parent, direction * 14.5 + Vector3.new(0, 0.8, 0), if i % 2 == 0 then PALETTE.purple else PALETTE.blue)
+		for _, offset in { -16, 16 } do
+			local a = angle + math.rad(offset)
+			bench(parent, Vector3.new(math.cos(a), 0, math.sin(a)) * 17.5 + Vector3.new(0, 0.8, 0))
+		end
+	end
+	-- Estandartes a los dos lados de cada salida, en el borde de la plaza.
+	for _, axis in AXES do
+		local side = Vector3.new(-axis.dir.Z, 0, axis.dir.X)
+		for _, s in { -1, 1 } do
+			banner(parent, axis.dir * 18.6 + side * s * 6.2 + Vector3.new(0, 0.8, 0), axis.color)
+		end
+	end
+	-- Guirnaldas de farolillos de monumento a monumento (pasan por encima de las salidas).
+	for i = 0, 3 do
+		local a1, a2 = math.rad(45 + i * 90), math.rad(135 + i * 90)
+		local p1 = Vector3.new(math.cos(a1) * 33, 15.5, math.sin(a1) * 33)
+		local p2 = Vector3.new(math.cos(a2) * 33, 15.5, math.sin(a2) * 33)
+		garland(parent, p1, p2, 4)
+	end
+	-- Farolillos flotando sobre el foso.
+	for i = 0, 11 do
+		local angle = math.rad(i * 30 + 15)
+		floatingLantern(
+			parent,
+			Vector3.new(math.cos(angle) * 22.5, 6 + (i % 3) * 1.5, math.sin(angle) * 22.5),
+			LANTERN_COLORS[(i % #LANTERN_COLORS) + 1]
+		)
+	end
+	-- Puestos de mercado al otro lado del foso, entre los monumentos y la caldera o el tablón.
+	local stalls: { { degrees: number, title: string, color: Color3, goods: StallGoods } } = {
+		{ degrees = 68, title = "Pociones", color = PALETTE.purple, goods = "potions" },
+		{ degrees = 112, title = "Cristales", color = PALETTE.blue, goods = "crystals" },
+		{ degrees = 248, title = "Forja", color = PALETTE.orange, goods = "forge" },
+		{ degrees = 292, title = "Huevos", color = PALETTE.yellow, goods = "eggs" },
+	}
+	for _, s in stalls do
+		local angle = math.rad(s.degrees)
+		stall(parent, Vector3.new(math.cos(angle) * 40, 0, math.sin(angle) * 40), s.title, s.color, s.goods)
+	end
+end
 local function hub(parent: Instance)
 	plaza(parent)
+	plazaLife(parent)
 	for _, axis in AXES do
 		if axis.reach > 0 then
 			bridge(parent, axis)
