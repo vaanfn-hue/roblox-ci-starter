@@ -23,7 +23,11 @@ jobs:
         run: stylua --check src tests sim
 
       - name: Lint (Selene)
-        run: selene src tests sim
+        # Cada aviso sale también como anotación en GitHub (en el resumen de la ejecución).
+        shell: bash
+        run: |
+          set -o pipefail
+          selene --display-style quiet src tests sim | sed -E 's/^([^:]+):([0-9]+):([0-9]+): (error|warning)(.*)$/::\4 file=\1,line=\2,col=\3::\4\5/'
 
       - name: Tests unitarios (Lune)
         run: lune run tests/run.luau

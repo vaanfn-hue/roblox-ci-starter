@@ -724,15 +724,15 @@ local function arenaRing(parent: Instance)
 	local center = Vector3.new(TowerRound.ARENA_X, 0, TowerRound.ARENA_Z)
 	-- Anillo de neón bajo las torres (hueco: se sigue viendo el vacío y la lava de abajo).
 	local segments = 48
-	local radius = 112
+	local ringRadius = 112
 	for i = 1, segments do
 		local angle = (i / segments) * math.pi * 2
 		prop(parent, {
 			Name = "ArenaRing",
 			Material = Enum.Material.Neon,
 			Color = if i % 2 == 0 then PALETTE.orange else PALETTE.yellow,
-			Size = Vector3.new(2, 1, 2 * math.pi * radius / segments + 0.5),
-			CFrame = CFrame.new(center + Vector3.new(math.cos(angle) * radius, 8, math.sin(angle) * radius))
+			Size = Vector3.new(2, 1, 2 * math.pi * ringRadius / segments + 0.5),
+			CFrame = CFrame.new(center + Vector3.new(math.cos(angle) * ringRadius, 8, math.sin(angle) * ringRadius))
 				* CFrame.Angles(0, -angle, 0),
 			CastShadow = false,
 		})
