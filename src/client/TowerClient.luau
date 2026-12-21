@@ -196,6 +196,11 @@ function TowerClient.start(gui: ScreenGui)
 		local alive = number(state:GetAttribute("Alive"))
 		local inQueue = player:GetAttribute("TowerQueued") == true
 		local inRound = player:GetAttribute("InTowerRound") == true
+		-- En la ronda, la barra de objetos de Roblox ocupa el pie de la pantalla: la tienda se aparta.
+		local actions = gui:FindFirstChild("Actions") :: GuiObject?
+		if actions then
+			actions.Visible = not inRound
+		end
 
 		if phase == "ronda" then
 			sign.Text = `🔥 Ronda en marcha · {alive} en pie · {queued} en cola`

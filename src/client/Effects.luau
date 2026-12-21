@@ -370,7 +370,7 @@ local function fog(seconds: number)
 	end
 	local original = { Density = atmosphere.Density, Haze = atmosphere.Haze, Offset = atmosphere.Offset }
 	local info = TweenInfo.new(1.5)
-	TweenService:Create(atmosphere, info, { Density = 0.75, Haze = 3, Offset = 0 }):Play()
+	TweenService:Create(atmosphere, info, { Density = 0.6, Haze = 2.4, Offset = 0.05 }):Play()
 	task.spawn(function()
 		while os.clock() < fogUntil do
 			task.wait(0.25)
