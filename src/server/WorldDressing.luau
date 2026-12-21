@@ -369,8 +369,8 @@ end
 
 local function terrainGround()
 	local terrain = Workspace.Terrain
-	terrain:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(54, 44, 58))
-	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(84, 70, 82))
+	terrain:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(78, 50, 50))
+	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(92, 66, 64))
 	terrain:SetMaterialColor(Enum.Material.CrackedLava, Color3.fromRGB(255, 108, 36))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(66, 132, 58))
 	terrainUnder(Workspace:FindFirstChild("Baseplate") :: BasePart?, Enum.Material.Basalt)
@@ -404,7 +404,7 @@ local function mountain(center: Vector3, size: number)
 	for _ = 1, rng:NextInteger(3, 5) do
 		local offset = Vector3.new(
 			rng:NextNumber(-0.6, 0.6) * size,
-			rng:NextNumber(-0.45, 0.25) * size,
+			rng:NextNumber(-0.15, 0.4) * size,
 			rng:NextNumber(-0.6, 0.6) * size
 		)
 		Workspace.Terrain:FillBall(
@@ -1001,13 +1001,14 @@ local function hub(parent: Instance)
 	-- (abierto al este, hacia las zonas).
 	backdropVolcano(parent, Vector3.new(-176, 0, -156), 58, 96)
 	backdropVolcano(parent, Vector3.new(-176, 0, 156), 50, 80)
-	local edge = 222
+	local edge = 212
 	for t = -edge, edge, 32 do
-		mountain(Vector3.new(t, 0, -edge), rng:NextNumber(18, 30))
-		mountain(Vector3.new(t, 0, edge), rng:NextNumber(18, 30))
-		mountain(Vector3.new(-edge, 0, t), rng:NextNumber(18, 30))
-		if math.abs(t) >= 120 then
-			mountain(Vector3.new(edge, 0, t), rng:NextNumber(18, 30))
+		mountain(Vector3.new(t, 0, -edge), rng:NextNumber(28, 44))
+		mountain(Vector3.new(t, 0, edge), rng:NextNumber(28, 44))
+		mountain(Vector3.new(-edge, 0, t), rng:NextNumber(28, 44))
+		-- Al este, más pequeñas y más dentro: sin invadir el Bosque (empieza en x = 256).
+		if math.abs(t) >= 130 then
+			mountain(Vector3.new(196, 0, t), rng:NextNumber(20, 28))
 		end
 	end
 
