@@ -348,10 +348,7 @@ function PetModels.pet(kindId: string): Model?
 			"Tail",
 			Enum.PartType.Ball,
 			if look.tail == "fluffy" then Vector3.new(0.34, 0.34, 0.6) else Vector3.new(0.14, 0.14, 0.55),
-			if look.tail == "flame"
-				then glow
-				elseif look.tail == "fluffy" then look.belly or look.accent
-				else look.body,
+			if look.tail == "flame" then glow elseif look.tail == "fluffy" then look.belly or look.accent else look.body,
 			CFrame.new(0, -0.1, 0.55) * CFrame.Angles(math.rad(-30), 0, 0)
 		)
 		if look.tail == "flame" then
@@ -592,26 +589,16 @@ function PetModels.egg(eggId: string, height: number): Model
 		end
 	end
 	-- Banda alrededor (anillo de neón en el ecuador).
-	local band = newPart(
-		model,
-		"Band",
-		Enum.PartType.Cylinder,
-		Vector3.new(0.08 * height, w * 1.02, w * 1.02),
-		look.band
-	)
+	local band =
+		newPart(model, "Band", Enum.PartType.Cylinder, Vector3.new(0.08 * height, w * 1.02, w * 1.02), look.band)
 	band.CFrame = CFrame.new(0, -0.05 * height, 0) * CFrame.Angles(0, 0, math.rad(90))
 	band.Material = if eggId == "bosque" then Enum.Material.Wood else Enum.Material.Neon
 	-- Detalles del Bosque: hojas en la punta.
 	if eggId == "bosque" then
 		for i = 0, 3 do
 			local angle = i * math.pi / 2
-			local leaf = newPart(
-				model,
-				"Leaf",
-				Enum.PartType.Ball,
-				Vector3.new(0.4, 0.08, 0.2) * w,
-				Color3.fromRGB(70, 160, 60)
-			)
+			local leaf =
+				newPart(model, "Leaf", Enum.PartType.Ball, Vector3.new(0.4, 0.08, 0.2) * w, Color3.fromRGB(70, 160, 60))
 			leaf.CFrame = CFrame.new(math.cos(angle) * 0.12 * w, height * 0.48, math.sin(angle) * 0.12 * w)
 				* CFrame.Angles(0, -angle, math.rad(25))
 			leaf.Material = Enum.Material.LeafyGrass
