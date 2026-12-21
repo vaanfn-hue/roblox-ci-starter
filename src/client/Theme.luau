@@ -140,13 +140,14 @@ end
 
 -- Color "encendido" del botón: degradado del acento a un tono más oscuro.
 function Theme.setAccent(button: GuiObject, color: Color3)
-	button.BackgroundColor3 = Color3.new(1, 1, 1)
+	-- El color va en el fondo y el degradado es gris: un UIGradient también tiñe el texto del botón,
+	-- y si llevara el color, el texto quedaría del mismo color que el fondo (invisible).
+	button.BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.12)
 	local gradient = button:FindFirstChild("Accent") :: UIGradient?
 	if gradient == nil then
 		gradient = Theme.new("UIGradient", { Name = "Accent", Rotation = 90 }, button)
 	end
-	(gradient :: UIGradient).Color =
-		ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.18), color:Lerp(Color3.new(0, 0, 0), 0.32))
+	(gradient :: UIGradient).Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(176, 176, 176))
 end
 
 -- Escala animable de un elemento (para "pop" y efectos de pulsación).

@@ -70,7 +70,7 @@ local function makeSign(promptPoint: Attachment): (TextLabel, TextLabel)
 	local board = Theme.new("BillboardGui", {
 		Name = "TowerSign",
 		Size = UDim2.fromOffset(320, 140),
-		StudsOffset = Vector3.new(0, 6, 0),
+		StudsOffset = Vector3.new(0, 15, 0), -- por encima de los braseros de la entrada
 		MaxDistance = 140,
 		Adornee = promptPoint,
 		LightInfluence = 0,

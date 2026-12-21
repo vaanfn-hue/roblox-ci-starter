@@ -384,36 +384,30 @@ local function onEventLaunched(event: ChaosEvents.Event)
 	end
 end
 
--- ===== Lava: costra agrietada y brillo que se mueven con la lava del servidor =====
+-- ===== Lava: costra agrietada que se mueve y late con la lava del servidor =====
+-- (Una capa de neón encima la tapaba y la dejaba como un plano naranja: el brillo va en el color.)
 
 local function dressLava(lava: BasePart)
 	local crust = fxPart({
 		Name = "LavaCrust",
 		Material = Enum.Material.CrackedLava,
-		Color = Color3.fromRGB(255, 120, 40),
-		Transparency = 0.15,
+		Color = Color3.fromRGB(255, 120, 50),
+		Transparency = 0,
 		Size = Vector3.new(lava.Size.X, 0.4, lava.Size.Z),
 	})
-	local glow = fxPart({
-		Name = "LavaGlow",
-		Color = Color3.fromRGB(255, 190, 70),
-		Transparency = 0.75,
-		Size = Vector3.new(lava.Size.X, 0.2, lava.Size.Z),
-	})
+	local dim, bright = Color3.fromRGB(235, 100, 40), Color3.fromRGB(255, 150, 70)
 	local connection
 	connection = RunService.PreRender:Connect(function()
 		if lava.Parent == nil then
 			connection:Disconnect()
 			crust:Destroy()
-			glow:Destroy()
 			return
 		end
 		local t = os.clock()
 		local top = lava.Position.Y + lava.Size.Y / 2
 		crust.CFrame = CFrame.new(lava.Position.X, top + 0.15 + math.sin(t * 1.3) * 0.12, lava.Position.Z)
 			* CFrame.Angles(0, math.sin(t * 0.1) * 0.02, 0)
-		glow.CFrame = CFrame.new(lava.Position.X, top + 0.45 + math.sin(t * 2.1) * 0.1, lava.Position.Z)
-		glow.Transparency = 0.7 + math.sin(t * 3) * 0.1
+		crust.Color = dim:Lerp(bright, 0.5 + math.sin(t * 2.4) * 0.5)
 	end)
 end
 

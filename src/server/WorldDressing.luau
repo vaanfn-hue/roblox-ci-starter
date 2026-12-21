@@ -277,8 +277,8 @@ local function lavaSea(parent: Instance)
 			prop(parent, {
 				Name = "LavaCrust",
 				Material = Enum.Material.CrackedLava,
-				Color = Color3.fromRGB(255, 120, 40),
-				Transparency = 0.25,
+				Color = Color3.fromRGB(255, 120, 50),
+				Transparency = 0,
 				Size = Vector3.new(2048, 1, 2048),
 				Position = center + Vector3.new(0, 1.6, 0),
 				CastShadow = false,
@@ -594,8 +594,8 @@ end
 
 local function hub(parent: Instance)
 	plaza(parent)
-	path(parent, -32, -10, 8)
-	path(parent, 10, 255, 10)
+	path(parent, -33, -22, 8)
+	path(parent, 22, 255, 10)
 	for x = 30, 240, 30 do
 		lamp(parent, Vector3.new(x, 0, 9), if (x / 30) % 2 == 0 then PALETTE.yellow else PALETTE.blue)
 		lamp(parent, Vector3.new(x, 0, -9), if (x / 30) % 2 == 0 then PALETTE.blue else PALETTE.yellow)

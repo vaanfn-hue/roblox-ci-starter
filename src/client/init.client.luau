@@ -169,6 +169,15 @@ gui.Parent = player:WaitForChild("PlayerGui")
 local context = Instance.new("InputContext")
 context.Name = "ShopContext"
 
+-- Nombre corto de los botones del mando para la pista (GetStringForKeyCode da "ButtonX").
+local PAD_LABELS: { [Enum.KeyCode]: string } = {
+	[Enum.KeyCode.ButtonX] = "X",
+	[Enum.KeyCode.ButtonY] = "Y",
+	[Enum.KeyCode.ButtonA] = "A",
+	[Enum.KeyCode.ButtonB] = "B",
+	[Enum.KeyCode.DPadUp] = "▲",
+}
+
 -- Crea una acción con tecla, botón de mando y botón en pantalla, y mantiene la pista de la tecla.
 local function makeAction(name: string, key: Enum.KeyCode, padKey: Enum.KeyCode, ui: ActionButton): InputAction
 	local action = Instance.new("InputAction")
@@ -194,7 +203,7 @@ local function makeAction(name: string, key: Enum.KeyCode, padKey: Enum.KeyCode,
 	local function updateHint()
 		local binding = action.PreferredBinding
 		if binding and binding.KeyCode ~= Enum.KeyCode.None then
-			ui.hint.Text = UserInputService:GetStringForKeyCode(binding.KeyCode)
+			ui.hint.Text = PAD_LABELS[binding.KeyCode] or UserInputService:GetStringForKeyCode(binding.KeyCode)
 			ui.hint.Visible = ui.hint.Text ~= ""
 		else
 			ui.hint.Visible = false -- en táctil, el propio botón ya es la acción
