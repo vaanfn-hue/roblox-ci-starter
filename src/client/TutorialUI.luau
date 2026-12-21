@@ -145,7 +145,7 @@ function TutorialUI.start(gui: ScreenGui)
 			Name = "TutorialArrow",
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.new(0.5, 0, 0, -6),
-			Size = UDim2.fromOffset(40, 36),
+			Size = UDim2.fromOffset(56, 48),
 			Text = "⬇",
 			TextColor3 = Theme.colors.yellow,
 			ZIndex = 5,
@@ -196,7 +196,7 @@ function TutorialUI.start(gui: ScreenGui)
 		local board = Theme.new("BillboardGui", {
 			Name = "TutorialPadArrow",
 			Size = UDim2.fromOffset(80, 80),
-			StudsOffset = Vector3.new(0, 9, 0),
+			StudsOffset = Vector3.new(0, 4, 0), -- por debajo del cartel de la entrada
 			AlwaysOnTop = true,
 			LightInfluence = 0,
 			Adornee = promptPoint,
@@ -292,10 +292,11 @@ function TutorialUI.start(gui: ScreenGui)
 	end)
 
 	-- ----- Paso completado (lo manda el servidor con el premio ya pagado) -----
-	completedRemote.OnClientEvent:Connect(function(info: any)
-		if type(info) ~= "table" then
-			return
-		end
+	-- Varios pasos pueden completarse a la vez: se celebran de uno en uno para que no se pisen.
+	local CELEBRATION_SECONDS = 2.2
+	local celebrations: { any } = {}
+	local celebrating = false
+	local function celebrate(info: any)
 		local paid = if type(info.reward) == "number" then info.reward else 0
 		local stepTitle = if type(info.title) == "string" then info.title else ""
 		if info.finished == true then
@@ -317,6 +318,23 @@ function TutorialUI.start(gui: ScreenGui)
 		if panel.Visible then
 			Effects.burstUI(Effects.centerOf(panel), Theme.colors.yellow, 18)
 		end
+	end
+	completedRemote.OnClientEvent:Connect(function(info: any)
+		if type(info) ~= "table" then
+			return
+		end
+		table.insert(celebrations, info)
+		if celebrating then
+			return
+		end
+		celebrating = true
+		task.spawn(function()
+			while #celebrations > 0 do
+				celebrate(table.remove(celebrations, 1))
+				task.wait(CELEBRATION_SECONDS)
+			end
+			celebrating = false
+		end)
 	end)
 
 	player:GetAttributeChangedSignal("TutorialStep"):Connect(refresh)
