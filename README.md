@@ -310,6 +310,31 @@ Cinco objetivos con premio para que un jugador nuevo sepa qué hacer desde el pr
 - **Cliente:** `TutorialUI` muestra el panel, la guía y las celebraciones; "Saltar" pide doble pulsación.
 - Quien ya había jugado antes de que existiera el tutorial (mejoras, rondas, huevos o rebirths) no lo
   repite.
+## Monetización (Robux)
+
+| Artículo | Tipo | Qué da |
+|---|---|---|
+| 💰 Monedas x2 | Pase | dobla los ingresos para siempre (también offline y en los premios) |
+| ✨ Bloques dorados | Pase | tus bloques en Torres del Caos son dorados. Solo estético |
+| 💰 Bolsa de monedas | Producto | 10 minutos de tus ingresos (mínimo 1.000) |
+| 👑 Cofre de monedas | Producto | 1 hora de tus ingresos (mínimo 10.000) |
+
+- **Nada es aleatorio a cambio de Robux** (ni huevos ni cofres sorpresa de pago): así no hacen falta
+  las comprobaciones de `PolicyService` ni enseñar probabilidades que exigen las normas de Roblox.
+- **Recibos seguros:** `MonetizationService` apunta cada recibo en los datos del jugador y **los guarda
+  antes** de responder `PurchaseGranted`. Si el guardado falla responde `NotProcessedYet` y Roblox lo
+  reintenta: una compra nunca se da dos veces ni se pierde.
+- **Catálogo y reglas:** `src/shared/Monetization.luau` (con tests). Con `id = 0` un artículo no se
+  enseña ni se vende; si ninguno tiene id, el botón 🛒 no aparece.
+
+### Lo que tienes que hacer en Creator Hub
+
+1. Creator Hub → tu experiencia → **Monetización → Pases**: crea "Monedas x2" y "Bloques dorados"
+   (icono 512×512 y precio). Copia el **id de cada pase**.
+2. **Monetización → Productos para desarrolladores**: crea "Bolsa de monedas" y "Cofre de monedas" y
+   copia sus ids.
+3. Pega los 4 ids en `Monetization.PASSES` / `Monetization.PRODUCTS` (campo `id`) y sube el cambio.
+4. Prueba en Studio: las compras de prueba no cobran Robux.
 ## Simulador de economía
 
 Simula miles de jugadores durante 30 días usando el `Economy.luau` **real** del juego, así que

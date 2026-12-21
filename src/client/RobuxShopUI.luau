@@ -49,7 +49,7 @@ function RobuxShopUI.start(gui: ScreenGui, hud: Frame)
 		Name = "RobuxShopPanel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.47),
-		Size = UDim2.fromOffset(560, 120 + (#passes + #products) * (ROW_HEIGHT + 8)),
+		Size = UDim2.fromOffset(560, 84 + (#passes + #products) * (ROW_HEIGHT + 8)),
 		BackgroundTransparency = 0.06,
 		Visible = false,
 		ZIndex = 8,
