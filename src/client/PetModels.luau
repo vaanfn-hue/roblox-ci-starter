@@ -460,12 +460,8 @@ function PetModels.pet(kindId: string): Model?
 		-- Mejillas sonrosadas (menos en la roca y el árbol).
 		if plan ~= "rock" and plan ~= "tree" then
 			local cheekY = if plan == "frog" then -0.02 else shape.eyeY - 0.14
-			local cheek = blob(
-				"Cheek",
-				Vector3.new(0.15, 0.08, 0.03),
-				BLUSH,
-				onHead(side * (shape.eyeX + 0.11), cheekY, 0)
-			)
+			local cheek =
+				blob("Cheek", Vector3.new(0.15, 0.08, 0.03), BLUSH, onHead(side * (shape.eyeX + 0.11), cheekY, 0))
 			cheek.Transparency = 0.2
 		end
 	end
