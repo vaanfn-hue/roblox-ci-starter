@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local EggHatch = require(script.Parent.EggHatch)
 local Effects = require(script.Parent.Effects)
 local Format = require(ReplicatedStorage.Shared.Format)
+local PetPowers = require(ReplicatedStorage.Shared.PetPowers)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Sfx = require(script.Parent.Sfx)
 local Theme = require(script.Parent.Theme)
@@ -295,6 +296,16 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 			Text = `{kind.rarity} · {bonusText(kind.bonus)}`,
 			ZIndex = 11,
 		}, 14)
+		-- Su poder en Torres del Caos.
+		Theme.label(card, {
+			Name = "Power",
+			Position = UDim2.fromOffset(4, 88),
+			Size = UDim2.new(1, -8, 0, 30),
+			TextColor3 = Color3.fromRGB(255, 225, 140),
+			TextWrapped = true,
+			Text = PetPowers.describe(pet.kind),
+			ZIndex = 11,
+		}, 12)
 		if equipped then
 			local tick = Theme.label(card, {
 				AnchorPoint = Vector2.new(1, 0),
@@ -356,9 +367,13 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 			local tab = tabButtons[egg.id]
 			local open = zoneOpen(egg)
 			local icon = Theme.eggIcon[egg.id] or "🥚"
+			-- Cinco pestañas: solo la palabra que distingue cada huevo ("Hielo", "Tormenta").
+			local short = (string.gsub(egg.name, "^Huevo ", ""))
+			short = (string.gsub(short, "^del? ", ""))
+			short = (string.gsub(short, "^la ", ""))
 			tab.Text = if open
-				then `{icon} {egg.name} · {Format.number(Pets.eggPrice(s, egg.id))}`
-				else `🔒 {egg.name}`
+				then `{icon} {short} · {Format.number(Pets.eggPrice(s, egg.id))}`
+				else `🔒 {short}`
 			Theme.setAccent(
 				tab,
 				if egg.id == selectedEgg
@@ -440,7 +455,8 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		if result and result.ok and type(result.pet) == "table" then
 			local kind = Pets.kind(result.pet.kind)
 			if kind then
-				showMessage(`¡Te ha salido {kind.name}! ({kind.rarity}, {bonusText(kind.bonus)})`)
+				local power = PetPowers.describe(kind.id)
+				showMessage(`¡Te ha salido {kind.name}! ({kind.rarity}, {bonusText(kind.bonus)}) · {power}`)
 				EggHatch.play(eggId, kind)
 			end
 		end

@@ -1,6 +1,7 @@
 --!strict
 -- Mascotas: catálogo, huevos (cada uno con sus mascotas y probabilidades), equipar y multiplicador
--- de ingresos. Hay tres huevos: el Básico (siempre), el del Bosque y el de Lava (piden su zona abierta).
+-- de ingresos. Hay cinco huevos: el Básico y el de Hielo (siempre), el del Bosque, el de Lava y el de la
+-- Tormenta (piden su zona abierta). En Torres del Caos cada mascota da además un poder (PetPowers).
 -- Lógica pura (sin servicios de Roblox): se testea con Lune y la usan servidor y cliente.
 -- Todas las funciones devuelven un estado NUEVO; nunca modifican el que reciben.
 
@@ -44,8 +45,10 @@ Pets.DEFAULT_EGG = "basico"
 
 Pets.EGGS = {
 	{ id = "basico", name = "Huevo Básico", price = Pets.EGG_PRICE, growth = Pets.EGG_PRICE_GROWTH },
+	{ id = "hielo", name = "Huevo de Hielo", price = 10_000_000_000, growth = 1.5 },
 	{ id = "bosque", name = "Huevo del Bosque", price = 300_000_000_000, growth = 1.5, zone = "bosque" },
 	{ id = "volcan", name = "Huevo de Lava", price = 50_000_000_000_000, growth = 1.5, zone = "volcan" },
+	{ id = "tormenta", name = "Huevo de la Tormenta", price = 10_000_000_000_000_000, growth = 1.5, zone = "volcan" },
 } :: { Egg }
 
 -- Orden de las rarezas (para logros y para ordenar): 1 = Común … 6 = Mítica.
@@ -58,6 +61,12 @@ Pets.KINDS = {
 	{ id = "zorro", name = "Zorro", egg = "basico", rarity = "Rara", weight = 10, bonus = 0.25 },
 	{ id = "buho", name = "Búho", egg = "basico", rarity = "Épica", weight = 4, bonus = 0.50 },
 	{ id = "dragon", name = "Dragón", egg = "basico", rarity = "Legendaria", weight = 1, bonus = 1.00 },
+	-- Huevo de Hielo
+	{ id = "pinguino", name = "Pingüino", egg = "hielo", rarity = "Común", weight = 55, bonus = 0.12 },
+	{ id = "liebre", name = "Liebre Ártica", egg = "hielo", rarity = "Poco común", weight = 27, bonus = 0.20 },
+	{ id = "golem_hielo", name = "Gólem de Hielo", egg = "hielo", rarity = "Rara", weight = 12, bonus = 0.40 },
+	{ id = "dragon_hielo", name = "Dragón de Escarcha", egg = "hielo", rarity = "Épica", weight = 5, bonus = 0.75 },
+	{ id = "fenix_hielo", name = "Fénix Glacial", egg = "hielo", rarity = "Legendaria", weight = 1, bonus = 1.20 },
 	-- Huevo del Bosque
 	{ id = "ciervo", name = "Ciervo Musgo", egg = "bosque", rarity = "Común", weight = 55, bonus = 0.20 },
 	{ id = "rana", name = "Rana Esmeralda", egg = "bosque", rarity = "Poco común", weight = 27, bonus = 0.35 },
@@ -70,6 +79,12 @@ Pets.KINDS = {
 	{ id = "fenix", name = "Fénix", egg = "volcan", rarity = "Rara", weight = 12, bonus = 1.10 },
 	{ id = "hidra", name = "Hidra Volcánica", egg = "volcan", rarity = "Épica", weight = 5, bonus = 1.70 },
 	{ id = "titan", name = "Titán del Caos", egg = "volcan", rarity = "Mítica", weight = 1, bonus = 2.50 },
+	-- Huevo de la Tormenta
+	{ id = "libelula", name = "Libélula Voltio", egg = "tormenta", rarity = "Común", weight = 55, bonus = 0.60 },
+	{ id = "rana_trueno", name = "Rana Trueno", egg = "tormenta", rarity = "Poco común", weight = 27, bonus = 0.90 },
+	{ id = "aguila", name = "Águila Tormenta", egg = "tormenta", rarity = "Rara", weight = 12, bonus = 1.30 },
+	{ id = "dragon_rayo", name = "Dragón Rayo", egg = "tormenta", rarity = "Épica", weight = 5, bonus = 1.90 },
+	{ id = "quimera", name = "Quimera de la Tormenta", egg = "tormenta", rarity = "Mítica", weight = 1, bonus = 2.50 },
 } :: { Kind }
 
 local byId: { [string]: Kind } = {}

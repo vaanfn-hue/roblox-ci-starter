@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Pets = require(ReplicatedStorage.Shared.Pets)
+local PetPowers = require(ReplicatedStorage.Shared.PetPowers)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 local Zones = require(ReplicatedStorage.Shared.Zones)
@@ -340,6 +341,10 @@ RoundService.start({
 		begin = PlayerDataService.beginTowerRound,
 		finish = PlayerDataService.finishTowerRound,
 	},
+	-- Poderes de las mascotas equipadas: el atributo lo escribe solo el servidor (ver más arriba).
+	powers = function(player: Player)
+		return PetPowers.total(Pets.decodeEquipped(player:GetAttribute("EquippedPets")))
+	end,
 	notify = function(player: Player, message: string)
 		notifyRemote:FireClient(player, message)
 	end,

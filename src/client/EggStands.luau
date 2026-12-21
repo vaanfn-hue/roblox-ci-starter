@@ -21,8 +21,10 @@ local HOVER = 1.2
 -- Dónde va el huevo de cada tipo (en el suelo, y = 0).
 local SPOTS: { [string]: Vector3 } = {
 	basico = Vector3.new(50, 0, -24),
+	hielo = Vector3.new(50, 0, 24), -- frente al Básico, al otro lado del camino
 	bosque = Vector3.new(345, 0, -55),
 	volcan = Vector3.new(520, 0, -40),
+	tormenta = Vector3.new(520, 0, 40),
 }
 
 local function part(parent: Instance, props: { [string]: any }): Part

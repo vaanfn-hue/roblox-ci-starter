@@ -376,6 +376,22 @@ Cada semana es un data store ordenado distinto. Si recibes una petición de borr
    copia sus ids.
 3. Pega los 4 ids en `Monetization.PASSES` / `Monetization.PRODUCTS` (campo `id`) y sube el cambio.
 4. Prueba en Studio: las compras de prueba no cobran Robux.
+## Poderes de las mascotas en la torre
+
+Cada mascota equipada da un poder en Torres del Caos (`src/shared/PetPowers.luau`); los de las 3 se suman con tope:
+
+| Poder | Qué hace | Tope |
+|---|---|---|
+| 🏃 Velocidad | corres más durante la ronda | +30 % |
+| 🦘 Salto | saltas más alto | +40 % |
+| 🍀 Suerte | probabilidad de un objeto extra en cada reparto | 60 % |
+| 💰 Premio | más monedas al acabar la ronda | +100 % |
+| 🎁 Objeto | empiezas la ronda con ese objeto (escudo, plataforma, bomba…) | uno por mascota |
+| ❤️ Segunda vida | la primera vez que tocas la lava vuelves a tu torre | 1 por ronda |
+
+El servidor los calcula al empezar la ronda a partir de `EquippedPets` (atributo que solo escribe él) y los
+deshace al caer o al terminar. Hay cinco huevos: Básico y Hielo (siempre), Bosque, Lava y Tormenta (con su zona).
+
 ## Simulador de economía
 
 Simula miles de jugadores durante 30 días usando el `Economy.luau` **real** del juego, así que

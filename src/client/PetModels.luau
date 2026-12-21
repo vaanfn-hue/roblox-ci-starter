@@ -28,7 +28,7 @@ type Look = {
 	wings: string?, -- "feather" | "dragon" | "butterfly" | "flame"
 	tail: string?, -- "fluffy" | "thin" | "flame"
 	eyes: Color3?, -- ojos brillantes de un color (en vez de negros con brillo)
-	extra: string?, -- "moon" | "leaves" | "lava" | "crest" | "heads" | "crown" | "owl"
+	extra: string?, -- "moon" | "leaves" | "lava" | "crest" | "heads" | "crown" | "owl" | "frost" | "spark"
 	glow: Color3?, -- color de luz y efectos
 }
 
@@ -89,6 +89,60 @@ local LOOKS: { [string]: Look } = {
 		wings = "dragon",
 		tail = "thin",
 		glow = Color3.fromRGB(255, 200, 60),
+	},
+	-- Huevo de Hielo
+	pinguino = {
+		plan = "bird",
+		size = 1.35,
+		body = Color3.fromRGB(45, 55, 85),
+		accent = Color3.fromRGB(255, 170, 60),
+		belly = Color3.fromRGB(245, 250, 255),
+		wings = "feather",
+	},
+	liebre = {
+		plan = "quad",
+		size = 1.4,
+		body = Color3.fromRGB(235, 242, 255),
+		accent = Color3.fromRGB(255, 255, 255),
+		belly = Color3.fromRGB(205, 225, 255),
+		ears = "long",
+		tail = "fluffy",
+		eyes = Color3.fromRGB(110, 200, 255),
+	},
+	golem_hielo = {
+		plan = "rock",
+		size = 1.7,
+		body = Color3.fromRGB(150, 205, 245),
+		accent = Color3.fromRGB(120, 230, 255),
+		material = Enum.Material.Glacier,
+		eyes = Color3.fromRGB(200, 250, 255),
+		extra = "frost",
+		glow = Color3.fromRGB(140, 230, 255),
+	},
+	dragon_hielo = {
+		plan = "dragon",
+		size = 1.8,
+		body = Color3.fromRGB(120, 180, 240),
+		accent = Color3.fromRGB(225, 245, 255),
+		belly = Color3.fromRGB(215, 235, 255),
+		horns = true,
+		wings = "dragon",
+		tail = "thin",
+		eyes = Color3.fromRGB(150, 240, 255),
+		extra = "frost",
+		glow = Color3.fromRGB(150, 225, 255),
+	},
+	fenix_hielo = {
+		plan = "bird",
+		size = 1.7,
+		body = Color3.fromRGB(110, 190, 255),
+		accent = Color3.fromRGB(230, 250, 255),
+		belly = Color3.fromRGB(200, 235, 255),
+		wings = "flame",
+		tail = "flame",
+		eyes = Color3.fromRGB(240, 255, 255),
+		extra = "crest",
+		glow = Color3.fromRGB(120, 210, 255),
 	},
 	-- Huevo del Bosque
 	ciervo = {
@@ -196,6 +250,64 @@ local LOOKS: { [string]: Look } = {
 		eyes = Color3.fromRGB(255, 100, 210),
 		extra = "lava",
 		glow = Color3.fromRGB(255, 70, 180),
+	},
+	-- Huevo de la Tormenta
+	libelula = {
+		plan = "bug",
+		size = 1.5,
+		body = Color3.fromRGB(40, 70, 120),
+		accent = Color3.fromRGB(110, 230, 255),
+		wings = "butterfly",
+		eyes = Color3.fromRGB(255, 240, 90),
+		extra = "spark",
+		glow = Color3.fromRGB(120, 220, 255),
+	},
+	rana_trueno = {
+		plan = "frog",
+		size = 1.5,
+		body = Color3.fromRGB(70, 90, 190),
+		accent = Color3.fromRGB(255, 230, 60),
+		belly = Color3.fromRGB(190, 210, 255),
+		extra = "spark",
+		glow = Color3.fromRGB(255, 230, 80),
+	},
+	aguila = {
+		plan = "bird",
+		size = 1.7,
+		body = Color3.fromRGB(90, 80, 120),
+		accent = Color3.fromRGB(255, 215, 60),
+		belly = Color3.fromRGB(235, 235, 250),
+		ears = "pointy",
+		wings = "feather",
+		eyes = Color3.fromRGB(255, 230, 90),
+		extra = "spark",
+		glow = Color3.fromRGB(255, 225, 80),
+	},
+	dragon_rayo = {
+		plan = "dragon",
+		size = 1.9,
+		body = Color3.fromRGB(45, 50, 95),
+		accent = Color3.fromRGB(255, 230, 60),
+		belly = Color3.fromRGB(120, 130, 200),
+		horns = true,
+		wings = "dragon",
+		tail = "flame",
+		eyes = Color3.fromRGB(255, 240, 120),
+		extra = "spark",
+		glow = Color3.fromRGB(255, 225, 70),
+	},
+	quimera = {
+		plan = "dragon",
+		size = 2.3,
+		body = Color3.fromRGB(70, 40, 120),
+		accent = Color3.fromRGB(120, 235, 255),
+		belly = Color3.fromRGB(160, 120, 220),
+		horns = true,
+		wings = "dragon",
+		tail = "flame",
+		eyes = Color3.fromRGB(140, 245, 255),
+		extra = "heads",
+		glow = Color3.fromRGB(110, 220, 255),
 	},
 }
 
@@ -894,6 +1006,54 @@ function PetModels.pet(kindId: string): Model?
 				)
 			)
 		end
+	elseif extra == "frost" then
+		-- Cristales de hielo en la espalda y escarcha que cae.
+		for i = 0, 4 do
+			local angle = math.rad(-60 + i * 30)
+			local crystal = piece(
+				"Crystal",
+				Enum.PartType.Block,
+				Vector3.new(0.1, 0.3 - math.abs(i - 2) * 0.05, 0.1),
+				Color3.fromRGB(200, 245, 255),
+				CFrame.new(math.sin(angle) * 0.3, shape.body.Y + shape.bodySize.Y / 2 + 0.06, shape.body.Z + 0.1)
+					* CFrame.Angles(0, math.rad(45), math.rad(-math.deg(angle) * 0.5))
+			)
+			crystal.Material = Enum.Material.Glass
+			crystal.Transparency = 0.15
+		end
+		emitter(body, {
+			Name = "Frost",
+			Color = ColorSequence.new(WHITE, glow),
+			Size = NumberSequence.new(0.12, 0),
+			Rate = 6,
+			Lifetime = NumberRange.new(0.8, 1.4),
+			Speed = NumberRange.new(0.2, 0.6),
+			Acceleration = Vector3.new(0, -1.5, 0),
+			SpreadAngle = Vector2.new(180, 180),
+		})
+	elseif extra == "spark" then
+		-- Rayo en la frente (tres trazos en zigzag) y chispas eléctricas.
+		local forehead = onHead(0, 0.22, 0)
+		for i, angle in { 25, -25, 25 } do
+			neon(
+				piece(
+					"Bolt",
+					Enum.PartType.Block,
+					Vector3.new(0.05, 0.11, 0.03),
+					glow,
+					forehead * CFrame.new((i - 2) * 0.03, 0.08 - i * 0.07, -0.01) * CFrame.Angles(0, 0, math.rad(angle))
+				)
+			)
+		end
+		emitter(body, {
+			Name = "Sparks",
+			Color = ColorSequence.new(WHITE, glow),
+			Size = NumberSequence.new(0.14, 0),
+			Rate = 5,
+			Lifetime = NumberRange.new(0.15, 0.3),
+			Speed = NumberRange.new(3, 6),
+			SpreadAngle = Vector2.new(180, 180),
+		})
 	elseif extra == "heads" then
 		-- Dos cabezas más pequeñas con su cuello, a los lados.
 		for _, side in { -1, 1 } do
@@ -1038,6 +1198,20 @@ local EGG_LOOKS: { [string]: EggLook } = {
 		band = Color3.fromRGB(255, 70, 30),
 		glow = Color3.fromRGB(255, 120, 40),
 		material = Enum.Material.Basalt,
+	},
+	hielo = {
+		shell = Color3.fromRGB(185, 225, 250),
+		spots = Color3.fromRGB(255, 255, 255),
+		band = Color3.fromRGB(90, 160, 230),
+		glow = Color3.fromRGB(140, 220, 255),
+		material = Enum.Material.Glacier,
+	},
+	tormenta = {
+		shell = Color3.fromRGB(55, 50, 110),
+		spots = Color3.fromRGB(255, 230, 70),
+		band = Color3.fromRGB(110, 220, 255),
+		glow = Color3.fromRGB(255, 225, 80),
+		material = Enum.Material.SmoothPlastic,
 	},
 }
 

@@ -63,10 +63,20 @@ Theme.petIcon = {
 	fenix = "🦅",
 	hidra = "🐉",
 	titan = "👹",
+	pinguino = "🐧",
+	liebre = "🐰",
+	golem_hielo = "🧊",
+	dragon_hielo = "❄️",
+	fenix_hielo = "💎",
+	libelula = "⚡",
+	rana_trueno = "🌧️",
+	aguila = "🌪️",
+	dragon_rayo = "🌩️",
+	quimera = "👑",
 }
 
 -- Icono de cada huevo.
-Theme.eggIcon = { basico = "🥚", bosque = "🌲", volcan = "🌋" }
+Theme.eggIcon = { basico = "🥚", hielo = "❄️", bosque = "🌲", volcan = "🌋", tormenta = "⚡" }
 
 -- ===== Construcción =====
 
