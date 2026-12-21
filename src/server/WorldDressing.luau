@@ -4,7 +4,7 @@
 --   · Isla flotante: el hub y las zonas flotan sobre un mar de lava con roca escalonada debajo.
 --   · Hub: plaza volcánica con foso de lava, puentes y calzada con braseros, caldera, volcanes y
 --     montañas de terreno, y la "Torre del Caos" (el monumento del juego) junto al minijuego.
---   · Arena: anillo de pilares en ruinas con braseros y rocas flotantes alrededor de las torres.
+--   · Arena: dentro del cráter de un volcán, lejos del hub (paredes de terreno, lago y coladas de lava).
 -- Solo decora: nada de esto cambia la jugabilidad (no tapa caminos ni la zona de construcción).
 -- Es idempotente: si ya existe la carpeta Decor, la rehace. Los movimientos (girar, flotar) y las
 -- explosiones ambientales los hace cada cliente (Effects) con las etiquetas que se ponen aquí.
@@ -48,6 +48,9 @@ local function part(parent: Instance, props: { [string]: any }): Part
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Material = Enum.Material.Slate
 	p.Color = PALETTE.rock
+	if props.Shape then
+		p.Shape = props.Shape -- antes que el tamaño: cambiar la forma puede tocar el tamaño
+	end
 	for key, value in props do
 		(p :: any)[key] = value
 	end
@@ -301,7 +304,6 @@ local function lavaSea(parent: Instance)
 	for _, spot in
 		{
 			Vector3.new(0, y + 2, 0),
-			Vector3.new(TowerRound.ARENA_X, y + 2, TowerRound.ARENA_Z),
 			Vector3.new(450, y + 2, 0),
 		}
 	do
@@ -1122,91 +1124,130 @@ local function zoneGates(parent: Instance)
 	end
 end
 
--- ===== Alrededor de la arena =====
+-- ===== El volcán de la arena =====
+-- Torres del Caos se juega dentro del cráter de un volcán, lejos del hub: paredes de roca de terreno que
+-- suben en cono alrededor de la arena (tapan el horizonte y la lobby), un lago de lava al fondo, coladas
+-- brillantes que bajan por la pared y humo que sale por el borde. Las paredes empiezan a más de 90 studs
+-- del centro: no tocan la zona de construcción.
 
-local function arenaRing(parent: Instance)
-	local center = Vector3.new(TowerRound.ARENA_X, 0, TowerRound.ARENA_Z)
-	-- Anillo de neón bajo las torres (hueco: se sigue viendo el vacío y la lava de abajo).
-	local segments = 48
-	local ringRadius = 112
-	for i = 1, segments do
-		local angle = (i / segments) * math.pi * 2
-		prop(parent, {
-			Name = "ArenaRing",
+local CRATER_LAYERS = 6
+
+local function craterWalls(center: Vector3)
+	local terrain = Workspace.Terrain
+	terrain:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(44, 34, 40))
+	for layer = 0, CRATER_LAYERS - 1 do
+		local y = -30 + layer * 32
+		local radius = 135 + layer * 10
+		local size = 44 - layer * 3
+		local count = math.ceil(2 * math.pi * radius / (size * 1.1))
+		for i = 1, count do
+			local angle = (i + rng:NextNumber(-0.3, 0.3)) / count * math.pi * 2
+			local position = center
+				+ Vector3.new(math.cos(angle) * radius, y + rng:NextNumber(-6, 6), math.sin(angle) * radius)
+			local roll = rng:NextNumber()
+			local material = if layer <= 1 and roll < 0.25
+				then Enum.Material.CrackedLava
+				elseif roll < 0.5 then Enum.Material.Basalt
+				elseif roll < 0.8 then Enum.Material.Slate
+				else Enum.Material.Rock
+			terrain:FillBall(position, size * rng:NextNumber(0.9, 1.1), material)
+		end
+	end
+end
+
+local function craterLake(parent: Instance, center: Vector3)
+	local y = TowerRound.lavaStart() - 6
+	prop(parent, {
+		Name = "CraterLake",
+		Material = Enum.Material.Neon,
+		Color = PALETTE.lava,
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(2, 236, 236),
+		CFrame = CFrame.new(center.X, y, center.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		CastShadow = false,
+		CanTouch = false,
+	})
+	prop(parent, {
+		Name = "CraterCrust",
+		Material = Enum.Material.CrackedLava,
+		Color = Color3.fromRGB(255, 120, 50),
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(1, 236, 236),
+		CFrame = CFrame.new(center.X, y + 1.6, center.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		CastShadow = false,
+		CanTouch = false,
+	})
+end
+
+-- Coladas de lava que bajan por la pared del cráter, desde el borde hasta el lago.
+local function lavaFalls(parent: Instance, center: Vector3)
+	local bottom = TowerRound.lavaStart() - 4
+	for i = 1, 7 do
+		local angle = (i / 7) * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+		local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local from = center + outward * 168 + Vector3.new(0, 150, 0)
+		local to = center + outward * 112 + Vector3.new(0, bottom, 0)
+		local fall = prop(parent, {
+			Name = "LavaFall",
 			Material = Enum.Material.Neon,
-			Color = if i % 2 == 0 then PALETTE.orange else PALETTE.yellow,
-			Size = Vector3.new(2, 1, 2 * math.pi * ringRadius / segments + 0.5),
-			CFrame = CFrame.new(center + Vector3.new(math.cos(angle) * ringRadius, 8, math.sin(angle) * ringRadius))
-				* CFrame.Angles(0, -angle, 0),
+			Color = if i % 3 == 0 then PALETTE.orange else PALETTE.lava,
+			Size = Vector3.new(rng:NextNumber(5, 9), 1.5, (to - from).Magnitude),
+			CFrame = CFrame.lookAt((from + to) / 2, to),
 			CastShadow = false,
+			CanTouch = false,
 		})
+		emitter(fall, {
+			Texture = "rbxasset://textures/particles/sparkles_main.dds",
+			Color = ColorSequence.new(PALETTE.yellow, PALETTE.lava),
+			LightEmission = 1,
+			Size = NumberSequence.new(0.8, 0),
+			Rate = 10,
+			Lifetime = NumberRange.new(1.5, 2.5),
+			Speed = NumberRange.new(4, 9),
+			SpreadAngle = Vector2.new(30, 30),
+			EmissionDirection = Enum.NormalId.Top,
+		})
+		local light = Instance.new("PointLight")
+		light.Color = PALETTE.lava
+		light.Range = 40
+		light.Brightness = 2
+		light.Shadows = false
+		light.Parent = fall
 	end
-	-- Pilares en ruinas con braseros.
-	for i = 1, 12 do
-		local angle = math.rad(i * 30 + rng:NextNumber(-6, 6))
-		local radius = rng:NextNumber(132, 146)
-		local h = rng:NextNumber(36, 70)
-		local bottom = rng:NextNumber(-10, 12)
-		local base = center + Vector3.new(math.cos(angle) * radius, bottom, math.sin(angle) * radius)
-		prop(parent, {
-			Name = "RuinPillar",
-			Material = Enum.Material.Basalt,
-			Color = PALETTE.rock,
-			Size = Vector3.new(7, h, 7),
-			CFrame = CFrame.new(base + Vector3.new(0, h / 2, 0))
-				* CFrame.Angles(math.rad(rng:NextNumber(-4, 4)), angle, math.rad(rng:NextNumber(-4, 4))),
-			CastShadow = true,
-		})
-		prop(parent, {
-			Name = "RuinBase",
-			Material = Enum.Material.Slate,
-			Color = PALETTE.rockDark,
-			Size = Vector3.new(12, 10, 12),
-			CFrame = CFrame.new(base - Vector3.new(0, 4, 0)) * CFrame.Angles(0, angle + 0.4, 0),
-		})
-		local brazier = prop(parent, {
-			Name = "Brazier",
-			Material = Enum.Material.Neon,
-			Color = if i % 3 == 0 then PALETTE.purple else PALETTE.orange,
-			Size = Vector3.new(6, 1.2, 6),
-			Position = base + Vector3.new(0, h + 0.6, 0),
-		})
-		fire(brazier, 8)
-		CollectionService:AddTag(brazier, "ChaosAmbientFx")
-	end
-	-- Islotes flotantes con cristales, más lejos.
+end
+
+-- Humo que sale por el borde del cráter.
+local function rimSmoke(parent: Instance, center: Vector3)
 	for i = 1, 8 do
-		local angle = math.rad(i * 45 + 20)
-		local radius = rng:NextNumber(180, 230)
-		local model = Instance.new("Model")
-		model.Name = "FloatingIsland"
-		local top = center + Vector3.new(math.cos(angle) * radius, rng:NextNumber(10, 70), math.sin(angle) * radius)
-		local size = rng:NextNumber(14, 26)
-		prop(model, {
-			Name = "IslandTop",
-			Material = Enum.Material.Grass,
-			Color = PALETTE.grass,
-			Size = Vector3.new(size, 3, size),
-			Position = top,
+		local angle = (i / 8) * math.pi * 2 + 0.3
+		local vent = prop(parent, {
+			Name = "RimSmoke",
+			Transparency = 1,
+			Size = Vector3.new(30, 1, 30),
+			Position = center + Vector3.new(math.cos(angle) * 175, 155, math.sin(angle) * 175),
 		})
-		prop(model, {
-			Name = "IslandRock",
-			Material = Enum.Material.Slate,
-			Color = PALETTE.rock,
-			Size = Vector3.new(size * 0.8, size * 0.6, size * 0.8),
-			CFrame = CFrame.new(top - Vector3.new(0, size * 0.3 + 1.5, 0)) * CFrame.Angles(0, math.rad(30), 0),
+		CollectionService:AddTag(vent, "ChaosAmbientFx")
+		emitter(vent, {
+			Texture = "rbxasset://textures/particles/smoke_main.dds",
+			Color = ColorSequence.new(Color3.fromRGB(110, 84, 84), Color3.fromRGB(40, 32, 38)),
+			Size = NumberSequence.new(12, 34),
+			Transparency = NumberSequence.new(0.4, 1),
+			Rate = 4,
+			Lifetime = NumberRange.new(7, 10),
+			Speed = NumberRange.new(6, 12),
+			SpreadAngle = Vector2.new(15, 15),
+			Acceleration = Vector3.new(3, 1, 2),
+			EmissionDirection = Enum.NormalId.Top,
 		})
-		prop(model, {
-			Name = "IslandTip",
-			Material = Enum.Material.Slate,
-			Color = PALETTE.rockDark,
-			Size = Vector3.new(size * 0.4, size * 0.5, size * 0.4),
-			CFrame = CFrame.new(top - Vector3.new(0, size * 0.75 + 1.5, 0)) * CFrame.Angles(0, math.rad(10), 0),
-		})
-		crystal(model, top + Vector3.new(0, 1.5, 0), if i % 2 == 0 then PALETTE.blue else PALETTE.purple, 1.8)
-		model.Parent = parent
-		CollectionService:AddTag(model, "ChaosBob")
 	end
+end
+
+local function arenaVolcano(parent: Instance)
+	local center = Vector3.new(TowerRound.ARENA_X, 0, TowerRound.ARENA_Z)
+	craterWalls(center)
+	craterLake(parent, center)
+	lavaFalls(parent, center)
+	rimSmoke(parent, center)
 end
 
 -- ===== Arranque =====
@@ -1231,7 +1272,7 @@ function WorldDressing.build()
 	lavaSea(folder("LavaSea"))
 	hub(folder("Hub"))
 	zoneGates(folder("ZoneGates"))
-	arenaRing(folder("Arena"))
+	arenaVolcano(folder("Arena"))
 
 	decor.Parent = Workspace
 end

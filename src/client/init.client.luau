@@ -23,6 +23,7 @@ local Sfx = require(script.Sfx)
 local Theme = require(script.Theme)
 local TowerClient = require(script.TowerClient)
 local TowerInventory = require(script.TowerInventory)
+local TowerPreview = require(script.TowerPreview)
 local ZonesClient = require(script.ZonesClient)
 
 local player = Players.LocalPlayer
@@ -394,6 +395,7 @@ ZonesClient.start(gui)
 -- Minijuego Torres del Caos: cartel, marcador, anuncios de eventos y resultados.
 TowerClient.start(gui)
 TowerInventory.start(gui)
+TowerPreview.start()
 Announcer.start(gui)
 RoundResultsUI.start(gui)
 

@@ -13,8 +13,8 @@ TowerRound.COUNTDOWN_SECONDS = 10 -- cuenta atrás cuando hay jugadores suficien
 TowerRound.ROUND_SECONDS = 180 -- si se acaba el tiempo, ganan todos los que sigan en pie
 TowerRound.RESULTS_SECONDS = 6 -- pausa para ver los resultados antes de la siguiente cuenta atrás
 
--- Arena: flota fuera del mapa principal, al oeste del spawn.
-TowerRound.ARENA_X = -450
+-- Arena: dentro de un volcán, lejos al oeste del spawn (desde ahí no se ve la lobby).
+TowerRound.ARENA_X = -1500
 TowerRound.ARENA_Z = 0
 TowerRound.ARENA_HALF_SIZE = 72 -- se puede construir hasta esta distancia del centro (en X y en Z)
 TowerRound.CELL = 3 -- rejilla de bloques (studs)
@@ -223,20 +223,34 @@ function TowerRound.layout(arenaId: string, count: number): Layout
 	local towers: { { x: number, z: number } } = {}
 	local island: { { x: number, z: number } } = {}
 	if arenaId == "cuadricula" then
-		local columns = math.ceil(math.sqrt(count))
-		local rows = math.ceil(count / columns)
+		-- Filas y columnas con el hueco del centro libre para el Núcleo: se rellenan los puntos de la
+		-- rejilla del más cercano al centro al más lejano.
 		local step = spacing + TowerRound.CELL
-		for i = 1, count do
-			local column = (i - 1) % columns
-			local row = (i - 1) // columns
+		local spots = {}
+		for column = -2, 2 do
+			for row = -2, 2 do
+				if column ~= 0 or row ~= 0 then
+					table.insert(spots, { column = column, row = row, angle = math.atan2(row, column) })
+				end
+			end
+		end
+		table.sort(spots, function(a, b)
+			local da, db = a.column * a.column + a.row * a.row, b.column * b.column + b.row * b.row
+			if da ~= db then
+				return da < db
+			end
+			return a.angle < b.angle
+		end)
+		for i = 1, math.min(count, #spots) do
 			table.insert(towers, {
-				x = TowerRound.snap(TowerRound.ARENA_X + (column - (columns - 1) / 2) * step),
-				z = TowerRound.snap(TowerRound.ARENA_Z + (row - (rows - 1) / 2) * step),
+				x = TowerRound.snap(TowerRound.ARENA_X + spots[i].column * step),
+				z = TowerRound.snap(TowerRound.ARENA_Z + spots[i].row * step),
 			})
 		end
 	elseif arenaId == "zigzag" then
+		-- Dos filas desplazadas, a TOWER_SPACING del centro (ahí está el Núcleo).
 		local stepX = 12
-		local offsetZ = 12
+		local offsetZ = spacing
 		for i = 1, count do
 			table.insert(towers, {
 				x = TowerRound.snap(TowerRound.ARENA_X + (i - (count + 1) / 2) * stepX),
@@ -311,6 +325,79 @@ function TowerRound.cellKey(x: number, y: number, z: number): string
 end
 
 -- ===== Lava, final de la ronda y premios =====
+
+
+-- ===== El Núcleo: el premio del centro =====
+-- Una losa de NUCLEUS_CELLS x NUCLEUS_CELLS bloques flota en el centro de la arena, un bloque más alta que
+-- la cima de las torres: se llega haciendo un puente y saltando. Mientras estás encima, cada
+-- NUCLEUS_SECONDS te toca un objeto gratis (los normales llegan cada 7-10 s), así que todos van a por él.
+TowerRound.NUCLEUS_CELLS = 3
+TowerRound.NUCLEUS_SECONDS = 4
+TowerRound.NUCLEUS_Y = TowerRound.TOWER_TOP + TowerRound.CELL / 2 -- centro (en Y) de sus bloques
+
+function TowerRound.nucleusCells(): { Cell }
+	local cx, cz = TowerRound.snap(TowerRound.ARENA_X), TowerRound.snap(TowerRound.ARENA_Z)
+	local reach = (TowerRound.NUCLEUS_CELLS - 1) // 2
+	local cells = {}
+	for dx = -reach, reach do
+		for dz = -reach, reach do
+			table.insert(cells, {
+				x = cx + dx * TowerRound.CELL,
+				y = TowerRound.NUCLEUS_Y,
+				z = cz + dz * TowerRound.CELL,
+			})
+		end
+	end
+	return cells
+end
+
+-- ¿Está de pie sobre el Núcleo un personaje cuyos pies están en (x, feetY, z)?
+function TowerRound.onNucleus(x: number, feetY: number, z: number): boolean
+	local half = TowerRound.NUCLEUS_CELLS * TowerRound.CELL / 2 + 0.5
+	local top = TowerRound.NUCLEUS_Y + TowerRound.CELL / 2
+	return math.abs(x - TowerRound.ARENA_X) <= half
+		and math.abs(z - TowerRound.ARENA_Z) <= half
+		and feetY >= top - 0.5
+		and feetY <= top + 4
+end
+
+-- Suma `dt` segundos al tiempo acumulado en el Núcleo. Devuelve el tiempo que queda acumulado y
+-- cuántos objetos gratis se han ganado.
+function TowerRound.nucleusTick(seconds: number, dt: number): (number, number)
+	local total = math.max(seconds, 0) + math.max(dt, 0)
+	local earned = total // TowerRound.NUCLEUS_SECONDS
+	return total - earned * TowerRound.NUCLEUS_SECONDS, earned
+end
+
+-- ===== Dónde queda lo que colocas =====
+-- Lo usan el servidor (para colocarlo) y el cliente (para enseñar antes dónde quedará).
+-- (x, z): posición del jugador · feetY: altura de sus pies · (lookX, lookZ): hacia dónde mira.
+function TowerRound.buildCells(
+	itemId: string,
+	x: number,
+	feetY: number,
+	z: number,
+	lookX: number,
+	lookZ: number
+): { Cell }
+	local y = TowerRound.blockY(feetY)
+	if itemId == "bloques" then
+		local nx, nz = TowerRound.cellInFront(x, z, lookX, lookZ)
+		return { { x = nx, y = y, z = nz } }
+	elseif itemId == "plataforma" then
+		local cx, cz = TowerRound.snap(x), TowerRound.snap(z)
+		local cells = {}
+		for dx = -1, 1 do
+			for dz = -1, 1 do
+				table.insert(cells, { x = cx + dx * TowerRound.CELL, y = y, z = cz + dz * TowerRound.CELL })
+			end
+		end
+		return cells
+	elseif itemId == "escalera" then
+		return TowerRound.stairCells(x, y, z, lookX, lookZ)
+	end
+	return {}
+end
 
 -- La lava empieza al pie de las torres y como mucho llega al límite de construcción.
 function TowerRound.lavaStart(): number

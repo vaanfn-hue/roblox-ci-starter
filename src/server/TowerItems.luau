@@ -284,18 +284,14 @@ function TowerItems._use(self: any, player: Player, tool: Tool, item: TowerRound
 	end
 
 	local used = false
-	local y = TowerRound.blockY(feetY(player, root))
-	if item.id == "bloques" then
+	if item.id == "bloques" or item.id == "plataforma" or item.id == "escalera" then
+		-- Las mismas celdas que enseña la vista previa del cliente (TowerRound.buildCells).
 		local look = root.CFrame.LookVector
-		local x, z = TowerRound.cellInFront(root.Position.X, root.Position.Z, look.X, look.Z)
-		used = self:_placeBlock(player, x, y, z)
-	elseif item.id == "plataforma" then
-		local cx, cz = TowerRound.snap(root.Position.X), TowerRound.snap(root.Position.Z)
-		for dx = -1, 1 do
-			for dz = -1, 1 do
-				if self:_placeBlock(player, cx + dx * TowerRound.CELL, y, cz + dz * TowerRound.CELL) then
-					used = true
-				end
+		local cells =
+			TowerRound.buildCells(item.id, root.Position.X, feetY(player, root), root.Position.Z, look.X, look.Z)
+		for _, cell in cells do
+			if self:_placeBlock(player, cell.x, cell.y, cell.z) then
+				used = true
 			end
 		end
 	elseif item.id == "empujon" then
@@ -303,13 +299,6 @@ function TowerItems._use(self: any, player: Player, tool: Tool, item: TowerRound
 	elseif item.id == "escudo" then
 		self:_shield(player)
 		used = true
-	elseif item.id == "escalera" then
-		local look = root.CFrame.LookVector
-		for _, cell in TowerRound.stairCells(root.Position.X, y, root.Position.Z, look.X, look.Z) do
-			if self:_placeBlock(player, cell.x, cell.y, cell.z) then
-				used = true
-			end
-		end
 	elseif item.id == "bomba" then
 		self:_bomb(player, root)
 		used = true

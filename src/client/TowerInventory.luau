@@ -466,6 +466,39 @@ function TowerInventory.start(gui: ScreenGui)
 		end
 	end)
 
+	-- Barra del Núcleo: se llena mientras estás encima; al llenarse te toca un objeto gratis.
+	local nucleusBar = Theme.panel(gui, {
+		Name = "NucleusBar",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -(SLOT_HEIGHT + 32)),
+		Size = UDim2.fromOffset(300, 34),
+		Visible = false,
+	})
+	local fill = Theme.new("Frame", {
+		Name = "Fill",
+		Position = UDim2.fromOffset(4, 4),
+		Size = UDim2.new(0, 0, 1, -8),
+		BackgroundColor3 = Color3.new(1, 1, 1), -- el degradado le da el color
+		ZIndex = 11,
+	}, nucleusBar) :: Frame
+	Theme.corner(fill, 12)
+	Theme.gradient(fill, Color3.fromRGB(255, 210, 90), Color3.fromRGB(255, 110, 30))
+	Theme.label(nucleusBar, {
+		Name = "Text",
+		Size = UDim2.fromScale(1, 1),
+		Text = "🔥 NÚCLEO · objeto gratis",
+		ZIndex = 12,
+	}, 18)
+	local function updateNucleus()
+		local progress = player:GetAttribute("NucleusProgress")
+		nucleusBar.Visible = type(progress) == "number"
+		if type(progress) == "number" then
+			Theme.tween(fill, 0.25, { Size = UDim2.new(math.clamp(progress, 0, 1), -8, 1, -8) })
+		end
+	end
+	player:GetAttributeChangedSignal("NucleusProgress"):Connect(updateNucleus)
+	updateNucleus()
+
 	-- Solo en la ronda; mientras, la mochila de Roblox se oculta (este inventario la sustituye).
 	local function updateVisible()
 		local inRound = player:GetAttribute("InTowerRound") == true

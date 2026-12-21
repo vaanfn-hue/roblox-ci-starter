@@ -6,6 +6,7 @@
 -- Emite señales (roundStarted, roundTicked, roundEnded, playerEliminated, difficultyChanged) para que
 -- otros sistemas, como el Chaos Engine, se enganchen sin tocar este archivo.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -69,6 +70,7 @@ type Round = {
 	items: TowerItems.TowerItems,
 	guard: MovementGuard.MovementGuard,
 	connections: { RBXScriptConnection },
+	nucleus: { [Player]: number }, -- segundos seguidos encima del Núcleo
 }
 
 local TICK = 0.25
@@ -102,6 +104,158 @@ local function humanoidOf(player: Player): Humanoid?
 	local character = player.Character
 	return if character then character:FindFirstChildOfClass("Humanoid") else nil
 end
+
+-- Altura de los pies del personaje (igual que en TowerItems).
+local function feetOf(player: Player, root: BasePart): number
+	local humanoid = humanoidOf(player)
+	local hip = if humanoid then humanoid.HipHeight else 2
+	return root.Position.Y - root.Size.Y / 2 - hip
+end
+
+-- El Núcleo del centro: losa de basalto con bordes de neón, un cristal que flota encima, un haz de luz
+-- que se ve desde todas las torres y un cartel. Sus celdas quedan ocupadas para que no se construya dentro.
+local NUCLEUS_COLOR = Color3.fromRGB(255, 150, 40)
+
+local function buildNucleus(r: Round)
+	local model = Instance.new("Model")
+	model.Name = "Nucleus"
+	local width = TowerRound.NUCLEUS_CELLS * TowerRound.CELL
+	local center = Vector3.new(TowerRound.ARENA_X, TowerRound.NUCLEUS_Y, TowerRound.ARENA_Z)
+	local top = TowerRound.NUCLEUS_Y + TowerRound.CELL / 2
+
+	local function part(props: { [string]: any }): Part
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		if props.Shape then
+			p.Shape = props.Shape -- antes que el tamaño
+		end
+		for key, value in props do
+			(p :: any)[key] = value
+		end
+		p.Parent = model
+		return p
+	end
+
+	part({
+		Name = "Slab",
+		Size = Vector3.new(width, TowerRound.CELL, width),
+		Position = center,
+		Material = Enum.Material.Basalt,
+		Color = Color3.fromRGB(58, 40, 44),
+	})
+	-- Borde de neón alrededor de la cara de arriba.
+	for _, side in { Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 0, -1) } do
+		local long = if side.X ~= 0 then Vector3.new(0.6, 0.6, width + 0.6) else Vector3.new(width + 0.6, 0.6, 0.6)
+		part({
+			Name = "Edge",
+			Size = long,
+			Position = Vector3.new(center.X, top, center.Z) + side * (width / 2),
+			Material = Enum.Material.Neon,
+			Color = NUCLEUS_COLOR,
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		})
+	end
+	-- Runa brillante en el suelo de la losa.
+	part({
+		Name = "Rune",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.2, width - 2, width - 2),
+		CFrame = CFrame.new(center.X, top + 0.05, center.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(255, 200, 90),
+		Transparency = 0.35,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	})
+	-- Raíz de roca bajo la losa (decorado: no se puede pisar).
+	part({
+		Name = "Root",
+		Size = Vector3.new(width * 0.6, 14, width * 0.6),
+		CFrame = CFrame.new(center.X, top - TowerRound.CELL - 7, center.Z) * CFrame.Angles(0, math.rad(45), 0),
+		Material = Enum.Material.Basalt,
+		Color = Color3.fromRGB(46, 32, 36),
+		CanCollide = false,
+		CanQuery = false,
+	})
+	-- Cristal que flota por encima de las cabezas y haz de luz hacia el cielo.
+	local crystal = part({
+		Name = "Crystal",
+		Size = Vector3.new(2.6, 4.4, 2.6),
+		CFrame = CFrame.new(center.X, top + 9, center.Z) * CFrame.Angles(0, math.rad(45), math.rad(12)),
+		Material = Enum.Material.Neon,
+		Color = NUCLEUS_COLOR,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = NUCLEUS_COLOR
+	light.Range = 22
+	light.Brightness = 3
+	light.Parent = crystal
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparks.Color = ColorSequence.new(Color3.fromRGB(255, 230, 120), NUCLEUS_COLOR)
+	sparks.LightEmission = 1
+	sparks.Size = NumberSequence.new(0.7, 0)
+	sparks.Rate = 25
+	sparks.Lifetime = NumberRange.new(1, 1.8)
+	sparks.Speed = NumberRange.new(3, 7)
+	sparks.SpreadAngle = Vector2.new(180, 180)
+	sparks.Parent = crystal
+	part({
+		Name = "Beam",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(120, 2.4, 2.4),
+		CFrame = CFrame.new(center.X, top + 9 + 60, center.Z) * CFrame.Angles(0, 0, math.rad(90)),
+		Material = Enum.Material.Neon,
+		Color = NUCLEUS_COLOR,
+		Transparency = 0.6,
+		CanCollide = false,
+		CanQuery = false,
+		CastShadow = false,
+	})
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "NucleusSign"
+	sign.Size = UDim2.fromOffset(260, 56)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, 4, 0)
+	sign.MaxDistance = 400
+	sign.LightInfluence = 0
+	sign.AlwaysOnTop = true
+	local title = Instance.new("TextLabel")
+	title.Size = UDim2.fromScale(1, 0.6)
+	title.BackgroundTransparency = 1
+	title.Text = "🔥 NÚCLEO"
+	title.TextScaled = true
+	title.Font = Enum.Font.FredokaOne
+	title.TextColor3 = Color3.fromRGB(255, 210, 90)
+	title.TextStrokeTransparency = 0.2
+	title.Parent = sign
+	local hint = Instance.new("TextLabel")
+	hint.Position = UDim2.fromScale(0, 0.6)
+	hint.Size = UDim2.fromScale(1, 0.4)
+	hint.BackgroundTransparency = 1
+	hint.Text = `Quédate encima: objeto gratis cada {TowerRound.NUCLEUS_SECONDS} s`
+	hint.TextScaled = true
+	hint.Font = Enum.Font.GothamBold
+	hint.TextColor3 = Color3.new(1, 1, 1)
+	hint.TextStrokeTransparency = 0.3
+	hint.Parent = sign
+	sign.Parent = crystal
+	crystal:SetAttribute("SpinSpeed", 70)
+	CollectionService:AddTag(crystal, "ChaosSpin")
+
+	model.Parent = r.arena
+	for _, cell in TowerRound.nucleusCells() do
+		r.items:occupy(cell.x, cell.y, cell.z)
+	end
+end
+
 
 local function hubCFrame(): CFrame
 	local spawnLocation = Workspace:FindFirstChildOfClass("SpawnLocation")
@@ -175,6 +329,7 @@ function RoundService.start(options: Options)
 		r.guard:forget(player)
 		if reason == "cayo" then
 			player:SetAttribute("InTowerRound", false)
+			player:SetAttribute("NucleusProgress", nil)
 			sendHome(player)
 			local summary = options.progress.finish(player, r.previousStreak[player] or 0, false, elapsed)
 			if summary then
@@ -199,6 +354,7 @@ function RoundService.start(options: Options)
 		for _, player in alivePlayers(r) do
 			r.items:clear(player)
 			player:SetAttribute("InTowerRound", false)
+			player:SetAttribute("NucleusProgress", nil)
 			sendHome(player)
 			local entry = r.entries[player]
 			local summary = options.progress.finish(player, r.previousStreak[player] or 0, true, elapsed)
@@ -282,6 +438,7 @@ function RoundService.start(options: Options)
 			items = nil :: any,
 			guard = MovementGuard.new({ remote = knockbackRemote, notify = options.notify }),
 			connections = {},
+			nucleus = {},
 		}
 		r.items = TowerItems.new(arena, {
 			isAlive = function(player)
@@ -316,6 +473,7 @@ function RoundService.start(options: Options)
 			piece.Parent = arena
 			r.items:occupy(cell.x, y, cell.z)
 		end
+		buildNucleus(r)
 		for index, pos in towers do
 			local tower = Instance.new("Part")
 			tower.Name = "Tower"
@@ -413,6 +571,17 @@ function RoundService.start(options: Options)
 				r.missing[player] = nil
 				if r.lava:touches(root) then
 					eliminate(player, "cayo")
+				elseif TowerRound.onNucleus(root.Position.X, feetOf(player, root), root.Position.Z) then
+					-- En el Núcleo: cada NUCLEUS_SECONDS seguidos, un objeto gratis.
+					local seconds, earned = TowerRound.nucleusTick(r.nucleus[player] or 0, TICK)
+					r.nucleus[player] = seconds
+					player:SetAttribute("NucleusProgress", seconds / TowerRound.NUCLEUS_SECONDS)
+					for _ = 1, earned do
+						r.items:give(player, TowerRound.rollItem(rng:NextNumber()))
+					end
+				elseif r.nucleus[player] then
+					r.nucleus[player] = nil
+					player:SetAttribute("NucleusProgress", nil)
 				end
 			end
 		end

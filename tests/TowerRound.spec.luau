@@ -3,6 +3,7 @@ local Test = require("./lib/Test")
 local TowerRound = require("../src/shared/TowerRound")
 
 local describe, it, expect = Test.describe, Test.it, Test.expect
+local X0 = TowerRound.ARENA_X -- centro de la arena (múltiplo de CELL)
 
 describe("TowerRound", function()
 	it("los objetos salen con sus probabilidades y los pesos suman 100", function()
@@ -54,11 +55,11 @@ describe("TowerRound", function()
 	end)
 
 	it("el bloque se pone delante, en el eje hacia el que más miras, a ras de los pies", function()
-		local x, z = TowerRound.cellInFront(-450, 0, 0.9, 0.3)
-		expect(x).toBe(-447)
+		local x, z = TowerRound.cellInFront(X0, 0, 0.9, 0.3)
+		expect(x).toBe(X0 + 3)
 		expect(z).toBe(0)
-		x, z = TowerRound.cellInFront(-450, 0, 0.2, -0.8)
-		expect(x).toBe(-450)
+		x, z = TowerRound.cellInFront(X0, 0, 0.2, -0.8)
+		expect(x).toBe(X0)
 		expect(z).toBe(-3)
 		-- de pie sobre la torre (cara de arriba en 60): el bloque queda con su cara de arriba en 60
 		expect(TowerRound.blockY(60.2)).toBe(60 - TowerRound.CELL / 2)
@@ -142,40 +143,40 @@ describe("TowerRound", function()
 	end)
 
 	it("la escalera sube un escalón por celda hacia donde miras", function()
-		local cells = TowerRound.stairCells(-450, 58.5, 0, 0.9, 0.2)
+		local cells = TowerRound.stairCells(X0, 58.5, 0, 0.9, 0.2)
 		expect(#cells).toBe(TowerRound.STAIR_STEPS)
 		for i, cell in cells do
-			expect(cell.x).toBe(-450 + TowerRound.CELL * i)
+			expect(cell.x).toBe(X0 + TowerRound.CELL * i)
 			expect(cell.z).toBe(0)
 			expect(cell.y).toBe(58.5 + TowerRound.CELL * (i - 1))
 		end
-		local back = TowerRound.stairCells(-450, 58.5, 0, 0.1, -1)
+		local back = TowerRound.stairCells(X0, 58.5, 0, 0.1, -1)
 		expect(back[2].z).toBe(-2 * TowerRound.CELL)
-		expect(back[2].x).toBe(-450)
+		expect(back[2].x).toBe(X0)
 	end)
 
 	it("la bomba cae delante y nunca fuera de la arena", function()
-		local target = TowerRound.bombTarget(-450, 60, 0, 1, 0)
-		expect(target.x).toBe(-450 + TowerRound.BOMB_DISTANCE)
+		local target = TowerRound.bombTarget(X0, 60, 0, 1, 0)
+		expect(target.x).toBe(X0 + TowerRound.BOMB_DISTANCE)
 		expect(target.y).toBe(60)
 		local edge = TowerRound.bombTarget(TowerRound.ARENA_X + TowerRound.ARENA_HALF_SIZE, 60, 0, 1, 0)
 		expect(edge.x).toBe(TowerRound.ARENA_X + TowerRound.ARENA_HALF_SIZE)
-		local still = TowerRound.bombTarget(-450, 60, 0, 0, 0)
-		expect(still.x).toBe(-450)
+		local still = TowerRound.bombTarget(X0, 60, 0, 0, 0)
+		expect(still.x).toBe(X0)
 	end)
 end)
 
 describe("TowerRound: tamaño de las torres", function()
 	it("la cima de cada torre ocupa un cuadrado de TOWER_CELLS x TOWER_CELLS celdas centrado", function()
-		local cells = TowerRound.towerCells(-450, 0)
+		local cells = TowerRound.towerCells(X0, 0)
 		expect(#cells).toBe(TowerRound.TOWER_CELLS * TowerRound.TOWER_CELLS)
 		local reach = (TowerRound.TOWER_CELLS - 1) // 2 * TowerRound.CELL
 		local hasCenter = false
 		for _, cell in cells do
 			expect(cell.x % TowerRound.CELL).toBe(0)
-			expect(math.abs(cell.x + 450) <= reach).toBe(true)
+			expect(math.abs(cell.x - X0) <= reach).toBe(true)
 			expect(math.abs(cell.z) <= reach).toBe(true)
-			if cell.x == -450 and cell.z == 0 then
+			if cell.x == X0 and cell.z == 0 then
 				hasCenter = true
 			end
 		end
@@ -185,6 +186,68 @@ describe("TowerRound: tamaño de las torres", function()
 	it("entre torres vecinas hay hueco de sobra para no llegar de un salto", function()
 		local width = TowerRound.CELL * TowerRound.TOWER_CELLS
 		expect(TowerRound.TOWER_SPACING - TowerRound.CELL - width >= 12).toBe(true)
+	end)
+end)
+
+describe("TowerRound: el Núcleo del centro", function()
+	it("en todas las arenas el centro queda libre: ninguna torre llega de un salto al Núcleo", function()
+		for _, arena in TowerRound.ARENAS do
+			for count = 1, TowerRound.MAX_PLAYERS do
+				for _, tower in TowerRound.layout(arena.id, count).towers do
+					local distance = math.sqrt((tower.x - X0) ^ 2 + (tower.z - TowerRound.ARENA_Z) ^ 2)
+					-- Con el redondeo a la rejilla puede quedar una celda más cerca: aún hay 12 studs de hueco.
+					expect(distance >= TowerRound.TOWER_SPACING - TowerRound.CELL).toBe(true)
+				end
+			end
+		end
+	end)
+
+	it("es una losa de 3x3 un bloque por encima de la cima de las torres", function()
+		local cells = TowerRound.nucleusCells()
+		expect(#cells).toBe(TowerRound.NUCLEUS_CELLS * TowerRound.NUCLEUS_CELLS)
+		for _, cell in cells do
+			expect(cell.y).toBe(TowerRound.TOWER_TOP + TowerRound.CELL / 2)
+			expect(TowerRound.canBuild(cell.x, cell.y, cell.z)).toBe(true)
+		end
+	end)
+
+	it("sabe si estás de pie encima", function()
+		local top = TowerRound.NUCLEUS_Y + TowerRound.CELL / 2
+		expect(TowerRound.onNucleus(X0, top, TowerRound.ARENA_Z)).toBe(true)
+		expect(TowerRound.onNucleus(X0 + 4, top + 1, TowerRound.ARENA_Z - 4)).toBe(true)
+		expect(TowerRound.onNucleus(X0 + 9, top, TowerRound.ARENA_Z)).toBe(false) -- al lado
+		expect(TowerRound.onNucleus(X0, top - 3, TowerRound.ARENA_Z)).toBe(false) -- debajo
+		expect(TowerRound.onNucleus(X0, top + 20, TowerRound.ARENA_Z)).toBe(false) -- volando por encima
+	end)
+
+	it("da un objeto por cada NUCLEUS_SECONDS seguidos encima", function()
+		local seconds, earned = 0, 0
+		local total = 0
+		for _ = 1, TowerRound.NUCLEUS_SECONDS * 4 * 2 do -- 2 objetos, en ticks de 0.25 s
+			seconds, earned = TowerRound.nucleusTick(seconds, 0.25)
+			total += earned
+		end
+		expect(total).toBe(2)
+		expect(seconds < 1e-9).toBe(true)
+		local _, none = TowerRound.nucleusTick(-5, -1)
+		expect(none).toBe(0)
+	end)
+end)
+
+describe("TowerRound: dónde queda lo que colocas", function()
+	it("Bloques: una celda delante, a ras de los pies", function()
+		local cells = TowerRound.buildCells("bloques", X0, 60.2, 0, 1, 0)
+		expect(#cells).toBe(1)
+		expect(cells[1].x).toBe(X0 + TowerRound.CELL)
+		expect(cells[1].y).toBe(60 - TowerRound.CELL / 2)
+	end)
+
+	it("Plataforma: 3x3 bajo los pies; Escalera: STAIR_STEPS escalones; el resto, nada", function()
+		expect(#TowerRound.buildCells("plataforma", X0, 60, 0, 0, 1)).toBe(9)
+		local stairs = TowerRound.buildCells("escalera", X0, 60, 0, 0, 1)
+		expect(#stairs).toBe(TowerRound.STAIR_STEPS)
+		expect(stairs[2].y > stairs[1].y).toBe(true)
+		expect(#TowerRound.buildCells("empujon", X0, 60, 0, 0, 1)).toBe(0)
 	end)
 end)
 
