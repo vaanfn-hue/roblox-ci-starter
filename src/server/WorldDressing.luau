@@ -344,9 +344,10 @@ end
 -- hierba con hierba 3D que se mueve con el viento (Terrain.Decoration, activado en el place); la pieza
 -- se vuelve invisible pero sigue ahÃ­ con su colisiÃ³n, asÃ­ que el juego se juega exactamente igual.
 local GROUND_DEPTH = 8
--- La superficie queda 1 stud por debajo del suelo de piezas: así la plaza, los caminos y los anillos
--- (piezas finas a ras de suelo) se ven por encima, y la hierba 3D tapa el hueco.
-local GROUND_DROP = 1
+-- Roblox dibuja la superficie del terreno 2 studs por encima del bloque rellenado (medido en Studio).
+-- Con 2.5 de margen la hierba queda medio stud por debajo del suelo de piezas: así la plaza, los caminos
+-- y los anillos (piezas finas a ras de suelo) se ven por encima, y la hierba 3D tapa el hueco.
+local GROUND_DROP = 2.5
 
 local function terrainUnder(floor: BasePart?, material: Enum.Material)
 	if floor == nil or not floor:IsA("BasePart") then
