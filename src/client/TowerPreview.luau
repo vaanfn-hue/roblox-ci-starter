@@ -61,7 +61,7 @@ function TowerPreview.start()
 	blast.CanQuery = false
 	blast.CanTouch = false
 	blast.CastShadow = false
-	blast.Material = Enum.Material.ForceField
+	blast.Material = Enum.Material.Neon
 	blast.Color = BOMB_COLOR
 	blast.Size = Vector3.new(0.4, TowerRound.BOMB_RADIUS * 2, TowerRound.BOMB_RADIUS * 2)
 	blast.Transparency = 1
@@ -123,7 +123,7 @@ function TowerPreview.start()
 			end
 			local target = TowerRound.bombTarget(root.Position.X, feet, root.Position.Z, look.X, look.Z)
 			blast.CFrame = CFrame.new(target.x, feet + 0.2, target.z) * CFrame.Angles(0, 0, math.rad(90))
-			blast.Transparency = 0.35
+			blast.Transparency = 0.7
 			return
 		end
 		blast.Transparency = 1
