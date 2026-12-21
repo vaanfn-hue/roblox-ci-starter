@@ -274,6 +274,19 @@ reescribir el movimiento y cambia varios ajustes del juego.
 4. Al caer o al acabar el tiempo vuelves al hub y ves el panel de resultados.
 5. Para probar empujones y el "último en pie" hacen falta 2 jugadores:
    *Test → Clients and Servers* con 2 clientes.
+## Hub con vida
+
+- **Pantalla en directo** (`LobbyService`): junto a la entrada de Torres del Caos. Durante una ronda enseña el
+  nivel, el tiempo, a cuánto está la lava de la cima y quién sigue en pie o está en el Núcleo; si no hay ronda,
+  cuántos hay en la cola; al acabar, el ganador. Usa las señales de `RoundService`.
+- **Estatuas de los campeones:** sobre el tablón del ranking semanal, el top 3 con su avatar real en oro, plata
+  y bronce. Los huecos vacíos son estatuas de piedra con "¿Tú?". Se actualizan cada minuto.
+- **Erupción de la caldera** (`Eruption.luau`, con tests): cada 2,5 min la caldera avisa (8 s), estalla y lanza
+  14 orbes alrededor. Quien toca uno primero cobra 8 s de sus ingresos (los dorados, 45 s). El servidor
+  comprueba que estás al lado y fuera de una ronda.
+- **Música de fondo** (`LobbyClient`): "Ambient Pads & Deep Sub Bass Calm" (Creator Store, gratis), en bucle con
+  la Audio API. Baja de volumen durante las rondas. Para cambiarla, cambia `MUSIC_ASSET`.
+
 ## Identidad visual
 
 Estilo propio de Torres del Caos: un hub volcánico que flota sobre un mar de lava, con
