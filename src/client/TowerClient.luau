@@ -68,7 +68,7 @@ function TowerClient.start(gui: ScreenGui)
 	-- Cartel sobre el punto de entrada.
 	local board = Instance.new("BillboardGui")
 	board.Name = "TowerSign"
-	board.Size = UDim2.fromOffset(300, 90)
+	board.Size = UDim2.fromOffset(300, 120)
 	board.StudsOffset = Vector3.new(0, 5, 0)
 	board.MaxDistance = 120
 	board.Adornee = promptPoint :: Attachment
@@ -82,14 +82,22 @@ function TowerClient.start(gui: ScreenGui)
 	corner.CornerRadius = UDim.new(0, 12)
 	corner.Parent = frame
 	label(frame, "Title", {
-		Position = UDim2.fromScale(0.05, 0.05),
-		Size = UDim2.fromScale(0.9, 0.45),
+		Position = UDim2.fromScale(0.05, 0.04),
+		Size = UDim2.fromScale(0.9, 0.34),
 		Text = "Torres del Caos · último en pie gana",
 	})
 	local sign = label(frame, "Status", {
-		Position = UDim2.fromScale(0.05, 0.52),
-		Size = UDim2.fromScale(0.9, 0.4),
+		Position = UDim2.fromScale(0.05, 0.4),
+		Size = UDim2.fromScale(0.9, 0.28),
 		TextColor3 = Color3.fromRGB(230, 200, 255),
+		FontFace = Font.new(FONT, Enum.FontWeight.Medium),
+		Text = "",
+	})
+	-- Tus estadísticas guardadas (atributos que pone el servidor).
+	local myStats = label(frame, "MyStats", {
+		Position = UDim2.fromScale(0.05, 0.7),
+		Size = UDim2.fromScale(0.9, 0.24),
+		TextColor3 = Color3.fromRGB(150, 220, 255),
 		FontFace = Font.new(FONT, Enum.FontWeight.Medium),
 		Text = "",
 	})
@@ -140,6 +148,15 @@ function TowerClient.start(gui: ScreenGui)
 			sign.Text = `{queued}/{needed} en la cola · pulsa para unirte`
 		end
 
+		local best = number(player:GetAttribute("TowerBest"))
+		myStats.Text = string.format(
+			"Tus victorias: %d · racha %d · récord %d:%02d",
+			number(player:GetAttribute("TowerWins")),
+			number(player:GetAttribute("TowerStreak")),
+			best // 60,
+			best % 60
+		)
+
 		local prompt = promptPoint:FindFirstChildOfClass("ProximityPrompt")
 		if prompt then
 			prompt.ActionText = if inQueue then "Salir de la cola" else "Unirse"
@@ -179,6 +196,9 @@ function TowerClient.start(gui: ScreenGui)
 	state.AttributeChanged:Connect(update)
 	player:GetAttributeChangedSignal("TowerQueued"):Connect(update)
 	player:GetAttributeChangedSignal("InTowerRound"):Connect(update)
+	player:GetAttributeChangedSignal("TowerWins"):Connect(update)
+	player:GetAttributeChangedSignal("TowerStreak"):Connect(update)
+	player:GetAttributeChangedSignal("TowerBest"):Connect(update)
 	promptPoint.ChildAdded:Connect(update) -- el aviso lo crea el servidor y puede llegar después
 	update()
 end

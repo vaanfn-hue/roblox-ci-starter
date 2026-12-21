@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local DifficultyManager = require(ReplicatedStorage.Shared.DifficultyManager)
 local RoundResults = require(ReplicatedStorage.Shared.RoundResults)
+local Progression = require(ReplicatedStorage.Shared.Progression)
 local Signal = require(ReplicatedStorage.Shared.Signal)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 local LavaService = require(script.Parent.LavaService)
@@ -37,8 +38,15 @@ export type RoundContext = {
 	isAlive: (player: Player) -> boolean,
 }
 
+-- Progreso guardado del jugador (PlayerDataService). nil = sus datos no están cargados.
+export type ProgressHooks = {
+	begin: (player: Player) -> number?, -- devuelve la racha que tenía
+	finish: (player: Player, previousStreak: number, won: boolean, survived: number) -> Progression.Summary?,
+}
+
 export type Options = {
 	rewards: RewardService.RewardService,
+	progress: ProgressHooks,
 	notify: (player: Player, message: string) -> (),
 }
 
@@ -51,6 +59,8 @@ type Round = {
 	alive: { [Player]: boolean },
 	entries: { [Player]: RoundResults.Entry },
 	missing: { [Player]: number }, -- ticks seguidos sin personaje
+	previousStreak: { [Player]: number }, -- racha de victorias al empezar (para el progreso)
+	summaries: { [Player]: Progression.Summary }, -- progreso de cada uno al caer o al acabar
 	arena: Folder,
 	lava: LavaService.LavaService,
 	items: TowerItems.TowerItems,
@@ -160,6 +170,10 @@ function RoundService.start(options: Options)
 		if reason == "cayo" then
 			player:SetAttribute("InTowerRound", false)
 			sendHome(player)
+			local summary = options.progress.finish(player, r.previousStreak[player] or 0, false, elapsed)
+			if summary then
+				r.summaries[player] = summary
+			end
 			-- Quien abandona no cobra: así salir y volver a entrar no da premios gratis.
 			entry.reward = options.rewards:grant(r.id, player, "participar")
 			options.notify(player, `Eliminado. +{entry.reward} monedas por participar`)
@@ -181,7 +195,11 @@ function RoundService.start(options: Options)
 			player:SetAttribute("InTowerRound", false)
 			sendHome(player)
 			local entry = r.entries[player]
-			entry.reward = options.rewards:grant(r.id, player, "ganador")
+			local summary = options.progress.finish(player, r.previousStreak[player] or 0, true, elapsed)
+			if summary then
+				r.summaries[player] = summary
+			end
+			entry.reward = options.rewards:grant(r.id, player, "ganador", if summary then summary.bonus else 1)
 			table.insert(winners, player.DisplayName)
 		end
 
@@ -191,9 +209,11 @@ function RoundService.start(options: Options)
 		end
 		local rows = RoundResults.rank(list, elapsed)
 		local title = RoundResults.title(outcome, winners)
-		local payload = { roundId = r.id, outcome = outcome, title = title, rows = rows }
 		for player in r.entries do
 			if player.Parent then
+				-- `you`: su progreso (victorias, racha, récord), solo para él.
+				local payload =
+					{ roundId = r.id, outcome = outcome, title = title, rows = rows, you = r.summaries[player] }
 				resultsRemote:FireClient(player, payload)
 			end
 		end
@@ -242,6 +262,8 @@ function RoundService.start(options: Options)
 			alive = {},
 			entries = {},
 			missing = {},
+			previousStreak = {},
+			summaries = {},
 			arena = arena,
 			lava = LavaService.new(arena),
 			items = nil :: any,
@@ -276,6 +298,7 @@ function RoundService.start(options: Options)
 			local player = players[index]
 			r.alive[player] = true
 			r.entries[player] = { userId = player.UserId, name = player.DisplayName, reward = 0 }
+			r.previousStreak[player] = options.progress.begin(player) or 0
 			r.items:setColor(player, COLORS[(index - 1) % #COLORS + 1])
 			player:SetAttribute("InTowerRound", true)
 			local humanoid = humanoidOf(player)

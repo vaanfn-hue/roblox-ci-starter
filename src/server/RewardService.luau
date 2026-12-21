@@ -21,7 +21,7 @@ export type Dependencies = {
 }
 
 export type RewardService = {
-	grant: (self: RewardService, roundId: number, player: PlayerLike, kind: Kind) -> number,
+	grant: (self: RewardService, roundId: number, player: PlayerLike, kind: Kind, multiplier: number?) -> number,
 	hasReward: (self: RewardService, roundId: number, player: PlayerLike) -> boolean,
 	forgetRound: (self: RewardService, roundId: number) -> (),
 }
@@ -38,7 +38,8 @@ end
 
 -- Paga el premio y devuelve las monedas pagadas (0 si ya cobró en esta ronda o no tiene datos).
 -- Se apunta ANTES de pagar: aunque algo llame dos veces seguidas, solo la primera paga.
-function RewardService.grant(self: any, roundId: number, player: PlayerLike, kind: Kind): number
+-- `multiplier` (p. ej. el bonus por racha de victorias) multiplica el premio; se acota entre 1 y 10.
+function RewardService.grant(self: any, roundId: number, player: PlayerLike, kind: Kind, multiplier: number?): number
 	if self:hasReward(roundId, player) then
 		return 0
 	end
@@ -48,7 +49,8 @@ function RewardService.grant(self: any, roundId: number, player: PlayerLike, kin
 	end
 	self._paid[roundId] = self._paid[roundId] or {}
 	self._paid[roundId][player.UserId] = true
-	local amount = self._deps.rewardFor(income, kind == "ganador")
+	local bonus = if multiplier and multiplier == multiplier then math.clamp(multiplier, 1, 10) else 1
+	local amount = math.floor(self._deps.rewardFor(income, kind == "ganador") * bonus)
 	return self._deps.addCoins(player, amount) or 0
 end
 

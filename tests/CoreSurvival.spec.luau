@@ -172,6 +172,13 @@ describe("RewardService", function()
 		expect(coins[1]).toBeNil()
 	end)
 
+	it("el bonus de racha multiplica el premio, acotado", function()
+		local service = make({ [1] = true, [2] = true, [3] = true })
+		expect(service:grant(1, { UserId = 1 }, "ganador", 1.5)).toBe(math.floor(10 * TowerRound.WIN_SECONDS * 1.5))
+		expect(service:grant(1, { UserId = 2 }, "ganador", 0.1)).toBe(10 * TowerRound.WIN_SECONDS)
+		expect(service:grant(1, { UserId = 3 }, "ganador", 0 / 0)).toBe(10 * TowerRound.WIN_SECONDS)
+	end)
+
 	it("olvidar una ronda libera su memoria", function()
 		local service = make({ [1] = true })
 		service:grant(3, { UserId = 1 }, "participar")

@@ -2,13 +2,16 @@
 -- PlayerDataService: punto único para que los sistemas de juego lean y cambien la cartera del jugador.
 -- NO es un segundo sistema de guardado: los datos viven en PlayerStore (DataStore con bloqueo de sesión,
 -- reintentos y autoguardado) y su formato en SaveData. Aquí solo se juntan esas piezas con los
--- leaderstats, para que cada cambio de monedas quede en el perfil (que es lo que se guarda) y se vea.
+-- leaderstats, para que cada cambio de monedas o de progreso quede en el perfil (que es lo que se guarda)
+-- y se vea. El progreso (Progression) vive en profile.data.progress, ya validado al cargar.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Pets = require(ReplicatedStorage.Shared.Pets)
+local Progression = require(ReplicatedStorage.Shared.Progression)
 local PlayerStore = require(script.Parent.PlayerStore)
+local WinsLeaderboard = require(script.Parent.WinsLeaderboard)
 
 local PlayerDataService = {}
 
@@ -19,7 +22,7 @@ end
 function PlayerDataService.createLeaderstats(player: Player): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = "leaderstats"
-	for _, name in { "Coins", "Upgrades", "Rebirths" } do
+	for _, name in { "Coins", "Upgrades", "Rebirths", "Wins" } do
 		local value = Instance.new("IntValue")
 		value.Name = name
 		value.Parent = folder
@@ -61,4 +64,95 @@ function PlayerDataService.addCoins(player: Player, amount: number): number?
 	return profile.data.wallet.coins - before
 end
 
+-- ===== Progreso (Torres del Caos y recompensa diaria) =====
+
+local function progressOf(player: Player): (PlayerStore.Profile?, Progression.Progress?)
+	local profile = PlayerStore.get(player)
+	if profile == nil then
+		return nil, nil
+	end
+	return profile, profile.data.progress :: Progression.Progress
+end
+
+-- Valida el progreso guardado. Se llama una vez al cargar los datos del jugador.
+function PlayerDataService.loadProgress(player: Player)
+	local profile = PlayerStore.get(player)
+	if profile == nil then
+		return
+	end
+	local progress, repaired = Progression.sanitize(profile.data.progress)
+	profile.data.progress = progress
+	if repaired then
+		warn(`[PlayerDataService] progreso de {player.Name} reparado al cargar`)
+	end
+	PlayerDataService.refreshProgress(player)
+	WinsLeaderboard.submit(player, progress.tower.wins)
+end
+
+-- Columna Wins y atributos que lee el cliente (cartel y resultados).
+function PlayerDataService.refreshProgress(player: Player)
+	local _, progress = progressOf(player)
+	if progress == nil then
+		return
+	end
+	local folder = player:FindFirstChild("leaderstats")
+	local wins = folder and folder:FindFirstChild("Wins") :: IntValue?
+	if wins then
+		wins.Value = progress.tower.wins
+	end
+	player:SetAttribute("TowerWins", progress.tower.wins)
+	player:SetAttribute("TowerStreak", progress.tower.streak)
+	player:SetAttribute("TowerBest", progress.tower.bestSeconds)
+	player:SetAttribute("DailyStreak", progress.daily.streak)
+end
+
+-- Empieza una ronda: devuelve la racha que tenía (la guardada pasa a 0 hasta que gane).
+function PlayerDataService.beginTowerRound(player: Player): number?
+	local _, progress = progressOf(player)
+	if progress == nil then
+		return nil
+	end
+	local previous
+	progress.tower, previous = Progression.beginRound(progress.tower)
+	PlayerDataService.refreshProgress(player)
+	return previous
+end
+
+-- Termina su ronda (cae o la acaba). Si gana, actualiza también el ranking global.
+function PlayerDataService.finishTowerRound(
+	player: Player,
+	previousStreak: number,
+	won: boolean,
+	survivedSeconds: number
+): Progression.Summary?
+	local _, progress = progressOf(player)
+	if progress == nil then
+		return nil
+	end
+	local summary
+	progress.tower, summary = Progression.finishRound(progress.tower, previousStreak, won, survivedSeconds)
+	PlayerDataService.refreshProgress(player)
+	if won then
+		WinsLeaderboard.submit(player, progress.tower.wins)
+	end
+	return summary
+end
+
+-- Recompensa diaria: si hoy (UTC) aún no la ha cobrado, la paga y devuelve el día de la racha y las
+-- monedas pagadas. Si ya la cobró, nil.
+function PlayerDataService.claimDaily(player: Player, now: number): (number?, number?)
+	local _, progress = progressOf(player)
+	local income = PlayerDataService.incomePerSecond(player)
+	if progress == nil or income == nil then
+		return nil, nil
+	end
+	local daily, day = Progression.claimDaily(progress.daily, now)
+	if day == nil then
+		return nil, nil
+	end
+	progress.daily = daily
+	local paid = PlayerDataService.addCoins(player, Progression.dailyReward(income, day))
+	PlayerDataService.refreshProgress(player)
+	return day, paid
+end
 return PlayerDataService

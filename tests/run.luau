@@ -17,6 +17,7 @@ local SPECS = {
 	"TowerRound.spec.luau",
 	"CoreSurvival.spec.luau",
 	"ChaosEvents.spec.luau",
+	"Progression.spec.luau",
 }
 require("./Economy.spec")
 require("./Simulate.spec")
@@ -28,6 +29,7 @@ require("./Zones.spec")
 require("./TowerRound.spec")
 require("./CoreSurvival.spec")
 require("./ChaosEvents.spec")
+require("./Progression.spec")
 
 -- Si alguien crea un spec y olvida registrarlo, el CI falla en vez de saltárselo.
 local registered = {}

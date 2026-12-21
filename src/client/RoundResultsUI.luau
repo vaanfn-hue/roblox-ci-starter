@@ -38,7 +38,7 @@ function RoundResultsUI.start(gui: ScreenGui)
 	panel.Name = "RoundResults"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.45)
-	panel.Size = UDim2.fromOffset(440, 120 + MAX_ROWS * 30)
+	panel.Size = UDim2.fromOffset(440, 148 + MAX_ROWS * 30)
 	panel.BackgroundColor3 = Color3.fromRGB(35, 20, 55)
 	panel.BackgroundTransparency = 0.08
 	panel.Visible = false
@@ -52,8 +52,16 @@ function RoundResultsUI.start(gui: ScreenGui)
 		Size = UDim2.new(1, -32, 0, 34),
 		FontFace = Font.new(FONT, Enum.FontWeight.Bold),
 	})
+	-- Tu progreso: victorias, racha (con su bonus) y récord de tiempo.
+	local you = text(panel, "You", {
+		Position = UDim2.fromOffset(16, 50),
+		Size = UDim2.new(1, -32, 0, 22),
+		TextColor3 = Color3.fromRGB(150, 220, 255),
+		FontFace = Font.new(FONT, Enum.FontWeight.Bold),
+		Text = "",
+	})
 	text(panel, "Header", {
-		Position = UDim2.fromOffset(16, 52),
+		Position = UDim2.fromOffset(16, 80),
 		Size = UDim2.new(1, -32, 0, 20),
 		TextColor3 = Color3.fromRGB(200, 180, 230),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -62,7 +70,7 @@ function RoundResultsUI.start(gui: ScreenGui)
 	local list = Instance.new("Frame")
 	list.Name = "Rows"
 	list.BackgroundTransparency = 1
-	list.Position = UDim2.fromOffset(16, 76)
+	list.Position = UDim2.fromOffset(16, 104)
 	list.Size = UDim2.new(1, -32, 0, MAX_ROWS * 30)
 	list.Parent = panel
 
@@ -93,6 +101,17 @@ function RoundResultsUI.start(gui: ScreenGui)
 		shownId += 1
 		local myId = shownId
 		title.Text = tostring(payload.title or "Resultados")
+		local mine = payload.you
+		if type(mine) == "table" then
+			local streak = tonumber(mine.streak) or 0
+			local bonus = tonumber(mine.bonus) or 1
+			local streakText = if streak > 1 then `Racha {streak} (premio x{bonus})` else `Racha {streak}`
+			local best = RoundResults.formatTime(tonumber(mine.bestSeconds) or 0)
+			local record = if mine.newRecord == true then " ¡nuevo!" else ""
+			you.Text = `Victorias {tonumber(mine.wins) or 0} · {streakText} · Récord {best}{record}`
+		else
+			you.Text = ""
+		end
 		for _, child in list:GetChildren() do
 			child:Destroy()
 		end
@@ -100,10 +119,10 @@ function RoundResultsUI.start(gui: ScreenGui)
 			if index > MAX_ROWS or type(row) ~= "table" then
 				break
 			end
-			local mine = row.userId == player.UserId
+			local isMe = row.userId == player.UserId
 			local color = if row.status == "ganador"
 				then Color3.fromRGB(255, 215, 90)
-				elseif mine then Color3.fromRGB(150, 220, 255)
+				elseif isMe then Color3.fromRGB(150, 220, 255)
 				else Color3.new(1, 1, 1)
 			local status = STATUS_TEXT[row.status] or ""
 			text(list, `Row{index}`, {
@@ -111,7 +130,7 @@ function RoundResultsUI.start(gui: ScreenGui)
 				Size = UDim2.new(1, 0, 0, 26),
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextColor3 = color,
-				FontFace = Font.new(FONT, if mine then Enum.FontWeight.Bold else Enum.FontWeight.Medium),
+				FontFace = Font.new(FONT, if isMe then Enum.FontWeight.Bold else Enum.FontWeight.Medium),
 				Text = string.format(
 					"%d.  %s · %s   %s   +%s",
 					tonumber(row.place) or index,

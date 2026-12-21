@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Pets = require(ReplicatedStorage.Shared.Pets)
+local Progression = require(ReplicatedStorage.Shared.Progression)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 local Zones = require(ReplicatedStorage.Shared.Zones)
 local ChaosEngine = require(script.ChaosEngine)
@@ -40,6 +41,15 @@ local function refreshZones(player: Player, zones: Zones.State)
 	player:SetAttribute("UnlockedZones", Zones.encode(zones))
 end
 
+-- Recompensa diaria (día UTC): al entrar y, para quien sigue jugando al cambiar de día, cada minuto.
+local function checkDaily(player: Player)
+	local day, paid = PlayerDataService.claimDaily(player, os.time())
+	if day and paid then
+		local cycle = #Progression.DAILY_SECONDS
+		notifyRemote:FireClient(player, `🎁 Recompensa diaria (día {day}/{cycle}): +{Format.number(paid)} monedas`)
+	end
+end
+
 PlayerStore.start({
 	onLoaded = function(player, profile, secondsAway)
 		-- Las mascotas se validan aquí (SaveData solo guarda el bloque tal cual).
@@ -66,6 +76,8 @@ PlayerStore.start({
 		refreshLeaderstats(player, profile.data.wallet)
 		refreshPetMultiplier(player, pets)
 		refreshZones(player, zones)
+		PlayerDataService.loadProgress(player)
+		checkDaily(player)
 	end,
 })
 
@@ -260,10 +272,18 @@ Players.PlayerRemoving:Connect(function(player)
 	remainders[player] = nil
 end)
 
--- Ingresos pasivos cada segundo para los jugadores con datos cargados.
+-- Ingresos pasivos cada segundo para los jugadores con datos cargados (y, cada minuto, la diaria).
+local DAILY_CHECK_SECONDS = 60
 task.spawn(function()
+	local ticks = 0
 	while true do
 		task.wait(1)
+		ticks += 1
+		if ticks % DAILY_CHECK_SECONDS == 0 then
+			for player in PlayerStore.each() do
+				checkDaily(player)
+			end
+		end
 		for player, profile in PlayerStore.each() do
 			local wallet = profile.data.wallet
 			local inZone = zoneMultiplier(player, profile.data.zones)
@@ -286,6 +306,10 @@ RoundService.start({
 		addCoins = PlayerDataService.addCoins,
 		rewardFor = TowerRound.reward,
 	}),
+	progress = {
+		begin = PlayerDataService.beginTowerRound,
+		finish = PlayerDataService.finishTowerRound,
+	},
 	notify = function(player: Player, message: string)
 		notifyRemote:FireClient(player, message)
 	end,
