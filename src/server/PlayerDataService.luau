@@ -155,4 +155,5 @@ function PlayerDataService.claimDaily(player: Player, now: number): (number?, nu
 	PlayerDataService.refreshProgress(player)
 	return day, paid
 end
+
 return PlayerDataService
