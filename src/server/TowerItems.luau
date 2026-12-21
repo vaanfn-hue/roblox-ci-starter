@@ -12,6 +12,7 @@ local TowerItems = {}
 TowerItems.__index = TowerItems
 
 local USE_COOLDOWN = 0.25
+local CRUMBLE_SECONDS = 1.5 -- lo que tarda en caer un bloque frágil desde que se pone rojo
 
 export type Dependencies = {
 	isAlive: (player: Player) -> boolean,
@@ -26,6 +27,7 @@ export type TowerItems = {
 	occupy: (self: TowerItems, x: number, y: number, z: number) -> (),
 	setColor: (self: TowerItems, player: Player, color: Color3) -> (),
 	isShielded: (self: TowerItems, player: Player) -> boolean,
+	crumble: (self: TowerItems, fraction: number, rng: Random) -> number,
 }
 
 local function rootOf(player: Player): BasePart?
@@ -46,6 +48,7 @@ function TowerItems.new(arena: Folder, deps: Dependencies): TowerItems
 		_arena = arena,
 		_deps = deps,
 		_cells = {} :: { [string]: boolean },
+		_blocks = {} :: { [BasePart]: string }, -- bloques construidos (no las torres) y su celda
 		_blockCount = 0,
 		_colors = {} :: { [Player]: Color3 },
 		_lastUse = {} :: { [Player]: number },
@@ -87,7 +90,33 @@ function TowerItems._placeBlock(self: any, player: Player, x: number, y: number,
 	block.TopSurface = Enum.SurfaceType.Smooth
 	block.BottomSurface = Enum.SurfaceType.Smooth
 	block.Parent = self._arena
+	self._blocks[block] = key
 	return true
+end
+
+-- Rompe una fracción de los bloques construidos (nunca las torres): se ponen rojos y caen al poco.
+-- Devuelve cuántos se rompen.
+function TowerItems.crumble(self: any, fraction: number, rng: Random): number
+	local list: { BasePart } = {}
+	for block in self._blocks do
+		table.insert(list, block)
+	end
+	local count = math.floor(#list * math.clamp(fraction, 0, 1))
+	for i = 1, count do
+		local j = rng:NextInteger(i, #list)
+		list[i], list[j] = list[j], list[i]
+		local block = list[i]
+		local key = self._blocks[block]
+		self._blocks[block] = nil
+		block.Color = Color3.fromRGB(200, 40, 30)
+		block.Material = Enum.Material.CrackedLava
+		task.delay(CRUMBLE_SECONDS, function()
+			self._cells[key] = nil
+			self._blockCount -= 1
+			block:Destroy()
+		end)
+	end
+	return count
 end
 
 function TowerItems._push(self: any, player: Player, root: BasePart): boolean

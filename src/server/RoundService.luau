@@ -3,8 +3,8 @@
 --   espera → cuenta (hay jugadores en la cola) → ronda → resultados → espera …
 -- Se apoya en: TowerItems (objetos), LavaService (lava), DifficultyManager (niveles),
 -- RewardService (premios, uno por jugador y ronda) y RoundResults (clasificación).
--- Emite señales (roundStarted, roundEnded, playerEliminated, difficultyChanged) para que otros
--- sistemas, como el futuro Chaos Engine, se enganchen sin tocar este archivo.
+-- Emite señales (roundStarted, roundTicked, roundEnded, playerEliminated, difficultyChanged) para que
+-- otros sistemas, como el Chaos Engine, se enganchen sin tocar este archivo.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,10 +22,20 @@ local TowerItems = require(script.Parent.TowerItems)
 local RoundService = {}
 
 -- Señales públicas. Argumentos entre paréntesis.
-RoundService.roundStarted = Signal.new() -- (roundId, players)
+RoundService.roundStarted = Signal.new() -- (roundId, players, context: RoundContext)
+RoundService.roundTicked = Signal.new() -- (roundId, elapsed, levelIndex), cada TICK durante la ronda
 RoundService.roundEnded = Signal.new() -- (roundId, outcome, rows)
 RoundService.playerEliminated = Signal.new() -- (roundId, player, reason "cayo" | "salio", segundo)
 RoundService.difficultyChanged = Signal.new() -- (roundId, level, levelIndex)
+
+-- Lo que reciben los sistemas enganchados (Chaos Engine) para actuar sobre la ronda en marcha.
+export type RoundContext = {
+	arena: Folder,
+	items: TowerItems.TowerItems,
+	lava: LavaService.LavaService,
+	alivePlayers: () -> { Player },
+	isAlive: (player: Player) -> boolean,
+}
 
 export type Options = {
 	rewards: RewardService.RewardService,
@@ -290,7 +300,18 @@ function RoundService.start(options: Options)
 			r.items:give(players[index], TowerRound.item("bloques") :: TowerRound.Item)
 		end
 		print(`[RoundService] ronda {r.id} empieza con {#players} jugadores`)
-		RoundService.roundStarted:fire(r.id, players)
+		local context: RoundContext = {
+			arena = arena,
+			items = r.items,
+			lava = r.lava,
+			alivePlayers = function()
+				return alivePlayers(r)
+			end,
+			isAlive = function(player)
+				return r.alive[player] == true
+			end,
+		}
+		RoundService.roundStarted:fire(r.id, players, context)
 	end
 
 	-- ===== Un paso de la ronda (cada TICK) =====
@@ -323,6 +344,7 @@ function RoundService.start(options: Options)
 			end
 			RoundService.difficultyChanged:fire(r.id, level, levelIndex)
 		end
+		RoundService.roundTicked:fire(r.id, elapsed, levelIndex)
 
 		if elapsed >= r.nextItemAt then
 			r.nextItemAt += DifficultyManager.itemSecondsAt(elapsed)

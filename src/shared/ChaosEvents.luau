@@ -1,0 +1,156 @@
+--!strict
+-- ChaosEvents: el catálogo de eventos caóticos de Torres del Caos y cuándo lanzarlos (lógica pura,
+-- con tests). Lo que hace cada evento en el mundo está en src/server/ChaosEngine.luau.
+-- Cada cuánto hay un evento lo decide el nivel de dificultad (DifficultyManager, campo chaosSeconds).
+
+local ChaosEvents = {}
+
+export type Event = {
+	id: string,
+	name: string,
+	description: string,
+	weight: number, -- probabilidad relativa entre los eventos posibles
+	duration: number, -- segundos que dura (0 = instantáneo)
+	minLevel: number, -- nivel de dificultad desde el que puede salir (1 = Calma)
+}
+
+ChaosEvents.WARNING_SECONDS = 3 -- aviso antes de que empiece cada evento
+
+ChaosEvents.EVENTS = {
+	{
+		id = "lluvia",
+		name = "Lluvia de bloques",
+		description = "¡Bloques gratis para todos!",
+		weight = 30,
+		duration = 0,
+		minLevel = 2,
+	},
+	{
+		id = "supersalto",
+		name = "Supersalto",
+		description = "Saltas el doble de alto durante 10 s",
+		weight = 25,
+		duration = 10,
+		minLevel = 2,
+	},
+	{
+		id = "vendaval",
+		name = "Vendaval",
+		description = "Ráfagas de viento empujan a todos (el escudo protege)",
+		weight = 20,
+		duration = 6,
+		minLevel = 2,
+	},
+	{
+		id = "fragiles",
+		name = "Bloques frágiles",
+		description = "Un tercio de los bloques construidos se va a romper",
+		weight = 15,
+		duration = 0,
+		minLevel = 3,
+	},
+	{
+		id = "oleada",
+		name = "Oleada de lava",
+		description = "La lava sube de golpe durante 8 s",
+		weight = 10,
+		duration = 8,
+		minLevel = 3,
+	},
+} :: { Event }
+
+function ChaosEvents.get(id: string): Event?
+	for _, event in ChaosEvents.EVENTS do
+		if event.id == id then
+			return event
+		end
+	end
+	return nil
+end
+
+-- Eventos que pueden salir en el nivel `levelIndex`, sin repetir el último (si hay alternativa).
+function ChaosEvents.eligible(levelIndex: number, lastId: string?): { Event }
+	local list = {}
+	for _, event in ChaosEvents.EVENTS do
+		if event.minLevel <= levelIndex and event.id ~= lastId then
+			table.insert(list, event)
+		end
+	end
+	if #list == 0 and lastId then
+		local last = ChaosEvents.get(lastId)
+		if last and last.minLevel <= levelIndex then
+			table.insert(list, last)
+		end
+	end
+	return list
+end
+
+-- Elige un evento con una tirada `roll` en [0, 1), según los pesos. nil si no puede salir ninguno.
+function ChaosEvents.pick(roll: number, levelIndex: number, lastId: string?): Event?
+	local list = ChaosEvents.eligible(levelIndex, lastId)
+	local total = 0
+	for _, event in list do
+		total += event.weight
+	end
+	if total <= 0 then
+		return nil
+	end
+	local target = math.clamp(roll, 0, 0.999999) * total
+	for _, event in list do
+		target -= event.weight
+		if target < 0 then
+			return event
+		end
+	end
+	return list[#list]
+end
+
+-- Probabilidad (0-1) de cada evento en un nivel, para enseñarla o comprobarla.
+function ChaosEvents.odds(levelIndex: number): { [string]: number }
+	local list = ChaosEvents.eligible(levelIndex, nil)
+	local total = 0
+	for _, event in list do
+		total += event.weight
+	end
+	local odds = {}
+	for _, event in list do
+		odds[event.id] = event.weight / total
+	end
+	return odds
+end
+
+-- Reloj de eventos de una ronda.
+export type Clock = { nextAt: number?, warned: boolean }
+
+function ChaosEvents.newClock(): Clock
+	return { nextAt = nil, warned = false }
+end
+
+-- Avanza el reloj al segundo `elapsed` con un evento cada `interval` s (0 = ninguno en este nivel).
+-- Devuelve "aviso" cuando toca anunciar el próximo evento, "lanzar" cuando toca que empiece, o nil.
+-- Siempre hay un aviso antes de cada lanzamiento.
+function ChaosEvents.step(clock: Clock, elapsed: number, interval: number): ("aviso" | "lanzar")?
+	if interval <= 0 then
+		if not clock.warned then
+			clock.nextAt = nil
+			return nil
+		end
+		-- Ya se avisó: el evento anunciado se lanza aunque el nivel cambie.
+	elseif clock.nextAt == nil then
+		clock.nextAt = elapsed + interval
+		return nil
+	end
+	local nextAt = clock.nextAt :: number
+	if not clock.warned and elapsed >= nextAt - ChaosEvents.WARNING_SECONDS then
+		clock.warned = true
+		return "aviso"
+	end
+	if clock.warned and elapsed >= nextAt then
+		clock.warned = false
+		clock.nextAt = if interval > 0 then elapsed + interval else nil
+		return "lanzar"
+	end
+	return nil
+end
+
+return ChaosEvents

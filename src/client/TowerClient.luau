@@ -108,6 +108,20 @@ function TowerClient.start(gui: ScreenGui)
 	barCorner.CornerRadius = UDim.new(0, 10)
 	barCorner.Parent = bar
 
+	-- Aviso del Chaos Engine debajo del marcador: evento que se acerca o eventos en marcha.
+	local chaos = label(gui, "ChaosBanner", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 146),
+		Size = UDim2.fromOffset(420, 30),
+		BackgroundTransparency = 0.15,
+		BackgroundColor3 = Color3.fromRGB(190, 70, 20),
+		Visible = false,
+		Text = "",
+	})
+	local chaosCorner = Instance.new("UICorner")
+	chaosCorner.CornerRadius = UDim.new(0, 10)
+	chaosCorner.Parent = chaos
+
 	local function update()
 		local phase = state:GetAttribute("Phase")
 		local queued, needed = number(state:GetAttribute("Queued")), number(state:GetAttribute("Needed"))
@@ -133,6 +147,17 @@ function TowerClient.start(gui: ScreenGui)
 		end
 
 		bar.Visible = inQueue or inRound
+		local warning = state:GetAttribute("ChaosWarning")
+		local active = state:GetAttribute("ChaosActive")
+		if inRound and type(warning) == "string" and warning ~= "" then
+			chaos.Text = `⚠ ¡Se acerca: {warning}!`
+			chaos.Visible = true
+		elseif inRound and type(active) == "string" and active ~= "" then
+			chaos.Text = `⚡ {active}`
+			chaos.Visible = true
+		else
+			chaos.Visible = false
+		end
 		if inRound then
 			local lavaIn = number(state:GetAttribute("LavaIn"))
 			local lava = if lavaIn > 0 then `lava en {lavaIn} s` else "¡la lava sube!"

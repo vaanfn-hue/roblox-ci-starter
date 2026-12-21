@@ -8,6 +8,7 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 local Zones = require(ReplicatedStorage.Shared.Zones)
+local ChaosEngine = require(script.ChaosEngine)
 local PlayerDataService = require(script.PlayerDataService)
 local PlayerStore = require(script.PlayerStore)
 local RateLimit = require(script.RateLimit)
@@ -285,6 +286,13 @@ RoundService.start({
 		addCoins = PlayerDataService.addCoins,
 		rewardFor = TowerRound.reward,
 	}),
+	notify = function(player: Player, message: string)
+		notifyRemote:FireClient(player, message)
+	end,
+})
+
+-- Chaos Engine: eventos caóticos durante la ronda, enganchados a las señales de RoundService.
+ChaosEngine.start({
 	notify = function(player: Player, message: string)
 		notifyRemote:FireClient(player, message)
 	end,
