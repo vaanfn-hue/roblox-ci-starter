@@ -150,7 +150,9 @@ local function makeIcon(parent: GuiObject, itemId: string): ViewportFrame
 		ZIndex = 12,
 	}, parent) :: ViewportFrame
 	local model = iconModel(itemId)
-	model:PivotTo(CFrame.Angles(math.rad(-18), math.rad(35), 0))
+	-- Inclinado hacia la cámara para que se vea la parte de arriba (la plataforma, más: es plana).
+	local tilt = if itemId == "plataforma" then 50 else 20
+	model:PivotTo(CFrame.Angles(math.rad(tilt), math.rad(35), 0))
 	model.Parent = viewport
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 30
