@@ -448,6 +448,9 @@
         },
         "TutorialSkip": {
           "$className": "RemoteEvent"
+        },
+        "SetTitle": {
+          "$className": "RemoteEvent"
         }
       },
       "TowerGame": {

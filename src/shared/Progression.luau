@@ -20,7 +20,8 @@ export type Daily = {
 }
 
 -- tutorial: paso del tutorial (ver Tutorial). nil = aún sin decidir (datos de antes del tutorial).
-export type Progress = { tower: TowerStats, daily: Daily, tutorial: number? }
+-- social: logros, título y temporada. Aquí solo se conserva; lo valida Social.sanitize en el servidor.
+export type Progress = { tower: TowerStats, daily: Daily, tutorial: number?, social: any }
 
 -- Lo que se cuenta al jugador al acabar una ronda.
 export type Summary = {
@@ -44,6 +45,7 @@ function Progression.default(): Progress
 		tower = { rounds = 0, wins = 0, bestSeconds = 0, streak = 0, bestStreak = 0 },
 		daily = { lastDay = -1, streak = 0 },
 		tutorial = nil,
+		social = nil,
 	}
 end
 
@@ -100,6 +102,11 @@ function Progression.sanitize(raw: any): (Progress, boolean)
 	if type(tutorial) == "number" and tutorial == tutorial and tutorial >= 1 and tutorial < 1000 then
 		result.tutorial = math.floor(tutorial)
 	elseif tutorial ~= nil then
+		repaired = true
+	end
+	if type(raw.social) == "table" then
+		result.social = raw.social
+	elseif raw.social ~= nil then
 		repaired = true
 	end
 	return result, repaired

@@ -192,7 +192,7 @@ local function setLighting()
 	bloom.Size = 30
 	bloom.Threshold = 1.1
 
-	-- Menos saturaciÃ³n y mÃ¡s contraste: colores de juego, no de plÃ¡stico.
+	-- Menos saturación y más contraste: colores de juego, no de plástico.
 	local grading = effect("ColorCorrectionEffect", "ChaosColor") :: ColorCorrectionEffect
 	grading.Saturation = 0.04
 	grading.Contrast = 0.16
@@ -340,9 +340,9 @@ local function freeSpot(x: number, z: number): boolean
 end
 
 -- ===== Suelo de terreno =====
--- El suelo plano de piezas (Baseplate y el del Bosque) se ve de plÃ¡stico. Debajo se rellena terreno de
+-- El suelo plano de piezas (Baseplate y el del Bosque) se ve de plástico. Debajo se rellena terreno de
 -- hierba con hierba 3D que se mueve con el viento (Terrain.Decoration, activado en el place); la pieza
--- se vuelve invisible pero sigue ahÃ­ con su colisiÃ³n, asÃ­ que el juego se juega exactamente igual.
+-- se vuelve invisible pero sigue ahí con su colisión, así que el juego se juega exactamente igual.
 local GROUND_DEPTH = 8
 -- Roblox dibuja la superficie del terreno 2 studs por encima del bloque rellenado (medido en Studio).
 -- Con 2.5 de margen la hierba queda medio stud por debajo del suelo de piezas: así la plaza, los caminos

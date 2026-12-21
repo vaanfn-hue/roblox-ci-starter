@@ -183,7 +183,7 @@ function RobuxShopUI.start(gui: ScreenGui, hud: Frame)
 	local function setOpen(value: boolean)
 		panel.Visible = value
 		if value then
-			Theme.pop(panel, 1.05)
+			Theme.pop(panel, 0.05)
 			refreshOwned()
 		end
 	end

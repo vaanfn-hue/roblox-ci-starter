@@ -122,7 +122,7 @@ function Theme.title(parent: Instance, props: { [string]: any }, maxSize: number
 	return label
 end
 
--- Brillo de cristal en la mitad de arriba (da volumen a paneles y botones sin imÃ¡genes).
+-- Brillo de cristal en la mitad de arriba (da volumen a paneles y botones sin imágenes).
 function Theme.gloss(parent: GuiObject, radius: number?, strength: number?): Frame
 	local gloss = Theme.new("Frame", {
 		Name = "Gloss",
@@ -235,7 +235,7 @@ function Theme.button(parent: Instance, accent: Color3, props: { [string]: any }
 	Theme.corner(button, 14)
 	Theme.stroke(button, Theme.colors.dark, 3, 0.05).LineJoinMode = Enum.LineJoinMode.Round
 	Theme.setAccent(button, accent)
-	-- Labio oscuro abajo: el botÃ³n parece una tecla con grosor.
+	-- Labio oscuro abajo: el botón parece una tecla con grosor.
 	local lip = Theme.new("Frame", {
 		Name = "Lip",
 		AnchorPoint = Vector2.new(0, 1),

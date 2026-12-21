@@ -17,6 +17,7 @@ local PetWorld = require(script.PetWorld)
 local RoundResultsUI = require(script.RoundResultsUI)
 local TutorialUI = require(script.TutorialUI)
 local RobuxShopUI = require(script.RobuxShopUI)
+local AchievementsUI = require(script.AchievementsUI)
 local Sfx = require(script.Sfx)
 local Theme = require(script.Theme)
 local TowerClient = require(script.TowerClient)
@@ -249,6 +250,7 @@ local function incomePerSecond(): number
 		* attributeNumber("PetMultiplier")
 		* attributeNumber("ZoneMultiplier")
 		* attributeNumber("PassMultiplier")
+		* attributeNumber("FriendBonus")
 end
 
 local flashing: { [TextButton]: boolean } = {}
@@ -280,6 +282,7 @@ local function refresh()
 		* attributeNumber("PetMultiplier")
 		* attributeNumber("ZoneMultiplier")
 		* attributeNumber("PassMultiplier")
+		* attributeNumber("FriendBonus")
 	local gainText = if gain < 100 then Format.decimal(gain, 1) else Format.number(gain)
 	upgrade.title.Text = `MEJORA {w.upgrades + 1}  +{gainText}/s`
 	if not flashing[upgrade.button] then
@@ -288,7 +291,9 @@ local function refresh()
 	end
 
 	local income = incomePerSecond()
+	local friends = attributeNumber("FriendBonus")
 	incomeText.Text = `+{if income < 100 then Format.decimal(income, 1) else Format.number(income)}/s`
+		.. if friends > 1 then `  👥 +{math.floor((friends - 1) * 100 + 0.5)}%` else ""
 	rebirthText.Text = tostring(w.rebirths)
 
 	local cost = Economy.rebirthCost(w)
@@ -373,6 +378,7 @@ end)
 player:GetAttributeChangedSignal("PetMultiplier"):Connect(refresh)
 player:GetAttributeChangedSignal("ZoneMultiplier"):Connect(refresh)
 player:GetAttributeChangedSignal("PassMultiplier"):Connect(refresh)
+player:GetAttributeChangedSignal("FriendBonus"):Connect(refresh)
 refresh()
 
 -- ===== Resto de la interfaz =====
@@ -393,6 +399,9 @@ TutorialUI.start(gui)
 
 -- Tienda de Robux (solo aparece cuando hay pases o productos con id en Monetization).
 RobuxShopUI.start(gui, hud)
+
+-- Logros y títulos (lo desbloqueado lo decide el servidor).
+AchievementsUI.start(gui, hud, remotes:WaitForChild("SetTitle") :: RemoteEvent)
 
 local petsPanel = PetsUI.mount(gui, {
 	coins = coinsValue,

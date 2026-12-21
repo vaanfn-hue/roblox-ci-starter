@@ -41,15 +41,23 @@ function PlayerDataService.refreshLeaderstats(player: Player, wallet: Economy.Wa
 	(folder:FindFirstChild("Rebirths") :: IntValue).Value = wallet.rebirths
 end
 
--- Ingresos por segundo base del jugador con sus mascotas (sin el bonus de zona, que depende de dónde
--- esté), antes del multiplicador de rebirth. nil si sus datos aún no están cargados.
--- Multiplicador del pase Monedas x2 (lo publica MonetizationService como atributo).
-local function passMultiplier(player: Player): number
-	local value = player:GetAttribute("PassMultiplier")
-	return if type(value) == "number" and value >= 1 then value else 1
+local function attributeMultiplier(player: Player, name: string, max: number): number
+	local value = player:GetAttribute(name)
+	return if type(value) == "number" and value >= 1 and value <= max then value else 1
 end
-PlayerDataService.passMultiplier = passMultiplier
 
+-- Multiplicador del pase Monedas x2 (lo publica MonetizationService como atributo).
+function PlayerDataService.passMultiplier(player: Player): number
+	return attributeMultiplier(player, "PassMultiplier", 10)
+end
+
+-- Bonus por jugar con amigos en el servidor (lo publica SocialService). No cuenta fuera del juego.
+function PlayerDataService.friendMultiplier(player: Player): number
+	return attributeMultiplier(player, "FriendBonus", 2)
+end
+
+-- Ingresos por segundo base del jugador con sus mascotas, el pase y los amigos (sin el bonus de zona,
+-- que depende de dónde esté), antes del multiplicador de rebirth. nil si sus datos no están cargados.
 function PlayerDataService.incomePerSecond(player: Player): number?
 	local profile = PlayerStore.get(player)
 	if profile == nil then
@@ -57,8 +65,12 @@ function PlayerDataService.incomePerSecond(player: Player): number?
 	end
 	return Economy.baseIncomePerSecond(profile.data.wallet)
 		* Pets.multiplier(profile.data.pets)
-		* passMultiplier(player)
+		* PlayerDataService.passMultiplier(player)
+		* PlayerDataService.friendMultiplier(player)
 end
+
+-- Lo engancha SocialService: cada victoria cuenta para el ranking semanal.
+PlayerDataService.onWin = nil :: ((player: Player) -> ())?
 
 -- Suma monedas base (Economy.earn aplica el multiplicador de rebirth) y devuelve las que se han
 -- pagado de verdad, o nil si los datos no están cargados. Queda en el perfil: se guarda con él.
@@ -143,6 +155,10 @@ function PlayerDataService.finishTowerRound(
 	PlayerDataService.refreshProgress(player)
 	if won then
 		WinsLeaderboard.submit(player, progress.tower.wins)
+		local onWin = PlayerDataService.onWin
+		if onWin then
+			onWin(player)
+		end
 	end
 	return summary
 end

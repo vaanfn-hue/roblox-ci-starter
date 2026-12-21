@@ -310,6 +310,26 @@ Cinco objetivos con premio para que un jugador nuevo sepa qué hacer desde el pr
 - **Cliente:** `TutorialUI` muestra el panel, la guía y las celebraciones; "Saltar" pide doble pulsación.
 - Quien ya había jugado antes de que existiera el tutorial (mejoras, rondas, huevos o rebirths) no lo
   repite.
+## Social y competitivo
+
+- **Logros (12) y títulos:** cada logro da un premio en segundos de ingresos (una sola vez) y desbloquea
+  un título. El botón 🏅 de arriba abre el panel para elegir el título, que se ve sobre el personaje
+  para todos (color según la rareza). Catálogo y reglas en `src/shared/Social.luau` (con tests).
+- **Ranking semanal:** cada lunes a las 00:00 (UTC) empieza una semana nueva. Las victorias se apuntan
+  en un `OrderedDataStore` por semana (`TowerWeek_<semana>`, clave `User_<UserId>`). El tablón del hub
+  enseña el top 10 y cuánto falta para el reinicio. El top 10 de la semana anterior cobra su premio al
+  volver a entrar (1.º: 1 h de ingresos, 2.º: 40 min, 3.º: 30 min, 4.º-10.º: 15 min) y el logro
+  "Élite semanal".
+- **Jugar con amigos:** +10 % de ingresos por cada amigo en el mismo servidor (hasta +30 %). Se ve junto
+  a los ingresos (👥 +20 %). No cuenta para las ganancias offline.
+- **Servidor:** `SocialService` apunta cada logro antes de pagarlo (nunca se paga dos veces), valida el
+  título elegido y guarda todo en `progress.social`.
+
+### Borrado de datos (RTBF) del ranking semanal
+
+Cada semana es un data store ordenado distinto. Si recibes una petición de borrado, además de
+`PlayerData` y `TowerWins`, borra la clave `User_<UserId>` de los `TowerWeek_*` recientes.
+
 ## Monetización (Robux)
 
 | Artículo | Tipo | Qué da |

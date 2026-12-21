@@ -17,6 +17,7 @@ local RewardService = require(script.RewardService)
 local RoundService = require(script.RoundService)
 local TutorialService = require(script.TutorialService)
 local MonetizationService = require(script.MonetizationService)
+local SocialService = require(script.SocialService)
 local WorldDressing = require(script.WorldDressing)
 
 -- Ambiente y decoración (solo visual).
@@ -90,6 +91,7 @@ PlayerStore.start({
 		refreshPetMultiplier(player, pets)
 		refreshZones(player, zones)
 		PlayerDataService.loadProgress(player)
+		SocialService.load(player)
 		TutorialService.load(player)
 		checkDaily(player)
 	end,
@@ -308,6 +310,7 @@ task.spawn(function()
 				* Pets.multiplier(profile.data.pets)
 				* inZone
 				* PlayerDataService.passMultiplier(player)
+				* PlayerDataService.friendMultiplier(player)
 			profile.data.wallet, remainders[player] = Economy.earnWithRemainder(wallet, income, remainders[player])
 			refreshLeaderstats(player, profile.data.wallet)
 		end
@@ -345,6 +348,15 @@ MonetizationService.start({
 		notifyRemote:FireClient(player, message)
 	end,
 })
+
+-- Logros, títulos, ranking semanal y bonus de amigos.
+SocialService.start({
+	notify = function(player: Player, message: string)
+		notifyRemote:FireClient(player, message)
+	end,
+	setTitleRemote = ReplicatedStorage.Remotes.SetTitle :: RemoteEvent,
+})
+PlayerDataService.onWin = SocialService.recordWin
 
 -- Tutorial de los primeros minutos: objetivos paso a paso con premio.
 TutorialService.start({
