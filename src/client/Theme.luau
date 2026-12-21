@@ -279,7 +279,11 @@ function Theme.badge(parent: Instance, glyph: string, color: Color3, size: numbe
 	local badge = Theme.new("Frame", defaults, parent)
 	Theme.new("UICorner", { CornerRadius = UDim.new(1, 0) }, badge)
 	Theme.stroke(badge, Theme.colors.dark, 2.5, 0)
-	Theme.gloss(badge, 999, 0.3)
+	-- Reflejo ovalado dentro del círculo (arriba), sin salirse del borde.
+	local shine = Theme.gloss(badge, 999, 0.45)
+	shine.AnchorPoint = Vector2.new(0.5, 0)
+	shine.Position = UDim2.fromScale(0.5, 0.07)
+	shine.Size = UDim2.fromScale(0.62, 0.36)
 	Theme.gradient(badge, color:Lerp(Color3.new(1, 1, 1), 0.35), color:Lerp(Color3.new(0, 0, 0), 0.35), 45)
 	Theme.label(badge, {
 		Name = "Glyph",
