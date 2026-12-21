@@ -1,96 +1,88 @@
 --!strict
 -- Panel de resultados de Torres del Caos: lo manda el servidor (RoundService) al acabar cada ronda
 -- a quienes han jugado. Solo enseña datos: no decide nada. Se cierra solo o con el botón.
+-- Si has ganado: confeti, destello dorado y fanfarria. Si no: entrada más sobria.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Effects = require(script.Parent.Effects)
 local Format = require(ReplicatedStorage.Shared.Format)
 local RoundResults = require(ReplicatedStorage.Shared.RoundResults)
+local Sfx = require(script.Parent.Sfx)
+local Theme = require(script.Parent.Theme)
 
 local player = Players.LocalPlayer
 
 local RoundResultsUI = {}
 
-local FONT = "rbxasset://fonts/families/GothamSSm.json"
 local MAX_ROWS = 8
+local ROW_HEIGHT = 32
 local SHOW_SECONDS = 10
 local STATUS_TEXT = { ganador = "En pie", eliminado = "Eliminado", abandono = "Abandonó" }
-
-local function text(parent: Instance, name: string, props: { [string]: any }): TextLabel
-	local l = Instance.new("TextLabel")
-	l.Name = name
-	l.BackgroundTransparency = 1
-	l.TextColor3 = Color3.new(1, 1, 1)
-	l.TextScaled = true
-	l.FontFace = Font.new(FONT, Enum.FontWeight.Medium)
-	for key, value in props do
-		(l :: any)[key] = value
-	end
-	l.Parent = parent
-	return l
-end
+local MEDALS = { "🥇", "🥈", "🥉" }
 
 function RoundResultsUI.start(gui: ScreenGui)
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RoundResults") :: RemoteEvent
 
-	local panel = Instance.new("Frame")
-	panel.Name = "RoundResults"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.45)
-	panel.Size = UDim2.fromOffset(440, 148 + MAX_ROWS * 30)
-	panel.BackgroundColor3 = Color3.fromRGB(35, 20, 55)
-	panel.BackgroundTransparency = 0.08
-	panel.Visible = false
-	panel.Parent = gui
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 14)
-	corner.Parent = panel
+	local panel = Theme.panel(gui, {
+		Name = "RoundResults",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.46),
+		Size = UDim2.fromOffset(500, 170 + MAX_ROWS * ROW_HEIGHT),
+		BackgroundTransparency = 0.06,
+		Visible = false,
+		ZIndex = 12,
+	})
+	local border = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
+	border.Thickness = 3
+	border.Transparency = 0
 
-	local title = text(panel, "Title", {
+	local title = Theme.title(panel, {
+		Name = "Title",
 		Position = UDim2.fromOffset(16, 12),
-		Size = UDim2.new(1, -32, 0, 34),
-		FontFace = Font.new(FONT, Enum.FontWeight.Bold),
-	})
+		Size = UDim2.new(1, -32, 0, 40),
+		ZIndex = 13,
+	}, 38)
+	local titleGradient = Theme.gradient(title, Color3.new(1, 1, 1), Theme.colors.yellow)
 	-- Tu progreso: victorias, racha (con su bonus) y récord de tiempo.
-	local you = text(panel, "You", {
-		Position = UDim2.fromOffset(16, 50),
-		Size = UDim2.new(1, -32, 0, 22),
-		TextColor3 = Color3.fromRGB(150, 220, 255),
-		FontFace = Font.new(FONT, Enum.FontWeight.Bold),
-		Text = "",
-	})
-	text(panel, "Header", {
-		Position = UDim2.fromOffset(16, 80),
+	local you = Theme.label(panel, {
+		Name = "You",
+		Position = UDim2.fromOffset(16, 56),
+		Size = UDim2.new(1, -32, 0, 24),
+		TextColor3 = Theme.colors.blue,
+		ZIndex = 13,
+	}, 20)
+	Theme.label(panel, {
+		Name = "Header",
+		Position = UDim2.fromOffset(16, 88),
 		Size = UDim2.new(1, -32, 0, 20),
-		TextColor3 = Color3.fromRGB(200, 180, 230),
+		TextColor3 = Theme.colors.muted,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = "  #    Jugador                         Tiempo     Premio",
-	})
-	local list = Instance.new("Frame")
-	list.Name = "Rows"
-	list.BackgroundTransparency = 1
-	list.Position = UDim2.fromOffset(16, 104)
-	list.Size = UDim2.new(1, -32, 0, MAX_ROWS * 30)
-	list.Parent = panel
+		FontFace = Font.new(Theme.FONT, Enum.FontWeight.Medium),
+		Text = "   #     Jugador                              Tiempo       Premio",
+		ZIndex = 13,
+	}, 16)
+	local list = Theme.new("Frame", {
+		Name = "Rows",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(16, 112),
+		Size = UDim2.new(1, -32, 0, MAX_ROWS * ROW_HEIGHT),
+		ZIndex = 13,
+	}, panel)
 
-	local close = Instance.new("TextButton")
-	close.Name = "Close"
-	close.AnchorPoint = Vector2.new(0.5, 1)
-	close.Position = UDim2.new(0.5, 0, 1, -10)
-	close.Size = UDim2.fromOffset(140, 30)
-	close.BackgroundColor3 = Color3.fromRGB(110, 70, 170)
-	close.TextColor3 = Color3.new(1, 1, 1)
-	close.TextScaled = true
-	close.FontFace = Font.new(FONT, Enum.FontWeight.Bold)
-	close.Text = "Cerrar"
-	close.Parent = panel
-	local closeCorner = Instance.new("UICorner")
-	closeCorner.CornerRadius = UDim.new(0, 8)
-	closeCorner.Parent = close
+	local close = Theme.button(panel, Theme.colors.purple, {
+		Name = "Close",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -12),
+		Size = UDim2.fromOffset(160, 36),
+		Text = "Cerrar",
+		ZIndex = 13,
+	})
 
 	local shownId = 0
 	close.Activated:Connect(function()
+		Sfx.play("click")
 		panel.Visible = false
 	end)
 
@@ -102,13 +94,14 @@ function RoundResultsUI.start(gui: ScreenGui)
 		local myId = shownId
 		title.Text = tostring(payload.title or "Resultados")
 		local mine = payload.you
+		local won = type(mine) == "table" and mine.won == true
 		if type(mine) == "table" then
 			local streak = tonumber(mine.streak) or 0
 			local bonus = tonumber(mine.bonus) or 1
-			local streakText = if streak > 1 then `Racha {streak} (premio x{bonus})` else `Racha {streak}`
+			local streakText = if streak > 1 then `🔥 Racha {streak} (premio x{bonus})` else `🔥 Racha {streak}`
 			local best = RoundResults.formatTime(tonumber(mine.bestSeconds) or 0)
 			local record = if mine.newRecord == true then " ¡nuevo!" else ""
-			you.Text = `Victorias {tonumber(mine.wins) or 0} · {streakText} · Récord {best}{record}`
+			you.Text = `🏆 Victorias {tonumber(mine.wins) or 0} · {streakText} · ⏱ Récord {best}{record}`
 		else
 			you.Text = ""
 		end
@@ -120,28 +113,60 @@ function RoundResultsUI.start(gui: ScreenGui)
 				break
 			end
 			local isMe = row.userId == player.UserId
-			local color = if row.status == "ganador"
-				then Color3.fromRGB(255, 215, 90)
-				elseif isMe then Color3.fromRGB(150, 220, 255)
-				else Color3.new(1, 1, 1)
-			local status = STATUS_TEXT[row.status] or ""
-			text(list, `Row{index}`, {
-				Position = UDim2.fromOffset(0, (index - 1) * 30),
-				Size = UDim2.new(1, 0, 0, 26),
+			local winner = row.status == "ganador"
+			local place = tonumber(row.place) or index
+			local line = Theme.new("Frame", {
+				Name = `Row{index}`,
+				Position = UDim2.fromOffset(0, (index - 1) * ROW_HEIGHT),
+				Size = UDim2.new(1, 0, 0, ROW_HEIGHT - 4),
+				BackgroundColor3 = if winner
+					then Theme.colors.gold
+					elseif isMe then Theme.colors.blue
+					else Theme.colors.card,
+				BackgroundTransparency = if winner or isMe then 0.7 else 0.3,
+				ZIndex = 13,
+			}, list)
+			Theme.corner(line, 8)
+			Theme.label(line, {
+				Name = "Text",
+				Position = UDim2.fromOffset(8, 0),
+				Size = UDim2.new(1, -16, 1, 0),
 				TextXAlignment = Enum.TextXAlignment.Left,
-				TextColor3 = color,
-				FontFace = Font.new(FONT, if isMe then Enum.FontWeight.Bold else Enum.FontWeight.Medium),
+				TextColor3 = if winner then Theme.colors.yellow else Theme.colors.text,
+				FontFace = Font.new(Theme.FONT, if isMe then Enum.FontWeight.Heavy else Enum.FontWeight.Medium),
 				Text = string.format(
-					"%d.  %s · %s   %s   +%s",
-					tonumber(row.place) or index,
+					"%s  %s · %s   ⏱ %s   💰 +%s",
+					MEDALS[place] or `{place}.`,
 					tostring(row.name),
-					status,
+					STATUS_TEXT[row.status] or "",
 					RoundResults.formatTime(tonumber(row.survived) or 0),
 					Format.number(tonumber(row.reward) or 0)
 				),
-			})
+				ZIndex = 14,
+			}, 18)
+			-- Las filas entran una a una.
+			local scale = Theme.scaleOf(line)
+			scale.Scale = 0
+			task.delay(0.15 + index * 0.07, function()
+				Theme.tween(scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+			end)
 		end
+
+		border.Color = if won then Theme.colors.gold else Theme.colors.purple
+		titleGradient.Color = if won
+			then ColorSequence.new(Color3.new(1, 1, 1), Theme.colors.yellow)
+			else ColorSequence.new(Color3.new(1, 1, 1), Theme.colors.muted)
 		panel.Visible = true
+		local scale = Theme.scaleOf(panel)
+		scale.Scale = 0.5
+		Theme.tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+		if won then
+			Effects.confetti()
+			Effects.flash(Theme.colors.gold, 0.4, 0.8)
+			Sfx.play("victory")
+		else
+			Sfx.play("whoosh")
+		end
 		task.delay(SHOW_SECONDS, function()
 			if shownId == myId then
 				panel.Visible = false

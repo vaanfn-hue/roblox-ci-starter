@@ -149,7 +149,32 @@ local function buildModel(kind: string): Model?
 		light.Range = 8
 		light.Brightness = 1.5
 		light.Parent = body
+		-- Destellos dorados alrededor de la legendaria.
+		local sparkles = Instance.new("ParticleEmitter")
+		sparkles.Name = "LegendarySparkles"
+		sparkles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparkles.Color = ColorSequence.new(Color3.fromRGB(255, 240, 150), look.accent)
+		sparkles.LightEmission = 1
+		sparkles.Size = NumberSequence.new(0.35, 0)
+		sparkles.Rate = 8
+		sparkles.Lifetime = NumberRange.new(0.6, 1.1)
+		sparkles.Speed = NumberRange.new(1, 3)
+		sparkles.SpreadAngle = Vector2.new(180, 180)
+		sparkles.Parent = body
 	end
+
+	-- Al aparecer: estallido de chispas (se borra solo).
+	local spawnBurst = Instance.new("ParticleEmitter")
+	spawnBurst.Name = "SpawnBurst"
+	spawnBurst.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	spawnBurst.Color = ColorSequence.new(Color3.new(1, 1, 1), look.accent)
+	spawnBurst.LightEmission = 1
+	spawnBurst.Size = NumberSequence.new(0.5, 0)
+	spawnBurst.Rate = 0
+	spawnBurst.Lifetime = NumberRange.new(0.4, 0.8)
+	spawnBurst.Speed = NumberRange.new(6, 14)
+	spawnBurst.SpreadAngle = Vector2.new(180, 180)
+	spawnBurst.Parent = body
 
 	return model
 end
@@ -182,6 +207,13 @@ local function rebuild(player: Player)
 			model.Name = `{player.Name}_{kind}`
 			model.Parent = folder
 			table.insert(entry.models, model)
+			-- El estallido sale cuando el modelo ya está colocado junto a su dueño.
+			task.delay(0.1, function()
+				local burst = model.PrimaryPart and model.PrimaryPart:FindFirstChild("SpawnBurst")
+				if burst and burst:IsA("ParticleEmitter") then
+					burst:Emit(25)
+				end
+			end)
 		end
 	end
 end

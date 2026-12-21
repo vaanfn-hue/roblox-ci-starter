@@ -1,32 +1,38 @@
 --!strict
 -- Torres del Caos en el cliente: cartel sobre el punto de entrada, marcador durante la cola y la
--- ronda, y los empujones que manda el servidor (el personaje lo mueve su propio cliente).
+-- ronda, aviso al recibir objetos y los empujones que manda el servidor (el personaje lo mueve su
+-- propio cliente). Los anuncios de eventos están en Announcer.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Effects = require(script.Parent.Effects)
+local Sfx = require(script.Parent.Sfx)
+local Theme = require(script.Parent.Theme)
+
 local player = Players.LocalPlayer
 
 local TowerClient = {}
 
-local FONT = "rbxasset://fonts/families/GothamSSm.json"
 local PUSH_SECONDS = 0.25
 local MAX_PUSH_SPEED = 200
 
-local function label(parent: Instance, name: string, props: { [string]: any }): TextLabel
-	local l = Instance.new("TextLabel")
-	l.Name = name
-	l.BackgroundTransparency = 1
-	l.TextColor3 = Color3.new(1, 1, 1)
-	l.TextScaled = true
-	l.FontFace = Font.new(FONT, Enum.FontWeight.Bold)
-	for key, value in props do
-		(l :: any)[key] = value
-	end
-	l.Parent = parent
-	return l
-end
+-- Color de cada nivel de dificultad (DifficultyManager.LEVELS).
+local LEVEL_COLORS: { [string]: Color3 } = {
+	["Calma"] = Theme.colors.green,
+	["La lava despierta"] = Theme.colors.orange,
+	["Caos"] = Theme.colors.red,
+	["Infierno"] = Theme.colors.purple,
+}
+
+-- Icono de cada objeto (TowerRound.ITEMS).
+local ITEM_ICONS: { [string]: string } = {
+	bloques = "🧱",
+	empujon = "👊",
+	plataforma = "🟫",
+	escudo = "🛡️",
+}
 
 local function number(value: any): number
 	return if type(value) == "number" then value else 0
@@ -52,83 +58,134 @@ local function applyPush(velocity: any)
 	mover.MaxForce = math.huge
 	mover.VectorVelocity = velocity
 	mover.Parent = root
+	Effects.shake(0.4, 0.35)
 	task.delay(PUSH_SECONDS, function()
 		mover:Destroy()
 		attachment:Destroy()
 	end)
 end
 
+-- Cartel flotante del punto de entrada.
+local function makeSign(promptPoint: Attachment): (TextLabel, TextLabel)
+	local board = Theme.new("BillboardGui", {
+		Name = "TowerSign",
+		Size = UDim2.fromOffset(320, 140),
+		StudsOffset = Vector3.new(0, 6, 0),
+		MaxDistance = 140,
+		Adornee = promptPoint,
+		LightInfluence = 0,
+	}, promptPoint)
+	local frame = Theme.panel(board, { Name = "Frame", Size = UDim2.fromScale(1, 1) })
+	local border = frame:FindFirstChildOfClass("UIStroke") :: UIStroke
+	border.Color = Theme.colors.orange
+	border.Transparency = 0.2
+	border.Thickness = 2
+	local title = Theme.title(frame, {
+		Position = UDim2.fromOffset(12, 8),
+		Size = UDim2.new(1, -24, 0, 40),
+		Text = "TORRES DEL CAOS",
+		TextColor3 = Color3.new(1, 1, 1),
+	}, 40)
+	Theme.gradient(title, Theme.colors.yellow, Theme.colors.orange)
+	Theme.label(frame, {
+		Position = UDim2.fromOffset(12, 48),
+		Size = UDim2.new(1, -24, 0, 20),
+		Text = "Último en pie gana",
+		TextColor3 = Theme.colors.muted,
+		FontFace = Font.new(Theme.FONT, Enum.FontWeight.Medium),
+	}, 18)
+	local status = Theme.label(frame, {
+		Name = "Status",
+		Position = UDim2.fromOffset(12, 74),
+		Size = UDim2.new(1, -24, 0, 26),
+	}, 22)
+	local stats = Theme.label(frame, {
+		Name = "MyStats",
+		Position = UDim2.fromOffset(12, 106),
+		Size = UDim2.new(1, -24, 0, 22),
+		TextColor3 = Theme.colors.blue,
+		FontFace = Font.new(Theme.FONT, Enum.FontWeight.Medium),
+	}, 18)
+	return status, stats
+end
+
+-- Marcador de la ronda: segmentos con icono (nivel, en pie, objeto, lava y tiempo).
+type Segment = { frame: Frame, text: TextLabel }
+
+local function makeBar(gui: ScreenGui): (Frame, { [string]: Segment }, TextLabel)
+	local bar = Theme.panel(gui, {
+		Name = "TowerStatus",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 70),
+		Size = UDim2.fromOffset(640, 44),
+		Visible = false,
+	})
+	Theme.padding(bar, 5)
+	local row = Theme.new("Frame", { Name = "Row", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, bar)
+	Theme.new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, row)
+	local segments: { [string]: Segment } = {}
+	local specs = { { "level", 170 }, { "alive", 86 }, { "item", 96 }, { "lava", 130 }, { "time", 110 } }
+	for order, spec in specs do
+		local frame = Theme.new("Frame", {
+			Name = spec[1],
+			LayoutOrder = order,
+			Size = UDim2.fromOffset(spec[2], 34),
+			BackgroundColor3 = Theme.colors.card,
+			BackgroundTransparency = 0.1,
+		}, row)
+		Theme.corner(frame, 9)
+		local text = Theme.label(frame, { Name = "Text", Size = UDim2.fromScale(1, 1) }, 20)
+		Theme.padding(frame, 4)
+		segments[spec[1]] = { frame = frame, text = text }
+	end
+	-- Mensaje de cola (cuando no estás jugando).
+	local queueText = Theme.label(bar, { Name = "Queue", Size = UDim2.fromScale(1, 1), Visible = false }, 22)
+	return bar, segments, queueText
+end
+
+-- Objetos recibidos durante la ronda: icono que salta al centro y vuela hacia la mochila.
+local function showItem(itemId: string)
+	local pops = player.PlayerGui:FindFirstChild("ChaosPops") :: ScreenGui?
+	if pops == nil then
+		return
+	end
+	local size = pops.AbsoluteSize
+	local center = Vector2.new(size.X / 2, size.Y * 0.55)
+	local badge = Theme.badge(pops, ITEM_ICONS[itemId] or "🎁", Theme.colors.yellow, 84, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(center.X, center.Y),
+		ZIndex = 16,
+	})
+	Theme.pop(badge, 0.5)
+	Sfx.play("pickup")
+	Effects.burstUI(center, Theme.colors.yellow, 8)
+	task.delay(0.6, function()
+		Theme.tween(badge, 0.45, {
+			Position = UDim2.fromOffset(center.X, size.Y - 30),
+			Size = UDim2.fromOffset(30, 30),
+		}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		task.wait(0.5)
+		badge:Destroy()
+	end)
+end
+
 function TowerClient.start(gui: ScreenGui)
 	local state = ReplicatedStorage:WaitForChild("TowerGame") :: Folder
 	local knockbackRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Knockback") :: RemoteEvent
-	local promptPoint = Workspace:WaitForChild("TowerLobby"):WaitForChild("Pad"):WaitForChild("PromptPoint")
+	local promptPoint =
+		Workspace:WaitForChild("TowerLobby"):WaitForChild("Pad"):WaitForChild("PromptPoint") :: Attachment
 
 	knockbackRemote.OnClientEvent:Connect(applyPush)
 
-	-- Cartel sobre el punto de entrada.
-	local board = Instance.new("BillboardGui")
-	board.Name = "TowerSign"
-	board.Size = UDim2.fromOffset(300, 120)
-	board.StudsOffset = Vector3.new(0, 5, 0)
-	board.MaxDistance = 120
-	board.Adornee = promptPoint :: Attachment
-	board.Parent = promptPoint
-	local frame = Instance.new("Frame")
-	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundColor3 = Color3.fromRGB(45, 25, 70)
-	frame.BackgroundTransparency = 0.2
-	frame.Parent = board
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 12)
-	corner.Parent = frame
-	label(frame, "Title", {
-		Position = UDim2.fromScale(0.05, 0.04),
-		Size = UDim2.fromScale(0.9, 0.34),
-		Text = "Torres del Caos · último en pie gana",
-	})
-	local sign = label(frame, "Status", {
-		Position = UDim2.fromScale(0.05, 0.4),
-		Size = UDim2.fromScale(0.9, 0.28),
-		TextColor3 = Color3.fromRGB(230, 200, 255),
-		FontFace = Font.new(FONT, Enum.FontWeight.Medium),
-		Text = "",
-	})
-	-- Tus estadísticas guardadas (atributos que pone el servidor).
-	local myStats = label(frame, "MyStats", {
-		Position = UDim2.fromScale(0.05, 0.7),
-		Size = UDim2.fromScale(0.9, 0.24),
-		TextColor3 = Color3.fromRGB(150, 220, 255),
-		FontFace = Font.new(FONT, Enum.FontWeight.Medium),
-		Text = "",
-	})
-
-	-- Marcador arriba, solo si estás en la cola o jugando.
-	local bar = label(gui, "TowerStatus", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 104),
-		Size = UDim2.fromOffset(520, 36),
-		BackgroundTransparency = 0.2,
-		BackgroundColor3 = Color3.fromRGB(70, 35, 110),
-		Visible = false,
-		Text = "",
-	})
-	local barCorner = Instance.new("UICorner")
-	barCorner.CornerRadius = UDim.new(0, 10)
-	barCorner.Parent = bar
-
-	-- Aviso del Chaos Engine debajo del marcador: evento que se acerca o eventos en marcha.
-	local chaos = label(gui, "ChaosBanner", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 146),
-		Size = UDim2.fromOffset(420, 30),
-		BackgroundTransparency = 0.15,
-		BackgroundColor3 = Color3.fromRGB(190, 70, 20),
-		Visible = false,
-		Text = "",
-	})
-	local chaosCorner = Instance.new("UICorner")
-	chaosCorner.CornerRadius = UDim.new(0, 10)
-	chaosCorner.Parent = chaos
+	local sign, myStats = makeSign(promptPoint)
+	local bar, segments, queueText = makeBar(gui)
+	local lastLevel: string? = nil
 
 	local function update()
 		local phase = state:GetAttribute("Phase")
@@ -139,18 +196,18 @@ function TowerClient.start(gui: ScreenGui)
 		local inRound = player:GetAttribute("InTowerRound") == true
 
 		if phase == "ronda" then
-			sign.Text = `Ronda en marcha · {alive} en pie · {queued} en cola`
+			sign.Text = `🔥 Ronda en marcha · {alive} en pie · {queued} en cola`
 		elseif phase == "resultados" then
-			sign.Text = `Ronda terminada · {queued} en cola`
+			sign.Text = `🏁 Ronda terminada · {queued} en cola`
 		elseif phase == "cuenta" then
-			sign.Text = `Empieza en {countdown} s · {queued} en cola`
+			sign.Text = `⏳ Empieza en {countdown} s · {queued} en cola`
 		else
 			sign.Text = `{queued}/{needed} en la cola · pulsa para unirte`
 		end
 
 		local best = number(player:GetAttribute("TowerBest"))
 		myStats.Text = string.format(
-			"Tus victorias: %d · racha %d · récord %d:%02d",
+			"🏆 %d victorias · 🔥 racha %d · ⏱ récord %d:%02d",
 			number(player:GetAttribute("TowerWins")),
 			number(player:GetAttribute("TowerStreak")),
 			best // 60,
@@ -164,43 +221,76 @@ function TowerClient.start(gui: ScreenGui)
 		end
 
 		bar.Visible = inQueue or inRound
-		local warning = state:GetAttribute("ChaosWarning")
-		local active = state:GetAttribute("ChaosActive")
-		if inRound and type(warning) == "string" and warning ~= "" then
-			chaos.Text = `⚠ ¡Se acerca: {warning}!`
-			chaos.Visible = true
-		elseif inRound and type(active) == "string" and active ~= "" then
-			chaos.Text = `⚡ {active}`
-			chaos.Visible = true
-		else
-			chaos.Visible = false
+		for _, segment in segments do
+			segment.frame.Visible = inRound
 		end
+		queueText.Visible = inQueue and not inRound
 		if inRound then
-			local lavaIn = number(state:GetAttribute("LavaIn"))
-			local lava = if lavaIn > 0 then `lava en {lavaIn} s` else "¡la lava sube!"
-			local itemIn = number(state:GetAttribute("ItemIn"))
-			local timeLeft = number(state:GetAttribute("TimeLeft"))
 			local level = state:GetAttribute("Difficulty")
-			local levelText = if type(level) == "string" then `{level} · ` else ""
-			bar.Text = `{levelText}{alive} en pie · objeto en {itemIn} s · {lava} · quedan {timeLeft} s`
-		elseif inQueue then
-			bar.Text = if phase == "cuenta"
-				then `Torres del Caos: empieza en {countdown} s`
-				elseif
-					phase == "ronda" or phase == "resultados"
-				then "Torres del Caos: hay una ronda en marcha, entras en la siguiente"
-				else `Torres del Caos: esperando jugadores ({queued}/{needed})`
+			local levelName = if type(level) == "string" then level else "Calma"
+			local levelColor = LEVEL_COLORS[levelName] or Theme.colors.orange
+			segments.level.text.Text = string.upper(levelName)
+			segments.level.frame.BackgroundColor3 = levelColor:Lerp(Theme.colors.dark, 0.35)
+			segments.level.text.TextColor3 = levelColor:Lerp(Color3.new(1, 1, 1), 0.4)
+			if lastLevel ~= nil and lastLevel ~= levelName then
+				Theme.pop(segments.level.frame, 0.25)
+				Sfx.play("warning", 0.8, 0.6)
+			end
+			lastLevel = levelName
+
+			segments.alive.text.Text = `👥 {alive}`
+			segments.item.text.Text = `🎁 {number(state:GetAttribute("ItemIn"))}s`
+			local lavaIn = number(state:GetAttribute("LavaIn"))
+			segments.lava.text.Text = if lavaIn > 0 then `🌋 en {lavaIn}s` else "🌋 ¡SUBE!"
+			segments.lava.text.TextColor3 = if lavaIn > 0 then Theme.colors.text else Theme.colors.orange
+			local timeLeft = number(state:GetAttribute("TimeLeft"))
+			segments.time.text.Text = string.format("⏱ %d:%02d", timeLeft // 60, timeLeft % 60)
+			segments.time.text.TextColor3 = if timeLeft <= 10 then Theme.colors.red else Theme.colors.text
+		else
+			lastLevel = nil
+			if inQueue then
+				queueText.Text = if phase == "cuenta"
+					then `⏳ Torres del Caos: empieza en {countdown} s`
+					elseif
+						phase == "ronda" or phase == "resultados"
+					then "🔥 Hay una ronda en marcha: entras en la siguiente"
+					else `👥 Esperando jugadores ({queued}/{needed})`
+			end
 		end
 	end
 
 	state.AttributeChanged:Connect(update)
-	player:GetAttributeChangedSignal("TowerQueued"):Connect(update)
+	player:GetAttributeChangedSignal("TowerQueued"):Connect(function()
+		Sfx.play("click")
+		update()
+	end)
 	player:GetAttributeChangedSignal("InTowerRound"):Connect(update)
 	player:GetAttributeChangedSignal("TowerWins"):Connect(update)
 	player:GetAttributeChangedSignal("TowerStreak"):Connect(update)
 	player:GetAttributeChangedSignal("TowerBest"):Connect(update)
 	promptPoint.ChildAdded:Connect(update) -- el aviso lo crea el servidor y puede llegar después
 	update()
+
+	-- Al desequipar, la herramienta vuelve a la mochila: solo se anuncia la primera vez.
+	local seen: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+	local function watchBackpack(backpack: Instance)
+		backpack.ChildAdded:Connect(function(child)
+			local itemId = child:GetAttribute("TowerItem")
+			if child:IsA("Tool") and type(itemId) == "string" and not seen[child] then
+				seen[child] = true
+				showItem(itemId)
+			end
+		end)
+	end
+	player.ChildAdded:Connect(function(child)
+		if child.Name == "Backpack" then
+			watchBackpack(child)
+		end
+	end)
+	local backpack = player:FindFirstChild("Backpack")
+	if backpack then
+		watchBackpack(backpack)
+	end
 end
 
 return TowerClient

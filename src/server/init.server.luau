@@ -15,6 +15,10 @@ local PlayerStore = require(script.PlayerStore)
 local RateLimit = require(script.RateLimit)
 local RewardService = require(script.RewardService)
 local RoundService = require(script.RoundService)
+local WorldDressing = require(script.WorldDressing)
+
+-- Ambiente y decoración (solo visual).
+WorldDressing.build()
 
 local buyUpgradeRemote = ReplicatedStorage.Remotes.BuyUpgrade :: RemoteFunction
 local rebirthRemote = ReplicatedStorage.Remotes.Rebirth :: RemoteFunction

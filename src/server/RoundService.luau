@@ -288,9 +288,22 @@ function RoundService.start(options: Options)
 			tower.Anchored = true
 			tower.Size = Vector3.new(TowerRound.CELL, TowerRound.TOWER_HEIGHT, TowerRound.CELL)
 			tower.Position = Vector3.new(pos.x, bottom + TowerRound.TOWER_HEIGHT / 2, pos.z)
-			tower.Material = Enum.Material.Slate
-			tower.Color = Color3.fromRGB(110, 105, 120)
+			tower.Material = Enum.Material.Basalt
+			tower.Color = Color3.fromRGB(62, 50, 74)
 			tower.Parent = arena
+			-- Anillo de neón con el color del jugador cerca de la cima: se reconoce cada torre de lejos.
+			local band = Instance.new("Part")
+			band.Name = "TowerBand"
+			band.Anchored = true
+			band.CanCollide = false
+			band.CanQuery = false
+			band.CanTouch = false
+			band.CastShadow = false
+			band.Material = Enum.Material.Neon
+			band.Color = COLORS[(index - 1) % #COLORS + 1]
+			band.Size = Vector3.new(TowerRound.CELL + 0.3, 0.6, TowerRound.CELL + 0.3)
+			band.Position = Vector3.new(pos.x, TowerRound.TOWER_TOP - 1.2, pos.z)
+			band.Parent = arena
 			for y = bottom + TowerRound.CELL / 2, TowerRound.TOWER_TOP, TowerRound.CELL do
 				r.items:occupy(pos.x, y, pos.z)
 			end

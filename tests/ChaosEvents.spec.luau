@@ -22,6 +22,19 @@ local function run(clock: ChaosEvents.Clock, from: number, to: number, intervalA
 end
 
 describe("ChaosEvents", function()
+	it("cada evento tiene rareza válida, icono y se encuentra por su nombre", function()
+		local valid = {}
+		for _, rarity in ChaosEvents.RARITIES do
+			valid[rarity] = true
+		end
+		for _, event in ChaosEvents.EVENTS do
+			expect(valid[event.rarity]).toBe(true)
+			expect(#event.icon > 0).toBe(true)
+			expect(ChaosEvents.byName(event.name)).toBe(event)
+		end
+		expect(ChaosEvents.byName("No existe")).toBe(nil)
+	end)
+
 	it("catálogo: ids únicos, pesos y duraciones válidos y todos pueden salir alguna vez", function()
 		local seen = {}
 		for _, event in ChaosEvents.EVENTS do

@@ -1,29 +1,19 @@
 --!strict
 -- Panel de mascotas: abrir huevos (con probabilidades visibles), equipar, soltar y equipar las mejores.
 -- Todo lo decide el servidor (Remotes.Pets); el panel solo muestra el estado que este le devuelve.
+-- Al abrir un huevo hay una animación de eclosión con el color de la rareza (especial la legendaria).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Pets = require(ReplicatedStorage.Shared.Pets)
+local Effects = require(script.Parent.Effects)
 local Format = require(ReplicatedStorage.Shared.Format)
+local Pets = require(ReplicatedStorage.Shared.Pets)
+local Sfx = require(script.Parent.Sfx)
+local Theme = require(script.Parent.Theme)
 
 local petsRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Pets") :: RemoteFunction
 
 local PetsUI = {}
-
-local RARITY_COLORS: { [string]: Color3 } = {
-	perro = Color3.fromRGB(120, 120, 120),
-	gato = Color3.fromRGB(60, 140, 70),
-	zorro = Color3.fromRGB(50, 110, 200),
-	buho = Color3.fromRGB(140, 70, 200),
-	dragon = Color3.fromRGB(220, 150, 30),
-}
-local COLOR_PANEL = Color3.fromRGB(28, 30, 38)
-local COLOR_OK = Color3.fromRGB(46, 160, 67)
-local COLOR_DISABLED = Color3.fromRGB(90, 90, 90)
-local COLOR_BUTTON = Color3.fromRGB(60, 64, 80)
-local COLOR_EQUIPPED = Color3.fromRGB(90, 230, 120)
-local COLOR_DANGER = Color3.fromRGB(200, 60, 60)
 
 local CONFIRM_SECONDS = 3
 
@@ -35,8 +25,6 @@ local REASONS: { [string]: string } = {
 	accion = "Acción no válida",
 }
 
-local FONT = "rbxasset://fonts/families/GothamSSm.json"
-
 local function percentText(value: number): string
 	return `{Format.decimal(value, 1)}%`
 end
@@ -45,54 +33,8 @@ local function bonusText(bonus: number): string
 	return `+{Format.decimal(bonus * 100, 0)}%`
 end
 
-local function new<T>(className: string, props: { [string]: any }, parent: Instance?): T
-	local instance = Instance.new(className) :: any
-	for key, value in props do
-		instance[key] = value
-	end
-	if parent then
-		instance.Parent = parent
-	end
-	return instance
-end
-
-local function corner(parent: Instance, radius: number)
-	new("UICorner", { CornerRadius = UDim.new(0, radius) }, parent)
-end
-
-local function label(parent: Instance, props: { [string]: any }): TextLabel
-	local defaults: { [string]: any } = {
-		BackgroundTransparency = 1,
-		TextColor3 = Color3.new(1, 1, 1),
-		TextScaled = true,
-		FontFace = Font.new(FONT, Enum.FontWeight.Medium),
-	}
-	for key, value in props do
-		defaults[key] = value
-	end
-	return new("TextLabel", defaults, parent)
-end
-
-local function button(parent: Instance, props: { [string]: any }): TextButton
-	local defaults: { [string]: any } = {
-		BackgroundColor3 = COLOR_BUTTON,
-		TextColor3 = Color3.new(1, 1, 1),
-		TextScaled = true,
-		FontFace = Font.new(FONT, Enum.FontWeight.Bold),
-		AutoButtonColor = true,
-	}
-	for key, value in props do
-		defaults[key] = value
-	end
-	local b: TextButton = new("TextButton", defaults, parent)
-	corner(b, 10)
-	new("UIPadding", {
-		PaddingLeft = UDim.new(0, 6),
-		PaddingRight = UDim.new(0, 6),
-		PaddingTop = UDim.new(0, 4),
-		PaddingBottom = UDim.new(0, 4),
-	}, b)
-	return b
+local function rarityColor(kind: Pets.Kind): Color3
+	return Theme.petRarity[kind.rarity] or Theme.colors.blue
 end
 
 export type Options = {
@@ -112,97 +54,171 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 	local confirmRelease: { id: number, untilTime: number }? = nil
 
 	-- ===== Estructura del panel =====
-	local panel: Frame = new("Frame", {
+	local panel = Theme.panel(gui, {
 		Name = "PetsPanel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.45),
-		Size = UDim2.fromScale(0.55, 0.7),
-		BackgroundColor3 = COLOR_PANEL,
-		BackgroundTransparency = 0.05,
+		Position = UDim2.fromScale(0.5, 0.47),
+		Size = UDim2.fromOffset(680, 500),
+		BackgroundTransparency = 0.06,
 		Visible = false,
-	}, gui)
-	corner(panel, 16)
-	new("UISizeConstraint", { MinSize = Vector2.new(320, 380), MaxSize = Vector2.new(680, 560) }, panel)
-	new("UIPadding", {
-		PaddingLeft = UDim.new(0, 14),
-		PaddingRight = UDim.new(0, 14),
-		PaddingTop = UDim.new(0, 12),
-		PaddingBottom = UDim.new(0, 12),
-	}, panel)
-
-	local header = label(panel, {
-		Name = "Header",
-		Size = UDim2.new(1, -44, 0, 30),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		FontFace = Font.new(FONT, Enum.FontWeight.Bold),
-		Text = "Mascotas",
+		ZIndex = 8,
 	})
+	local border = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
+	border.Color = Theme.colors.blue
+	border.Transparency = 0.2
+	border.Thickness = 2
+	Theme.padding(panel, 14)
 
-	local close = button(panel, {
+	Theme.badge(panel, "🐾", Theme.colors.blue, 40, { ZIndex = 9 })
+	local header = Theme.title(panel, {
+		Name = "Header",
+		Position = UDim2.fromOffset(50, 0),
+		Size = UDim2.new(1, -100, 0, 40),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "Mascotas",
+		ZIndex = 9,
+	}, 30)
+
+	local close = Theme.button(panel, Theme.colors.red, {
 		Name = "Close",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromOffset(34, 30),
-		BackgroundColor3 = COLOR_DANGER,
-		Text = "X",
+		Size = UDim2.fromOffset(40, 40),
+		Text = "✕",
+		ZIndex = 9,
 	})
 
-	local hatchButton = button(panel, {
+	local hatchButton = Theme.button(panel, Theme.colors.green, {
 		Name = "Hatch",
-		Position = UDim2.fromOffset(0, 40),
-		Size = UDim2.new(0.6, -6, 0, 52),
-		Text = "Abrir huevo",
+		Position = UDim2.fromOffset(0, 52),
+		Size = UDim2.new(0.62, -6, 0, 56),
+		Text = "🥚 Abrir huevo",
+		ZIndex = 9,
 	})
 
-	local bestButton = button(panel, {
+	local bestButton = Theme.button(panel, Theme.colors.purple, {
 		Name = "EquipBest",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 40),
-		Size = UDim2.new(0.4, -6, 0, 52),
-		Text = "Equipar mejores",
+		Position = UDim2.new(1, 0, 0, 52),
+		Size = UDim2.new(0.38, -6, 0, 56),
+		Text = "⭐ Equipar mejores",
+		ZIndex = 9,
 	})
 
-	local oddsParts = {}
-	for _, entry in Pets.odds() do
-		table.insert(oddsParts, `{entry.kind.name} {percentText(entry.percent)} ({bonusText(entry.kind.bonus)})`)
-	end
-	label(panel, {
+	-- Probabilidades del huevo: una pastilla por mascota con el color de su rareza.
+	local odds = Theme.new("Frame", {
 		Name = "Odds",
-		Position = UDim2.fromOffset(0, 98),
-		Size = UDim2.new(1, 0, 0, 34),
-		TextScaled = true,
-		TextWrapped = true,
-		TextColor3 = Color3.fromRGB(200, 200, 210),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Text = "Probabilidades del huevo: " .. table.concat(oddsParts, " · "),
-	})
+		Position = UDim2.fromOffset(0, 118),
+		Size = UDim2.new(1, 0, 0, 30),
+		BackgroundTransparency = 1,
+		ZIndex = 9,
+	}, panel)
+	Theme.new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, odds)
+	for order, entry in Pets.odds() do
+		local chip = Theme.label(odds, {
+			LayoutOrder = order,
+			Size = UDim2.new(0.2, -5, 1, 0),
+			BackgroundTransparency = 0.25,
+			BackgroundColor3 = rarityColor(entry.kind):Lerp(Theme.colors.dark, 0.45),
+			TextColor3 = rarityColor(entry.kind):Lerp(Color3.new(1, 1, 1), 0.45),
+			Text = `{Theme.petIcon[entry.kind.id] or "❔"} {percentText(entry.percent)} · {bonusText(
+				entry.kind.bonus
+			)}`,
+			ZIndex = 9,
+		}, 15)
+		Theme.corner(chip, 8)
+	end
 
-	local message = label(panel, {
+	local message = Theme.label(panel, {
 		Name = "Message",
-		Position = UDim2.fromOffset(0, 136),
-		Size = UDim2.new(1, 0, 0, 24),
+		Position = UDim2.fromOffset(0, 156),
+		Size = UDim2.new(1, 0, 0, 22),
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Color3.fromRGB(255, 220, 120),
-		FontFace = Font.new(FONT, Enum.FontWeight.Bold),
+		TextColor3 = Theme.colors.yellow,
 		Text = "Toca una mascota para equiparla o quitarla. Equipadas: borde verde.",
-	})
+		ZIndex = 9,
+	}, 18)
 
-	local list: ScrollingFrame = new("ScrollingFrame", {
+	local list = Theme.new("ScrollingFrame", {
 		Name = "List",
-		Position = UDim2.fromOffset(0, 168),
-		Size = UDim2.new(1, 0, 1, -168),
+		Position = UDim2.fromOffset(0, 186),
+		Size = UDim2.new(1, 0, 1, -186),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ScrollBarThickness = 8,
+		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = Theme.colors.blue,
 		CanvasSize = UDim2.fromScale(0, 0),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
-	}, panel)
-	new("UIGridLayout", {
-		CellSize = UDim2.fromOffset(112, 100),
-		CellPadding = UDim2.fromOffset(8, 8),
+		ZIndex = 9,
+	}, panel) :: ScrollingFrame
+	Theme.new("UIGridLayout", {
+		CellSize = UDim2.fromOffset(118, 132),
+		CellPadding = UDim2.fromOffset(9, 9),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, list)
+	Theme.new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6) }, list)
+
+	-- ===== Animación de eclosión =====
+
+	local function hatchReveal(kind: Pets.Kind)
+		local color = rarityColor(kind)
+		local legendary = kind.rarity == "Legendaria"
+		local overlay = Theme.new("Frame", {
+			Name = "HatchReveal",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundColor3 = Theme.colors.dark,
+			BackgroundTransparency = 0.35,
+			ZIndex = 30,
+		}, panel)
+		Theme.corner(overlay, 14)
+		local egg = Theme.label(overlay, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.45),
+			Size = UDim2.fromOffset(150, 150),
+			Text = "🥚",
+			ZIndex = 31,
+		}, 140)
+		for i = 1, 6 do
+			task.delay(i * 0.1, function()
+				egg.Rotation = if i % 2 == 0 then 14 else -14
+			end)
+		end
+		task.delay(0.7, function()
+			egg.Rotation = 0
+			egg.Text = Theme.petIcon[kind.id] or "❔"
+			Theme.pop(egg, 0.6)
+			Sfx.play(if legendary then "legendary" else "hatch")
+			Effects.burstUI(Effects.centerOf(egg), color, if legendary then 24 else 12)
+			if legendary then
+				Effects.flash(color, 0.5, 1)
+				Effects.confetti()
+			end
+			local name = Theme.title(overlay, {
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.fromScale(0.5, 0.68),
+				Size = UDim2.fromOffset(420, 40),
+				Text = `¡{string.upper(kind.name)}!`,
+				ZIndex = 31,
+			}, 38)
+			Theme.gradient(name, Color3.new(1, 1, 1), color)
+			Theme.label(overlay, {
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.fromScale(0.5, 0.78),
+				Size = UDim2.fromOffset(420, 24),
+				TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.3),
+				Text = `{kind.rarity} · ingresos {bonusText(kind.bonus)}`,
+				ZIndex = 31,
+			}, 22)
+		end)
+		task.delay(2.4, function()
+			overlay:Destroy()
+		end)
+	end
 
 	-- ===== Comunicación con el servidor =====
 
@@ -223,6 +239,7 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		busy = false
 		if not ok or type(result) ~= "table" then
 			showMessage("Error, inténtalo otra vez")
+			Sfx.play("error")
 			return nil
 		end
 		if type(result.state) == "table" then
@@ -232,6 +249,7 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		end
 		if not result.ok then
 			local reason = result.reason
+			Sfx.play("error")
 			if reason == "lleno" then
 				showMessage(
 					if action == "hatch"
@@ -249,44 +267,72 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 
 	local function cardFor(pet: Pets.Pet, order: number, equipped: boolean)
 		local kind = Pets.kind(pet.kind) :: Pets.Kind
-		local card = button(list, {
+		local color = rarityColor(kind)
+		local card = Theme.new("TextButton", {
 			Name = `Pet{pet.id}`,
 			LayoutOrder = order,
 			Text = "",
-			BackgroundColor3 = RARITY_COLORS[pet.kind] or COLOR_BUTTON,
-		})
-		new("UIStroke", {
-			Color = if equipped then COLOR_EQUIPPED else Color3.new(0, 0, 0),
-			Thickness = if equipped then 3 else 1,
-			Transparency = if equipped then 0 else 0.6,
-			ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-		}, card)
-		label(card, {
+			AutoButtonColor = false,
+			BackgroundColor3 = Theme.colors.card,
+			ZIndex = 10,
+		}, list) :: TextButton
+		Theme.corner(card, 12)
+		Theme.gradient(card, color:Lerp(Theme.colors.card, 0.55), Theme.colors.card)
+		Theme.stroke(
+			card,
+			if equipped then Theme.colors.green else color,
+			if equipped then 3 else 1.5,
+			if equipped then 0 else 0.45
+		)
+		Theme.label(card, {
+			Name = "Icon",
+			Position = UDim2.fromOffset(0, 6),
+			Size = UDim2.new(1, 0, 0, 44),
+			Text = Theme.petIcon[pet.kind] or "❔",
+			ZIndex = 11,
+		}, 40)
+		Theme.label(card, {
 			Name = "PetName",
-			Size = UDim2.fromScale(1, 0.3),
-			FontFace = Font.new(FONT, Enum.FontWeight.Bold),
+			Position = UDim2.fromOffset(4, 50),
+			Size = UDim2.new(1, -8, 0, 20),
 			Text = kind.name,
-		})
-		label(card, {
+			ZIndex = 11,
+		}, 18)
+		Theme.label(card, {
 			Name = "Info",
-			Position = UDim2.fromScale(0, 0.3),
-			Size = UDim2.fromScale(1, 0.22),
+			Position = UDim2.fromOffset(4, 70),
+			Size = UDim2.new(1, -8, 0, 16),
+			TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35),
 			Text = `{kind.rarity} · {bonusText(kind.bonus)}`,
-		})
+			ZIndex = 11,
+		}, 14)
+		if equipped then
+			local tick = Theme.label(card, {
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -4, 0, 4),
+				Size = UDim2.fromOffset(22, 22),
+				BackgroundTransparency = 0,
+				BackgroundColor3 = Theme.colors.green,
+				Text = "✓",
+				ZIndex = 12,
+			}, 16)
+			Theme.new("UICorner", { CornerRadius = UDim.new(1, 0) }, tick)
+		end
 
 		local confirming = confirmRelease ~= nil
 			and (confirmRelease :: any).id == pet.id
 			and os.clock() < (confirmRelease :: any).untilTime
-		local release = button(card, {
+		local release = Theme.button(card, if confirming then Theme.colors.red else Theme.colors.disabled, {
 			Name = "Release",
 			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.fromScale(0.5, 1),
-			Size = UDim2.fromScale(1, 0.34),
-			BackgroundColor3 = if confirming then COLOR_DANGER else Color3.fromRGB(40, 40, 48),
-			Text = if confirming then "¿Seguro?" else (if equipped then "Equipada · Soltar" else "Soltar"),
+			Position = UDim2.new(0.5, 0, 1, -6),
+			Size = UDim2.new(1, -12, 0, 30),
+			Text = if confirming then "¿Seguro?" else "Soltar",
+			ZIndex = 11,
 		})
 
 		card.Activated:Connect(function()
+			Sfx.play("click")
 			request(if equipped then "unequip" else "equip", pet.id)
 		end)
 		release.Activated:Connect(function()
@@ -299,6 +345,7 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 				end
 				return
 			end
+			Sfx.play("warning")
 			local untilTime = os.clock() + CONFIRM_SECONDS
 			confirmRelease = { id = pet.id, untilTime = untilTime }
 			render()
@@ -311,20 +358,26 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		end)
 	end
 
+	local function refreshHatch()
+		local s = state
+		if s == nil then
+			return
+		end
+		local price = Pets.eggPrice(s)
+		hatchButton.Text = `🥚 Abrir huevo · 💰 {Format.number(price)}`
+		local can = options.coins.Value >= price and #s.owned < Pets.MAX_OWNED
+		Theme.setAccent(hatchButton, if can then Theme.colors.green else Theme.colors.disabled)
+	end
+
 	render = function()
 		local s = state
 		if s == nil then
 			header.Text = "Mascotas · cargando…"
 			return
 		end
-		header.Text = `Mascotas · x{Format.decimal(Pets.multiplier(s), 2)} ingresos · `
+		header.Text = `Mascotas · x{Format.decimal(Pets.multiplier(s), 2)} · `
 			.. `{#s.equipped}/{Pets.MAX_EQUIPPED} equipadas · {#s.owned}/{Pets.MAX_OWNED}`
-
-		local price = Pets.eggPrice(s)
-		hatchButton.Text = `Abrir huevo · {Format.number(price)} monedas`
-		hatchButton.BackgroundColor3 = if options.coins.Value >= price and #s.owned < Pets.MAX_OWNED
-			then COLOR_OK
-			else COLOR_DISABLED
+		refreshHatch()
 
 		for _, child in list:GetChildren() do
 			if child:IsA("GuiButton") then
@@ -357,6 +410,7 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 			local kind = Pets.kind(result.pet.kind)
 			if kind then
 				showMessage(`¡Te ha salido {kind.name}! ({kind.rarity}, {bonusText(kind.bonus)})`)
+				hatchReveal(kind)
 			end
 		end
 	end)
@@ -364,29 +418,33 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 	bestButton.Activated:Connect(function()
 		local result = request("best")
 		if result and result.ok then
+			Sfx.play("buy")
+			Effects.burstUI(Effects.centerOf(bestButton), Theme.colors.purple, 8)
 			showMessage("Equipadas las mejores mascotas")
 		end
 	end)
 
 	local function setOpen(open: boolean)
-		panel.Visible = open
 		if open then
+			panel.Visible = true
 			render()
+			local scale = Theme.scaleOf(panel)
+			scale.Scale = 0.85
+			Theme.tween(scale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+		else
+			panel.Visible = false
 		end
 	end
 
 	close.Activated:Connect(function()
+		Sfx.play("click")
 		setOpen(false)
 	end)
 
 	-- El color del botón del huevo depende de las monedas.
 	options.coins.Changed:Connect(function()
-		local s = state
-		if s and panel.Visible then
-			local price = Pets.eggPrice(s)
-			hatchButton.BackgroundColor3 = if options.coins.Value >= price and #s.owned < Pets.MAX_OWNED
-				then COLOR_OK
-				else COLOR_DISABLED
+		if panel.Visible then
+			refreshHatch()
 		end
 	end)
 

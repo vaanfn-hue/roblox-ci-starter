@@ -12,7 +12,11 @@ export type Event = {
 	weight: number, -- probabilidad relativa entre los eventos posibles
 	duration: number, -- segundos que dura (0 = instantáneo)
 	minLevel: number, -- nivel de dificultad desde el que puede salir (1 = Calma)
+	rarity: string, -- "comun", "raro", "epico" o "legendario": cómo se presenta el aviso en pantalla
+	icon: string, -- símbolo del aviso
 }
+
+ChaosEvents.RARITIES = { "comun", "raro", "epico", "legendario" }
 
 ChaosEvents.WARNING_SECONDS = 3 -- aviso antes de que empiece cada evento
 
@@ -24,6 +28,8 @@ ChaosEvents.EVENTS = {
 		weight = 30,
 		duration = 0,
 		minLevel = 2,
+		rarity = "comun",
+		icon = "☄️",
 	},
 	{
 		id = "supersalto",
@@ -32,6 +38,8 @@ ChaosEvents.EVENTS = {
 		weight = 25,
 		duration = 10,
 		minLevel = 2,
+		rarity = "comun",
+		icon = "🦘",
 	},
 	{
 		id = "vendaval",
@@ -40,6 +48,8 @@ ChaosEvents.EVENTS = {
 		weight = 20,
 		duration = 6,
 		minLevel = 2,
+		rarity = "raro",
+		icon = "🌪️",
 	},
 	{
 		id = "fragiles",
@@ -48,6 +58,8 @@ ChaosEvents.EVENTS = {
 		weight = 15,
 		duration = 0,
 		minLevel = 3,
+		rarity = "epico",
+		icon = "💥",
 	},
 	{
 		id = "oleada",
@@ -56,6 +68,8 @@ ChaosEvents.EVENTS = {
 		weight = 10,
 		duration = 8,
 		minLevel = 3,
+		rarity = "legendario",
+		icon = "🌋",
 	},
 } :: { Event }
 
@@ -69,6 +83,16 @@ function ChaosEvents.get(id: string): Event?
 end
 
 -- Eventos que pueden salir en el nivel `levelIndex`, sin repetir el último (si hay alternativa).
+-- Busca un evento por su nombre visible (el servidor publica el nombre en ChaosWarning/ChaosActive).
+function ChaosEvents.byName(name: string): Event?
+	for _, event in ChaosEvents.EVENTS do
+		if event.name == name then
+			return event
+		end
+	end
+	return nil
+end
+
 function ChaosEvents.eligible(levelIndex: number, lastId: string?): { Event }
 	local list = {}
 	for _, event in ChaosEvents.EVENTS do

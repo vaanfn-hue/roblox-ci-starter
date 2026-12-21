@@ -34,6 +34,54 @@ function LavaService.new(arena: Folder): LavaService
 	part.Size = Vector3.new(TowerRound.ARENA_HALF_SIZE * 2 + 60, 2, TowerRound.ARENA_HALF_SIZE * 2 + 60)
 	local start = TowerRound.lavaStart()
 	part.Position = Vector3.new(TowerRound.ARENA_X, start - 1, TowerRound.ARENA_Z)
+	-- Aspecto: brillo hacia arriba, ascuas, humo y burbujas que estallan (la costra animada la pone
+	-- cada cliente en Effects). Son partículas de Roblox, sin recursos externos.
+	local light = Instance.new("SurfaceLight")
+	light.Face = Enum.NormalId.Top
+	light.Color = Color3.fromRGB(255, 120, 40)
+	light.Brightness = 4
+	light.Range = 30
+	light.Angle = 150
+	light.Parent = part
+	local function emitter(name: string, props: { [string]: any })
+		local e = Instance.new("ParticleEmitter")
+		e.Name = name
+		e.EmissionDirection = Enum.NormalId.Top
+		for key, value in props do
+			(e :: any)[key] = value
+		end
+		e.Parent = part
+	end
+	emitter("Embers", {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(255, 230, 120), Color3.fromRGB(255, 70, 20)),
+		LightEmission = 1,
+		Size = NumberSequence.new(0.6, 0),
+		Rate = 70,
+		Lifetime = NumberRange.new(2, 4),
+		Speed = NumberRange.new(6, 16),
+		SpreadAngle = Vector2.new(25, 25),
+		Acceleration = Vector3.new(0, 2, 0),
+	})
+	emitter("Smoke", {
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(90, 60, 55), Color3.fromRGB(40, 30, 35)),
+		Size = NumberSequence.new(6, 16),
+		Transparency = NumberSequence.new(0.6, 1),
+		Rate = 6,
+		Lifetime = NumberRange.new(4, 6),
+		Speed = NumberRange.new(3, 6),
+		RotSpeed = NumberRange.new(-20, 20),
+	})
+	emitter("Bubbles", {
+		Texture = "rbxasset://textures/particles/fire_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 80, 20)),
+		LightEmission = 1,
+		Size = NumberSequence.new(1.6, 0),
+		Rate = 18,
+		Lifetime = NumberRange.new(0.4, 0.7),
+		Speed = NumberRange.new(1, 4),
+	})
 	part.Parent = arena
 	local self = setmetatable({ _part = part, _height = start, _base = start, _surge = 0 }, LavaService)
 	return (self :: any) :: LavaService

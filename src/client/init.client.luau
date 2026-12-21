@@ -1,17 +1,22 @@
 --!strict
--- Interfaz del juego: botón de mejora y botón de rebirth, con atajos de teclado/mando
--- (Input Action System). El cliente solo muestra datos y PIDE acciones; quien decide es el servidor.
+-- Interfaz principal: marcador de monedas y victorias arriba, y abajo la barra de acciones
+-- (mascotas, mejora y rebirth) con atajos de teclado/mando (Input Action System).
+-- El cliente solo muestra datos y PIDE acciones; quien decide es el servidor.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local Announcer = require(script.Announcer)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Effects = require(script.Effects)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local PetsUI = require(script.PetsUI)
 local PetWorld = require(script.PetWorld)
 local RoundResultsUI = require(script.RoundResultsUI)
+local Sfx = require(script.Sfx)
+local Theme = require(script.Theme)
 local TowerClient = require(script.TowerClient)
 local ZonesClient = require(script.ZonesClient)
 
@@ -20,11 +25,10 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local buyUpgradeRemote = remotes:WaitForChild("BuyUpgrade") :: RemoteFunction
 local rebirthRemote = remotes:WaitForChild("Rebirth") :: RemoteFunction
 
-local COLOR_OK = Color3.fromRGB(46, 160, 67)
-local COLOR_DISABLED = Color3.fromRGB(90, 90, 90)
-local COLOR_ERROR = Color3.fromRGB(200, 60, 60)
-local COLOR_REBIRTH = Color3.fromRGB(140, 70, 200)
-local COLOR_CONFIRM = Color3.fromRGB(220, 140, 30)
+local COLOR_UPGRADE = Theme.colors.green
+local COLOR_REBIRTH = Theme.colors.purple
+local COLOR_PETS = Theme.colors.blue
+local COLOR_CONFIRM = Theme.colors.orange
 
 local CONFIRM_SECONDS = 3 -- el rebirth pide una segunda pulsación en este tiempo
 
@@ -33,90 +37,130 @@ local CONFIRM_SECONDS = 3 -- el rebirth pide una segunda pulsación en este tiem
 local gui = Instance.new("ScreenGui")
 gui.Name = "Shop"
 gui.ResetOnSpawn = false
+Theme.autoScale(gui)
+
+Effects.start()
+
+-- ----- Marcador de arriba: monedas (con ingresos por segundo), victorias y rebirths -----
+
+local hud = Theme.new("Frame", {
+	Name = "Hud",
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 10),
+	Size = UDim2.fromOffset(640, 52),
+	BackgroundTransparency = 1,
+}, gui)
+Theme.new("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	Padding = UDim.new(0, 10),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, hud)
+
+local function pill(name: string, order: number, width: number, glyph: string, color: Color3): (Frame, TextLabel)
+	local frame = Theme.panel(hud, { Name = name, LayoutOrder = order, Size = UDim2.fromOffset(width, 52) })
+	Theme.badge(frame, glyph, color, 44, { Position = UDim2.fromOffset(4, 4) })
+	local value = Theme.title(frame, {
+		Name = "Value",
+		Position = UDim2.fromOffset(56, 4),
+		Size = UDim2.new(1, -64, 0, 30),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "0",
+	}, 30)
+	return frame, value
+end
+
+local coinsPill, coinsText = pill("Coins", 1, 270, "💰", Theme.colors.gold)
+local incomeText = Theme.label(coinsPill, {
+	Name = "Income",
+	Position = UDim2.fromOffset(56, 32),
+	Size = UDim2.new(1, -64, 0, 16),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Theme.colors.green,
+}, 15)
+local winsPill, winsText = pill("Wins", 2, 140, "🏆", Theme.colors.yellow)
+local rebirthPill, rebirthText = pill("Rebirths", 3, 140, "♻️", COLOR_REBIRTH)
+
+-- ----- Barra de acciones de abajo -----
+
+local actions = Theme.new("Frame", {
+	Name = "Actions",
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -14),
+	Size = UDim2.fromOffset(684, 96),
+	BackgroundTransparency = 1,
+}, gui)
+Theme.new("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	HorizontalAlignment = Enum.HorizontalAlignment.Center,
+	VerticalAlignment = Enum.VerticalAlignment.Bottom,
+	Padding = UDim.new(0, 12),
+	SortOrder = Enum.SortOrder.LayoutOrder,
+}, actions)
 
 type ActionButton = {
 	button: TextButton,
+	badge: Frame,
 	title: TextLabel,
 	detail: TextLabel,
 	hint: TextLabel,
+	accent: Color3,
 }
 
-local function makeLabel(parent: Instance, name: string, position: UDim2, size: UDim2, bold: boolean): TextLabel
-	local label = Instance.new("TextLabel")
-	label.Name = name
-	label.BackgroundTransparency = 1
-	label.Position = position
-	label.Size = size
-	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.FontFace = Font.new(
-		"rbxasset://fonts/families/GothamSSm.json",
-		if bold then Enum.FontWeight.Bold else Enum.FontWeight.Medium
-	)
-	label.ZIndex = 2
-	label.Parent = parent
-	return label
+local function makeActionButton(name: string, order: number, width: number, glyph: string, accent: Color3): ActionButton
+	local button = Theme.button(actions, accent, {
+		Name = name,
+		LayoutOrder = order,
+		Size = UDim2.fromOffset(width, 96),
+	})
+	local compact = width < 120
+	local badge = Theme.badge(button, glyph, accent, if compact then 46 else 60, {
+		AnchorPoint = if compact then Vector2.new(0.5, 0) else Vector2.new(0, 0.5),
+		Position = if compact then UDim2.new(0.5, 0, 0, 6) else UDim2.new(0, 12, 0.5, 0),
+	})
+	local textLeft = if compact then 6 else 82
+	local title = Theme.title(button, {
+		Name = "Title",
+		Position = if compact then UDim2.fromOffset(4, 54) else UDim2.fromOffset(textLeft, 14),
+		Size = if compact then UDim2.new(1, -8, 0, 20) else UDim2.new(1, -textLeft - 10, 0, 32),
+		TextXAlignment = if compact then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left,
+	}, if compact then 18 else 30)
+	local detail = Theme.label(button, {
+		Name = "Price",
+		Position = if compact then UDim2.fromOffset(4, 74) else UDim2.fromOffset(textLeft, 50),
+		Size = if compact then UDim2.new(1, -8, 0, 16) else UDim2.new(1, -textLeft - 10, 0, 26),
+		TextXAlignment = if compact then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left,
+		TextColor3 = Color3.fromRGB(255, 246, 210),
+	}, if compact then 14 else 22)
+	local hint = Theme.keycap(button)
+	return { button = button, badge = badge, title = title, detail = detail, hint = hint, accent = accent }
 end
 
-local function makeActionButton(name: string, anchor: Vector2, position: UDim2, scale: Vector2): ActionButton
-	local button = Instance.new("TextButton")
-	button.Name = name
-	button.AnchorPoint = anchor
-	button.Position = position
-	button.Size = UDim2.fromScale(scale.X, scale.Y)
-	button.BackgroundColor3 = COLOR_DISABLED
-	button.AutoButtonColor = true
-	button.Text = ""
-	button.Parent = gui
-
-	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MinSize = Vector2.new(200, 64)
-	sizeLimit.MaxSize = Vector2.new(420, 110)
-	sizeLimit.Parent = button
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 14)
-	corner.Parent = button
-
-	local title = makeLabel(button, "Title", UDim2.fromScale(0.05, 0.08), UDim2.fromScale(0.9, 0.48), true)
-	local detail = makeLabel(button, "Price", UDim2.fromScale(0.05, 0.56), UDim2.fromScale(0.9, 0.34), false)
-	local hint = makeLabel(button, "Hint", UDim2.new(1, -8, 0, -4), UDim2.fromOffset(44, 28), true)
-	hint.AnchorPoint = Vector2.new(1, 1)
-	hint.BackgroundTransparency = 0.2
-	hint.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-	local hintCorner = Instance.new("UICorner")
-	hintCorner.CornerRadius = UDim.new(0, 6)
-	hintCorner.Parent = hint
-
-	return { button = button, title = title, detail = detail, hint = hint }
-end
-
--- Botón de mejora: abajo en el centro.
-local upgrade =
-	makeActionButton("BuyUpgradeButton", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -24), Vector2.new(0.32, 0.12))
-
--- Botón de rebirth: a la derecha, a media altura (en móvil no tapa el botón de saltar).
-local rebirth =
-	makeActionButton("RebirthButton", Vector2.new(1, 0.5), UDim2.new(1, -16, 0.5, 0), Vector2.new(0.24, 0.12))
-
--- Botón de mascotas: a la izquierda, a media altura.
-local petsButton =
-	makeActionButton("PetsButton", Vector2.new(0, 0.5), UDim2.new(0, 16, 0.5, 0), Vector2.new(0.18, 0.12))
-petsButton.button.BackgroundColor3 = Color3.fromRGB(50, 110, 200)
+local petsButton = makeActionButton("PetsButton", 1, 104, "🐾", COLOR_PETS)
 petsButton.title.Text = "Mascotas"
 petsButton.detail.Text = "x1"
+local upgrade = makeActionButton("BuyUpgradeButton", 2, 320, "⬆️", COLOR_UPGRADE)
+local rebirth = makeActionButton("RebirthButton", 3, 236, "♻️", COLOR_REBIRTH)
 
--- Barra de progreso hacia el rebirth, dentro del botón.
-local progressBar = Instance.new("Frame")
-progressBar.Name = "Progress"
-progressBar.BackgroundColor3 = COLOR_REBIRTH
-progressBar.BorderSizePixel = 0
-progressBar.Size = UDim2.fromScale(0, 1)
-progressBar.ZIndex = 1
-progressBar.Parent = rebirth.button
-local progressCorner = Instance.new("UICorner")
-progressCorner.CornerRadius = UDim.new(0, 14)
-progressCorner.Parent = progressBar
+-- Barra de progreso hacia el rebirth, abajo dentro del botón.
+local progressTrack = Theme.new("Frame", {
+	Name = "ProgressTrack",
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 82, 1, -10),
+	Size = UDim2.new(1, -96, 0, 8),
+	BackgroundColor3 = Theme.colors.dark,
+	BackgroundTransparency = 0.4,
+	BorderSizePixel = 0,
+}, rebirth.button)
+Theme.corner(progressTrack, 4)
+local progressBar = Theme.new("Frame", {
+	Name = "Progress",
+	Size = UDim2.fromScale(0, 1),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	BorderSizePixel = 0,
+}, progressTrack)
+Theme.corner(progressBar, 4)
+Theme.gradient(progressBar, Theme.colors.yellow, Theme.colors.orange, 0)
 
 gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -178,6 +222,15 @@ local function wallet(): Economy.Wallet
 	return { coins = coinsValue.Value, upgrades = upgradesValue.Value, rebirths = rebirthsValue.Value }
 end
 
+local function attributeNumber(name: string): number
+	local value = player:GetAttribute(name)
+	return if type(value) == "number" then value else 1
+end
+
+local function incomePerSecond(): number
+	return Economy.incomePerSecond(wallet()) * attributeNumber("PetMultiplier") * attributeNumber("ZoneMultiplier")
+end
+
 local flashing: { [TextButton]: boolean } = {}
 local confirmUntil = 0 -- hasta cuándo vale la segunda pulsación del rebirth
 
@@ -185,49 +238,113 @@ local function multiplierText(rebirths: number): string
 	return `x{Format.decimal(1 + rebirths * Economy.REBIRTH_BONUS, 2)}`
 end
 
+local function setEnabledLook(ui: ActionButton, enabled: boolean, color: Color3?)
+	Theme.setAccent(ui.button, if enabled then color or ui.accent else Theme.colors.disabled)
+end
+
 local function refresh()
 	local w = wallet()
 
 	local price = Economy.nextUpgradePrice(w)
-	local petMultiplier = player:GetAttribute("PetMultiplier")
-	local zoneMultiplier = player:GetAttribute("ZoneMultiplier")
 	local gain = Economy.nextUpgradeIncome(w)
 		* Economy.incomeMultiplier(w)
-		* (if type(petMultiplier) == "number" then petMultiplier else 1)
-		* (if type(zoneMultiplier) == "number" then zoneMultiplier else 1)
+		* attributeNumber("PetMultiplier")
+		* attributeNumber("ZoneMultiplier")
 	local gainText = if gain < 100 then Format.decimal(gain, 1) else Format.number(gain)
-	upgrade.title.Text = `Mejora {w.upgrades + 1}  ·  +{gainText}/s`
-	upgrade.detail.Text = `{Format.number(price)} monedas`
+	upgrade.title.Text = `MEJORA {w.upgrades + 1}  +{gainText}/s`
 	if not flashing[upgrade.button] then
-		upgrade.button.BackgroundColor3 = if Economy.canAfford(w, price) then COLOR_OK else COLOR_DISABLED
+		upgrade.detail.Text = `💰 {Format.number(price)}`
+		setEnabledLook(upgrade, Economy.canAfford(w, price))
 	end
+
+	local income = incomePerSecond()
+	incomeText.Text = `+{if income < 100 then Format.decimal(income, 1) else Format.number(income)}/s`
+	rebirthText.Text = tostring(w.rebirths)
 
 	local cost = Economy.rebirthCost(w)
 	local ready = Economy.canAfford(w, cost)
 	progressBar.Size = UDim2.fromScale(Economy.rebirthProgress(w), 1)
-	progressBar.Visible = not ready
+	progressTrack.Visible = not ready
 	if flashing[rebirth.button] then
 		return
 	end
 	if os.clock() < confirmUntil then
-		rebirth.title.Text = "¿Seguro?"
-		rebirth.detail.Text = "Pulsa otra vez: pierdes monedas y mejoras"
-		rebirth.button.BackgroundColor3 = COLOR_CONFIRM
+		rebirth.title.Text = "¿SEGURO?"
+		rebirth.detail.Text = "Pierdes monedas y mejoras"
+		setEnabledLook(rebirth, true, COLOR_CONFIRM)
 	else
-		rebirth.title.Text = `Rebirth  {multiplierText(w.rebirths)} → {multiplierText(w.rebirths + 1)}`
-		rebirth.detail.Text = `{Format.number(w.coins)} / {Format.number(cost)}`
-		rebirth.button.BackgroundColor3 = if ready then COLOR_REBIRTH else COLOR_DISABLED
+		rebirth.title.Text = `REBIRTH {multiplierText(w.rebirths + 1)}`
+		rebirth.detail.Text = if ready
+			then "¡Listo! Pulsa para renacer"
+			else `{Format.number(w.coins)} / {Format.number(cost)}`
+		setEnabledLook(rebirth, ready)
 	end
 end
 
-coinsValue.Changed:Connect(refresh)
-upgradesValue.Changed:Connect(refresh)
-rebirthsValue.Changed:Connect(refresh)
+-- Contador de monedas animado, con "+X" flotante cuando entra un premio grande.
+local shownCoins = coinsValue.Value
+local lastCoins = coinsValue.Value
+local coinTween = Instance.new("NumberValue")
+coinTween.Value = shownCoins
+coinTween.Changed:Connect(function(value)
+	coinsText.Text = Format.number(math.floor(value))
+end)
+coinsText.Text = Format.number(shownCoins)
+
+coinsValue.Changed:Connect(function(value)
+	local delta = value - lastCoins
+	lastCoins = value
+	Theme.tween(coinTween, 0.4, { Value = value })
+	local center = Effects.centerOf(coinsPill)
+	if delta > math.max(incomePerSecond() * 3, 5) then
+		Effects.floatText(center + Vector2.new(0, 34), `+{Format.number(delta)}`, Theme.colors.yellow)
+		Effects.burstUI(center, Theme.colors.gold, 8)
+		Theme.pop(coinsPill, 0.12)
+		Sfx.play("coins")
+	elseif delta < 0 then
+		Effects.floatText(center + Vector2.new(0, 34), `-{Format.number(-delta)}`, Theme.colors.red)
+	end
+	refresh()
+end)
+
+local function refreshWins()
+	local wins = player:GetAttribute("TowerWins")
+	winsText.Text = tostring(if type(wins) == "number" then wins else 0)
+end
+player:GetAttributeChangedSignal("TowerWins"):Connect(function()
+	refreshWins()
+	Theme.pop(winsPill, 0.2)
+end)
+refreshWins()
+
+local lastUpgrades = upgradesValue.Value
+upgradesValue.Changed:Connect(function(value)
+	if value > lastUpgrades then
+		Theme.pop(upgrade.button, 0.1)
+		Effects.burstUI(Effects.centerOf(upgrade.badge), Theme.colors.green, 10)
+		Sfx.play("buy")
+	end
+	lastUpgrades = value
+	refresh()
+end)
+
+local lastRebirths = rebirthsValue.Value
+rebirthsValue.Changed:Connect(function(value)
+	if value > lastRebirths then
+		Effects.flash(COLOR_REBIRTH, 0.55, 1)
+		Effects.bigText("¡REBIRTH!", Theme.colors.purple, `Ingresos {multiplierText(value)} para siempre`)
+		Effects.confetti()
+		Theme.pop(rebirthPill, 0.25)
+		Sfx.play("legendary")
+	end
+	lastRebirths = value
+	refresh()
+end)
 player:GetAttributeChangedSignal("PetMultiplier"):Connect(refresh)
 player:GetAttributeChangedSignal("ZoneMultiplier"):Connect(refresh)
 refresh()
 
--- ===== Mascotas =====
+-- ===== Resto de la interfaz =====
 
 -- Las mascotas equipadas de todos los jugadores, en 3D siguiendo a su dueño.
 PetWorld.start()
@@ -235,8 +352,9 @@ PetWorld.start()
 -- Zonas: barrera, cartel, indicador de zona y mensajes del servidor.
 ZonesClient.start(gui)
 
--- Minijuego Torres del Caos: cartel, marcador y empujones.
+-- Minijuego Torres del Caos: cartel, marcador, anuncios de eventos y resultados.
 TowerClient.start(gui)
+Announcer.start(gui)
 RoundResultsUI.start(gui)
 
 local petsPanel = PetsUI.mount(gui, {
@@ -247,13 +365,19 @@ local petsPanel = PetsUI.mount(gui, {
 })
 
 petsAction.Pressed:Connect(function()
+	Sfx.play("click")
 	petsPanel.toggle()
 end)
 
+-- Rechazo: el botón se pone rojo, tiembla y dice por qué.
 local function flash(ui: ActionButton, message: string)
 	flashing[ui.button] = true
 	ui.detail.Text = message
-	ui.button.BackgroundColor3 = COLOR_ERROR
+	Theme.setAccent(ui.button, Theme.colors.red)
+	Sfx.play("error")
+	local scale = Theme.scaleOf(ui.button)
+	scale.Scale = 0.95
+	Theme.tween(scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Elastic)
 	task.delay(0.8, function()
 		flashing[ui.button] = nil
 		refresh()
@@ -270,7 +394,7 @@ local function request(remote: RemoteFunction, ui: ActionButton)
 	elseif not result.ok then
 		flash(ui, if result.reason == "dinero" then "No tienes suficiente" else "Espera un momento")
 	end
-	-- Si salió bien, leaderstats cambia y refresh() actualiza los botones.
+	-- Si salió bien, leaderstats cambia y refresh() actualiza los botones (y lanza los efectos).
 end
 
 -- ===== Mejora =====
@@ -312,6 +436,8 @@ rebirthAction.Pressed:Connect(function()
 		-- Primera pulsación: pedir confirmación durante unos segundos.
 		local thisConfirm = os.clock() + CONFIRM_SECONDS
 		confirmUntil = thisConfirm
+		Sfx.play("warning")
+		Theme.pop(rebirth.button, 0.08)
 		refresh()
 		task.delay(CONFIRM_SECONDS, function()
 			if confirmUntil == thisConfirm then
