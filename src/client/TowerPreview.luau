@@ -29,13 +29,13 @@ local function ghostPart(parent: Instance): Part
 	p.CanQuery = false
 	p.CanTouch = false
 	p.CastShadow = false
-	p.Material = Enum.Material.ForceField
+	p.Material = Enum.Material.Neon
 	p.Size = Vector3.one * TowerRound.CELL
 	p.Transparency = 1
 	p.Parent = parent
 	local box = Instance.new("SelectionBox")
 	box.Adornee = p
-	box.LineThickness = 0.05
+	box.LineThickness = 0.08
 	box.SurfaceTransparency = 1
 	box.Visible = false
 	box.Parent = p
@@ -136,7 +136,7 @@ function TowerPreview.start()
 				local color = if isFree(cell, arena) then FREE_COLOR else BLOCKED_COLOR
 				ghost.CFrame = CFrame.new(cell.x, cell.y, cell.z)
 				ghost.Color = color
-				ghost.Transparency = 0.25
+				ghost.Transparency = 0.6
 				if box then
 					box.Color3 = color
 					box.Visible = true

@@ -469,8 +469,8 @@ function TowerInventory.start(gui: ScreenGui)
 	-- Barra del Núcleo: se llena mientras estás encima; al llenarse te toca un objeto gratis.
 	local nucleusBar = Theme.panel(gui, {
 		Name = "NucleusBar",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -(SLOT_HEIGHT + 32)),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 124), -- bajo el marcador de la ronda
 		Size = UDim2.fromOffset(300, 34),
 		Visible = false,
 	})
