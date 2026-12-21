@@ -236,6 +236,8 @@ function Theme.badge(parent: Instance, glyph: string, color: Color3, size: numbe
 		Position = UDim2.fromScale(0.5, 0.52),
 		Size = UDim2.fromScale(0.72, 0.72),
 		Text = glyph,
+		-- Con ZIndexBehavior Global el icono debe ir por encima de su círculo.
+		ZIndex = badge.ZIndex + 1,
 	}, 60)
 	return badge
 end

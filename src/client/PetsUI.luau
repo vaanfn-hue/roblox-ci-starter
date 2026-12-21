@@ -84,7 +84,7 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.fromScale(1, 0),
 		Size = UDim2.fromOffset(40, 40),
-		Text = "✕",
+		Text = "X", -- la fuente no tiene el símbolo ✕
 		ZIndex = 9,
 	})
 
