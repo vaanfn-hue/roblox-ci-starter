@@ -341,9 +341,12 @@ end
 
 -- ===== Suelo de terreno =====
 -- El suelo plano de piezas (Baseplate y el del Bosque) se ve de plÃ¡stico. Debajo se rellena terreno de
--- hierba con la superficie a la misma altura (y = 0) y hierba 3D que se mueve con el viento; la pieza
+-- hierba con hierba 3D que se mueve con el viento (Terrain.Decoration, activado en el place); la pieza
 -- se vuelve invisible pero sigue ahÃ­ con su colisiÃ³n, asÃ­ que el juego se juega exactamente igual.
-local GROUND_DEPTH = 8 -- mÃºltiplo de 4 (tamaÃ±o del vÃ³xel) para que la superficie quede plana en y = 0
+local GROUND_DEPTH = 8
+-- La superficie queda 1 stud por debajo del suelo de piezas: así la plaza, los caminos y los anillos
+-- (piezas finas a ras de suelo) se ven por encima, y la hierba 3D tapa el hueco.
+local GROUND_DROP = 1
 
 local function terrainUnder(floor: BasePart?, material: Enum.Material)
 	if floor == nil or not floor:IsA("BasePart") then
@@ -351,7 +354,7 @@ local function terrainUnder(floor: BasePart?, material: Enum.Material)
 	end
 	local top = floor.Position.Y + floor.Size.Y / 2
 	Workspace.Terrain:FillBlock(
-		CFrame.new(floor.Position.X, top - GROUND_DEPTH / 2, floor.Position.Z),
+		CFrame.new(floor.Position.X, top - GROUND_DROP - GROUND_DEPTH / 2, floor.Position.Z),
 		Vector3.new(floor.Size.X, GROUND_DEPTH, floor.Size.Z),
 		material
 	)
@@ -363,9 +366,6 @@ local function terrainGround()
 	local terrain = Workspace.Terrain
 	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(96, 158, 62))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(66, 132, 58))
-	pcall(function()
-		(terrain :: any).Decoration = true -- hierba 3D animada
-	end)
 	terrainUnder(Workspace:FindFirstChild("Baseplate") :: BasePart?, Enum.Material.Grass)
 	local zones = Workspace:FindFirstChild("Zones")
 	local bosque = zones and zones:FindFirstChild("Bosque")
