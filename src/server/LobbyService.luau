@@ -63,7 +63,6 @@ local function label(parent: Instance, props: { [string]: any }): TextLabel
 	l.TextScaled = true
 	l.FontFace = FONT
 	l.TextColor3 = Color3.new(1, 1, 1)
-	l.TextWrapped = false
 	for key, value in props do
 		(l :: any)[key] = value
 	end
@@ -77,8 +76,9 @@ end
 
 -- ===== Pantalla en directo =====
 
--- Entre la entrada del minijuego (x = -40) y la Torre del Caos (x = -100), mirando al spawn.
-local SCREEN_CENTER = Vector3.new(-58, 29, 0) -- alto: por encima del cartel de la entrada visto desde el spawn
+-- Junto a la entrada del minijuego, un poco a un lado para que el cartel de la entrada no la tape, mirando
+-- al spawn.
+local SCREEN_CENTER = Vector3.new(-46, 18, -27)
 local SCREEN_SIZE = Vector2.new(26, 14.6)
 local LIST_ROWS = 5
 local REFRESH_SECONDS = 0.5
@@ -201,7 +201,6 @@ local function buildScreen()
 	local detail = label(background, {
 		Size = UDim2.fromScale(0.44, 0.34),
 		Position = UDim2.fromScale(0.04, 0.56),
-		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		FontFace = FONT_TEXT,
