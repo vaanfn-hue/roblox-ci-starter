@@ -16,6 +16,7 @@ local PetsUI = require(script.PetsUI)
 local PetWorld = require(script.PetWorld)
 local EggStands = require(script.EggStands)
 local LobbyClient = require(script.LobbyClient)
+local MarketStalls = require(script.MarketStalls)
 local RoundResultsUI = require(script.RoundResultsUI)
 local TutorialUI = require(script.TutorialUI)
 local RobuxShopUI = require(script.RobuxShopUI)
@@ -404,7 +405,7 @@ RoundResultsUI.start(gui)
 TutorialUI.start(gui)
 
 -- Tienda de Robux (solo aparece cuando hay pases o productos con id en Monetization).
-RobuxShopUI.start(gui, hud)
+local openRobuxShop = RobuxShopUI.start(gui, hud)
 
 -- Logros y títulos (lo desbloqueado lo decide el servidor).
 AchievementsUI.start(gui, hud, remotes:WaitForChild("SetTitle") :: RemoteEvent)
@@ -458,7 +459,7 @@ end
 
 local buyingUpgrade = false
 
-upgradeAction.Pressed:Connect(function()
+local function buyUpgrade()
 	if buyingUpgrade then
 		return
 	end
@@ -471,7 +472,8 @@ upgradeAction.Pressed:Connect(function()
 	buyingUpgrade = true
 	request(buyUpgradeRemote, upgrade)
 	buyingUpgrade = false
-end)
+end
+upgradeAction.Pressed:Connect(buyUpgrade)
 
 -- ===== Rebirth (con confirmación, porque reinicia el progreso) =====
 
@@ -512,3 +514,17 @@ rebirthAction.Pressed:Connect(function()
 	rebirthing = false
 	refresh()
 end)
+
+-- ===== Puestos del mercado de la plaza =====
+
+MarketStalls.start({
+	eggs = function()
+		Sfx.play("click")
+		petsPanel.openEgg("basico")
+	end,
+	forge = buyUpgrade,
+	forgePrice = function()
+		return Format.number(Economy.nextUpgradePrice(wallet()))
+	end,
+	robuxShop = openRobuxShop,
+})

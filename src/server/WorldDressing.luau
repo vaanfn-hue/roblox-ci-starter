@@ -1208,13 +1208,16 @@ end
 type StallGoods = "potions" | "crystals" | "eggs" | "forge"
 local function stall(parent: Instance, base: Vector3, title: string, color: Color3, goods: StallGoods)
 	local face = CFrame.lookAt(base, Vector3.new(0, base.Y, 0)) -- el frente mira a la plaza
-	part(parent, {
+	local counter = part(parent, {
 		Name = "StallCounter",
 		Material = Enum.Material.WoodPlanks,
 		Color = Color3.fromRGB(110, 74, 50),
 		Size = Vector3.new(8, 2.6, 2.4),
 		CFrame = face * CFrame.new(0, 1.3, 0),
 	})
+	-- El cliente (MarketStalls) pone aquí el aviso que abre la tienda del puesto.
+	counter:SetAttribute("Goods", goods)
+	CollectionService:AddTag(counter, "MarketStall")
 	part(parent, {
 		Name = "StallTop",
 		Material = Enum.Material.Slate,

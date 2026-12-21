@@ -30,10 +30,11 @@ local function priceOf(id: number, infoType: Enum.InfoType): number?
 	return nil
 end
 
-function RobuxShopUI.start(gui: ScreenGui, hud: Frame)
+-- Devuelve una función que abre el panel (la usan los puestos del mercado), o nil si no hay nada a la venta.
+function RobuxShopUI.start(gui: ScreenGui, hud: Frame): (() -> ())?
 	local passes, products = Monetization.forSale()
 	if #passes + #products == 0 then
-		return -- nada a la venta todavía (ids sin poner): ni botón ni panel
+		return nil -- nada a la venta todavía (ids sin poner): ni botón ni panel
 	end
 
 	-- ----- Botón del marcador -----
@@ -194,6 +195,9 @@ function RobuxShopUI.start(gui: ScreenGui, hud: Frame)
 	close.Activated:Connect(function()
 		setOpen(false)
 	end)
+	return function()
+		setOpen(true)
+	end
 end
 
 return RobuxShopUI
