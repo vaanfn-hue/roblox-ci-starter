@@ -114,18 +114,49 @@ function Theme.title(parent: Instance, props: { [string]: any }, maxSize: number
 	local label = Theme.label(parent, props, maxSize or 40)
 	Theme.new("UIStroke", {
 		Color = Theme.colors.dark,
-		Thickness = 2,
-		Transparency = 0.25,
+		Thickness = 2.5,
+		Transparency = 0,
+		LineJoinMode = Enum.LineJoinMode.Round,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual,
 	}, label)
 	return label
+end
+
+-- Brillo de cristal en la mitad de arriba (da volumen a paneles y botones sin imÃ¡genes).
+function Theme.gloss(parent: GuiObject, radius: number?, strength: number?): Frame
+	local gloss = Theme.new("Frame", {
+		Name = "Gloss",
+		Size = UDim2.new(1, 0, 0.5, 0),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0,
+		Active = false,
+		ZIndex = parent.ZIndex,
+	}, parent)
+	Theme.corner(gloss, radius or 12)
+	Theme.new("UIGradient", {
+		Rotation = 90,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1 - (strength or 0.14)),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, gloss)
+	return gloss
+end
+
+-- Borde con luz arriba y sombra abajo: si otra pantalla cambia el color del borde, conserva el relieve.
+local function bevel(stroke: UIStroke)
+	Theme.new("UIGradient", {
+		Name = "Bevel",
+		Rotation = 90,
+		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(110, 110, 110)),
+	}, stroke)
 end
 
 -- Panel oscuro semitransparente con borde suave.
 function Theme.panel(parent: Instance, props: { [string]: any }): Frame
 	local defaults: { [string]: any } = {
 		BackgroundColor3 = Theme.colors.panel,
-		BackgroundTransparency = 0.18,
+		BackgroundTransparency = 0.1,
 		BorderSizePixel = 0,
 	}
 	for key, value in props do
@@ -133,8 +164,9 @@ function Theme.panel(parent: Instance, props: { [string]: any }): Frame
 	end
 	local frame = Theme.new("Frame", defaults, parent)
 	Theme.corner(frame, 14)
-	Theme.stroke(frame)
-	Theme.gradient(frame, Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 180, 215))
+	bevel(Theme.stroke(frame, Color3.fromRGB(196, 160, 255), 2, 0.3))
+	Theme.gradient(frame, Color3.fromRGB(255, 255, 255), Color3.fromRGB(120, 108, 150))
+	Theme.gloss(frame, 14, 0.07)
 	return frame
 end
 
@@ -147,7 +179,11 @@ function Theme.setAccent(button: GuiObject, color: Color3)
 	if gradient == nil then
 		gradient = Theme.new("UIGradient", { Name = "Accent", Rotation = 90 }, button)
 	end
-	(gradient :: UIGradient).Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(176, 176, 176))
+	(gradient :: UIGradient).Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(214, 214, 214)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(140, 140, 140)),
+	})
 end
 
 -- Escala animable de un elemento (para "pop" y efectos de pulsación).
@@ -190,15 +226,29 @@ function Theme.button(parent: Instance, accent: Color3, props: { [string]: any }
 		Text = "",
 		TextColor3 = Theme.colors.text,
 		TextScaled = true,
-		FontFace = Font.new(Theme.FONT, Enum.FontWeight.Bold),
+		FontFace = Font.new(Theme.FONT_DISPLAY),
 	}
 	for key, value in props do
 		defaults[key] = value
 	end
 	local button: TextButton = Theme.new("TextButton", defaults, parent)
-	Theme.corner(button, 12)
-	Theme.stroke(button, Theme.colors.dark, 2, 0.35)
+	Theme.corner(button, 14)
+	Theme.stroke(button, Theme.colors.dark, 3, 0.05).LineJoinMode = Enum.LineJoinMode.Round
 	Theme.setAccent(button, accent)
+	-- Labio oscuro abajo: el botÃ³n parece una tecla con grosor.
+	local lip = Theme.new("Frame", {
+		Name = "Lip",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, 7),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.72,
+		BorderSizePixel = 0,
+		Active = false,
+		ZIndex = button.ZIndex,
+	}, button)
+	Theme.corner(lip, 14)
+	Theme.gloss(button, 14, 0.22)
 	Theme.new("UITextSizeConstraint", { MaxTextSize = 24 }, button)
 	local scale = Theme.scaleOf(button)
 	button.MouseEnter:Connect(function()
@@ -228,7 +278,8 @@ function Theme.badge(parent: Instance, glyph: string, color: Color3, size: numbe
 	end
 	local badge = Theme.new("Frame", defaults, parent)
 	Theme.new("UICorner", { CornerRadius = UDim.new(1, 0) }, badge)
-	Theme.stroke(badge, Theme.colors.dark, 2, 0.2)
+	Theme.stroke(badge, Theme.colors.dark, 2.5, 0)
+	Theme.gloss(badge, 999, 0.3)
 	Theme.gradient(badge, color:Lerp(Color3.new(1, 1, 1), 0.35), color:Lerp(Color3.new(0, 0, 0), 0.35), 45)
 	Theme.label(badge, {
 		Name = "Glyph",
@@ -240,6 +291,50 @@ function Theme.badge(parent: Instance, glyph: string, color: Color3, size: numbe
 		ZIndex = badge.ZIndex + 1,
 	}, 60)
 	return badge
+end
+
+-- Destello que cruza el botón cada pocos segundos. Devuelve una función para encenderlo o apagarlo.
+function Theme.shimmer(button: GuiObject): (boolean) -> ()
+	local sheen = Theme.new("Frame", {
+		Name = "Shimmer",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0,
+		Active = false,
+		Visible = false,
+		ZIndex = button.ZIndex + 3,
+	}, button)
+	Theme.corner(sheen, 14)
+	local band = Theme.new("UIGradient", {
+		Rotation = 20,
+		Offset = Vector2.new(-1, 0),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.42, 1),
+			NumberSequenceKeypoint.new(0.5, 0.6),
+			NumberSequenceKeypoint.new(0.58, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, sheen)
+	local sweep = TweenService:Create(
+		band,
+		TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, false, 1.6),
+		{ Offset = Vector2.new(1, 0) }
+	)
+	local on = false
+	return function(active: boolean)
+		if active == on then
+			return
+		end
+		on = active
+		sheen.Visible = active
+		if active then
+			band.Offset = Vector2.new(-1, 0)
+			sweep:Play()
+		else
+			sweep:Cancel()
+		end
+	end
 end
 
 -- Chip con la tecla del atajo (E, R, P…), en la esquina de un botón.

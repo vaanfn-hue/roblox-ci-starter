@@ -49,7 +49,7 @@ local hud = Theme.new("Frame", {
 	Name = "Hud",
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 10),
-	Size = UDim2.fromOffset(700, 52),
+	Size = UDim2.fromOffset(720, 58),
 	BackgroundTransparency = 1,
 }, gui)
 Theme.new("UIListLayout", {
@@ -60,22 +60,28 @@ Theme.new("UIListLayout", {
 }, hud)
 
 local function pill(name: string, order: number, width: number, glyph: string, color: Color3): (Frame, TextLabel)
-	local frame = Theme.panel(hud, { Name = name, LayoutOrder = order, Size = UDim2.fromOffset(width, 52) })
-	Theme.badge(frame, glyph, color, 44, { Position = UDim2.fromOffset(4, 4) })
+	local frame = Theme.panel(hud, { Name = name, LayoutOrder = order, Size = UDim2.fromOffset(width, 58) })
+	-- La insignia sobresale por la izquierda, como una moneda pegada al marcador.
+	Theme.badge(frame, glyph, color, 58, {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, -10, 0.5, 0),
+		ZIndex = 2,
+	})
 	local value = Theme.title(frame, {
 		Name = "Value",
 		Position = UDim2.fromOffset(56, 4),
-		Size = UDim2.new(1, -64, 0, 30),
+		Size = UDim2.new(1, -64, 0, 34),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "0",
-	}, 30)
+	}, 34)
+	Theme.gradient(value, Color3.new(1, 1, 1), color:Lerp(Color3.new(1, 1, 1), 0.45))
 	return frame, value
 end
 
 local coinsPill, coinsText = pill("Coins", 1, 270, "💰", Theme.colors.gold)
 local incomeText = Theme.label(coinsPill, {
 	Name = "Income",
-	Position = UDim2.fromOffset(56, 32),
+	Position = UDim2.fromOffset(56, 37),
 	Size = UDim2.new(1, -64, 0, 16),
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextColor3 = Theme.colors.green,
@@ -252,8 +258,17 @@ local function multiplierText(rebirths: number): string
 	return `x{Format.decimal(1 + rebirths * Economy.REBIRTH_BONUS, 2)}`
 end
 
+local shimmers: { [TextButton]: (boolean) -> () } = {}
+
 local function setEnabledLook(ui: ActionButton, enabled: boolean, color: Color3?)
 	Theme.setAccent(ui.button, if enabled then color or ui.accent else Theme.colors.disabled)
+	-- Un destello cruza el botón cuando ya se puede usar (comprar la mejora, hacer rebirth).
+	local shimmer = shimmers[ui.button]
+	if shimmer == nil then
+		shimmer = Theme.shimmer(ui.button)
+		shimmers[ui.button] = shimmer
+	end
+	shimmer(enabled)
 end
 
 local function refresh()

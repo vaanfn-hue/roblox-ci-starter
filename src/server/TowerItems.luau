@@ -90,7 +90,7 @@ function TowerItems._placeBlock(self: any, player: Player, x: number, y: number,
 	block.Anchored = true
 	block.Size = Vector3.one * TowerRound.CELL
 	block.Position = Vector3.new(x, y, z)
-	block.Material = Enum.Material.SmoothPlastic
+	block.Material = Enum.Material.Slate -- piedra con textura (el color del jugador la tiÃ±e)
 	block.Color = self._colors[player] or Color3.fromRGB(200, 200, 200)
 	if player:GetAttribute("GoldBlocks") == true then
 		-- Pase "Bloques dorados": solo cambia el aspecto.
@@ -193,7 +193,7 @@ function TowerItems._bomb(self: any, player: Player, root: BasePart)
 	bomb.Anchored = true
 	bomb.CanCollide = false
 	bomb.CanQuery = false
-	bomb.Material = Enum.Material.SmoothPlastic
+	bomb.Material = Enum.Material.Metal
 	bomb.Color = Color3.fromRGB(30, 30, 36)
 	bomb.Position = position
 	local fuse = Instance.new("PointLight")

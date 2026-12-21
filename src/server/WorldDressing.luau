@@ -166,6 +166,7 @@ local function setLighting()
 	Lighting.EnvironmentDiffuseScale = 1
 	Lighting.EnvironmentSpecularScale = 1
 	Lighting.ExposureCompensation = 0.1
+	Lighting.ShadowSoftness = 0.25
 
 	local function effect<T>(className: string, name: string): T
 		local existing = Lighting:FindFirstChild(name)
@@ -191,10 +192,19 @@ local function setLighting()
 	bloom.Size = 30
 	bloom.Threshold = 1.1
 
+	-- Menos saturaciÃ³n y mÃ¡s contraste: colores de juego, no de plÃ¡stico.
 	local grading = effect("ColorCorrectionEffect", "ChaosColor") :: ColorCorrectionEffect
-	grading.Saturation = 0.15
-	grading.Contrast = 0.08
-	grading.Brightness = 0.02
+	grading.Saturation = 0.04
+	grading.Contrast = 0.16
+	grading.Brightness = 0.01
+	grading.TintColor = Color3.fromRGB(255, 244, 232)
+
+	-- Fondo ligeramente desenfocado: da escala y profundidad.
+	local depth = effect("DepthOfFieldEffect", "ChaosDepth") :: DepthOfFieldEffect
+	depth.FarIntensity = 0.18
+	depth.FocusDistance = 70
+	depth.InFocusRadius = 90
+	depth.NearIntensity = 0
 
 	local rays = effect("SunRaysEffect", "ChaosSunRays") :: SunRaysEffect
 	rays.Intensity = 0.06
@@ -327,6 +337,39 @@ local function freeSpot(x: number, z: number): boolean
 		return false -- entrada del minijuego y Torre del Caos
 	end
 	return true
+end
+
+-- ===== Suelo de terreno =====
+-- El suelo plano de piezas (Baseplate y el del Bosque) se ve de plÃ¡stico. Debajo se rellena terreno de
+-- hierba con la superficie a la misma altura (y = 0) y hierba 3D que se mueve con el viento; la pieza
+-- se vuelve invisible pero sigue ahÃ­ con su colisiÃ³n, asÃ­ que el juego se juega exactamente igual.
+local GROUND_DEPTH = 8 -- mÃºltiplo de 4 (tamaÃ±o del vÃ³xel) para que la superficie quede plana en y = 0
+
+local function terrainUnder(floor: BasePart?, material: Enum.Material)
+	if floor == nil or not floor:IsA("BasePart") then
+		return
+	end
+	local top = floor.Position.Y + floor.Size.Y / 2
+	Workspace.Terrain:FillBlock(
+		CFrame.new(floor.Position.X, top - GROUND_DEPTH / 2, floor.Position.Z),
+		Vector3.new(floor.Size.X, GROUND_DEPTH, floor.Size.Z),
+		material
+	)
+	floor.Transparency = 1
+	floor.CastShadow = false
+end
+
+local function terrainGround()
+	local terrain = Workspace.Terrain
+	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(96, 158, 62))
+	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(66, 132, 58))
+	pcall(function()
+		(terrain :: any).Decoration = true -- hierba 3D animada
+	end)
+	terrainUnder(Workspace:FindFirstChild("Baseplate") :: BasePart?, Enum.Material.Grass)
+	local zones = Workspace:FindFirstChild("Zones")
+	local bosque = zones and zones:FindFirstChild("Bosque")
+	terrainUnder(bosque and bosque:FindFirstChild("Floor") :: BasePart?, Enum.Material.LeafyGrass)
 end
 
 local function dressExisting()
@@ -818,6 +861,7 @@ function WorldDressing.build()
 
 	setLighting()
 	dressExisting()
+	terrainGround()
 
 	local island = folder("Island")
 	underside(island, Vector3.new(0, 0, 0), 512, 512)
