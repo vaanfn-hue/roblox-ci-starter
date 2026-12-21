@@ -34,7 +34,6 @@ local notify: (player: Player, message: string) -> () = function(_player, _messa
 local FONT = Font.new("rbxasset://fonts/families/FredokaOne.json")
 local FONT_TEXT = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Bold)
 local ORANGE = Color3.fromRGB(255, 140, 40)
-local PURPLE = Color3.fromRGB(170, 90, 255)
 local DARK = Color3.fromRGB(22, 16, 30)
 
 local function inHub(player: Player): boolean
