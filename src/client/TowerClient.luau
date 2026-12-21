@@ -1,12 +1,13 @@
 --!strict
 -- Torres del Caos en el cliente: cartel sobre el punto de entrada, marcador durante la cola y la
 -- ronda, aviso al recibir objetos y los empujones que manda el servidor (el personaje lo mueve su
--- propio cliente). Los anuncios de eventos están en Announcer.
+-- propio cliente; el servidor vigila que se apliquen). Los anuncios de eventos están en Announcer.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local MovementRules = require(ReplicatedStorage.Shared.MovementRules)
 local Effects = require(script.Parent.Effects)
 local Sfx = require(script.Parent.Sfx)
 local Theme = require(script.Parent.Theme)
@@ -15,7 +16,6 @@ local player = Players.LocalPlayer
 
 local TowerClient = {}
 
-local PUSH_SECONDS = 0.25
 local MAX_PUSH_SPEED = 200
 
 -- Color de cada nivel de dificultad (DifficultyManager.LEVELS).
@@ -59,7 +59,7 @@ local function applyPush(velocity: any)
 	mover.VectorVelocity = velocity
 	mover.Parent = root
 	Effects.shake(0.4, 0.35)
-	task.delay(PUSH_SECONDS, function()
+	task.delay(MovementRules.PUSH_SECONDS, function()
 		mover:Destroy()
 		attachment:Destroy()
 	end)

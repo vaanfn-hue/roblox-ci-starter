@@ -33,7 +33,7 @@ type Handle = {
 	stop: (() -> ())?, -- se acaba (o se acaba la ronda): deshacer lo que haya cambiado
 }
 
-type Tools = { rng: Random, knockback: RemoteEvent }
+type Tools = { rng: Random }
 
 type Active = { event: ChaosEvents.Event, endsAt: number, handle: Handle }
 
@@ -115,7 +115,7 @@ local HANDLERS: { [string]: (context: Context, tools: Tools) -> Handle } = {
 				nextGust = elapsed + GUST_SECONDS
 				for _, player in context.alivePlayers() do
 					if not context.items:isShielded(player) then
-						tools.knockback:FireClient(player, push)
+						context.knockback(player, push)
 					end
 				end
 			end,
@@ -157,7 +157,6 @@ function ChaosEngine.start(options: Options)
 	local state = ReplicatedStorage:WaitForChild("TowerGame") :: Folder
 	local tools: Tools = {
 		rng = Random.new(),
-		knockback = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Knockback") :: RemoteEvent,
 	}
 	local current: RoundState? = nil
 

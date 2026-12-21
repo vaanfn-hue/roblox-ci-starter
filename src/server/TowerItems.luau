@@ -18,7 +18,7 @@ export type Dependencies = {
 	isAlive: (player: Player) -> boolean,
 	alivePlayers: () -> { Player },
 	notify: (player: Player, message: string) -> (),
-	knockback: RemoteEvent,
+	knockback: (player: Player, velocity: Vector3) -> (), -- empuja y vigila que se aplique
 }
 
 export type TowerItems = {
@@ -147,8 +147,8 @@ function TowerItems._push(self: any, player: Player, root: BasePart): boolean
 		notify(player, `{best.DisplayName} tiene escudo`)
 		return true
 	end
-	-- El personaje lo mueve su propio cliente: se le manda la velocidad (acotada) para que la aplique.
-	self._deps.knockback:FireClient(best, look * TowerRound.PUSH_SPEED + Vector3.new(0, TowerRound.PUSH_LIFT, 0))
+	-- El personaje lo mueve su propio cliente; MovementGuard comprueba que lo aplica y, si no, lo hace él.
+	self._deps.knockback(best, look * TowerRound.PUSH_SPEED + Vector3.new(0, TowerRound.PUSH_LIFT, 0))
 	notify(best, `¡{player.DisplayName} te ha empujado!`)
 	return true
 end

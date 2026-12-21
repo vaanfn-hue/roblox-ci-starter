@@ -17,6 +17,7 @@ local Progression = require(ReplicatedStorage.Shared.Progression)
 local Signal = require(ReplicatedStorage.Shared.Signal)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 local LavaService = require(script.Parent.LavaService)
+local MovementGuard = require(script.Parent.MovementGuard)
 local RewardService = require(script.Parent.RewardService)
 local TowerItems = require(script.Parent.TowerItems)
 
@@ -36,6 +37,8 @@ export type RoundContext = {
 	lava: LavaService.LavaService,
 	alivePlayers: () -> { Player },
 	isAlive: (player: Player) -> boolean,
+	-- Empuja a un jugador; el servidor comprueba que se aplica (MovementGuard).
+	knockback: (player: Player, velocity: Vector3) -> (),
 }
 
 -- Progreso guardado del jugador (PlayerDataService). nil = sus datos no están cargados.
@@ -64,6 +67,7 @@ type Round = {
 	arena: Folder,
 	lava: LavaService.LavaService,
 	items: TowerItems.TowerItems,
+	guard: MovementGuard.MovementGuard,
 	connections: { RBXScriptConnection },
 }
 
@@ -167,6 +171,7 @@ function RoundService.start(options: Options)
 		entry.eliminatedAt = elapsed
 		entry.left = reason == "salio"
 		r.items:clear(player)
+		r.guard:forget(player)
 		if reason == "cayo" then
 			player:SetAttribute("InTowerRound", false)
 			sendHome(player)
@@ -226,6 +231,13 @@ function RoundService.start(options: Options)
 		for _, connection in r.connections do
 			connection:Disconnect()
 		end
+		local guardStats = r.guard:stats()
+		if guardStats.enforced + guardStats.corrected > 0 then
+			print(
+				`[RoundService] vigilancia: {guardStats.enforced} empujones aplicados por el servidor, {guardStats.corrected} correcciones`
+			)
+		end
+		r.guard:destroy()
 		r.arena:Destroy()
 		options.rewards:forgetRound(r.id)
 		resultsUntil = os.clock() + TowerRound.RESULTS_SECONDS
@@ -267,6 +279,7 @@ function RoundService.start(options: Options)
 			arena = arena,
 			lava = LavaService.new(arena),
 			items = nil :: any,
+			guard = MovementGuard.new({ remote = knockbackRemote, notify = options.notify }),
 			connections = {},
 		}
 		r.items = TowerItems.new(arena, {
@@ -277,7 +290,9 @@ function RoundService.start(options: Options)
 				return alivePlayers(r)
 			end,
 			notify = options.notify,
-			knockback = knockbackRemote,
+			knockback = function(player, velocity)
+				r.guard:push(player, velocity)
+			end,
 		})
 
 		local bottom = TowerRound.TOWER_TOP - TowerRound.TOWER_HEIGHT
@@ -332,6 +347,7 @@ function RoundService.start(options: Options)
 			if character then
 				character:PivotTo(CFrame.new(pos.x, TowerRound.TOWER_TOP + 4, pos.z))
 			end
+			r.guard:reset(players[index])
 			-- Para empezar, a todos les tocan bloques: sin ellos no se puede salir de la torre.
 			r.items:give(players[index], TowerRound.item("bloques") :: TowerRound.Item)
 		end
@@ -346,6 +362,9 @@ function RoundService.start(options: Options)
 			isAlive = function(player)
 				return r.alive[player] == true
 			end,
+			knockback = function(player, velocity)
+				r.guard:push(player, velocity)
+			end,
 		}
 		RoundService.roundStarted:fire(r.id, players, context)
 	end
@@ -355,6 +374,7 @@ function RoundService.start(options: Options)
 	local function tickRound(r: Round)
 		local elapsed = os.clock() - r.startClock
 		r.lava:update(elapsed)
+		r.guard:sample(alivePlayers(r))
 
 		for _, player in alivePlayers(r) do
 			local root = rootOf(player)
