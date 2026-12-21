@@ -144,7 +144,9 @@ function TowerClient.start(gui: ScreenGui)
 		elseif inQueue then
 			bar.Text = if phase == "cuenta"
 				then `Torres del Caos: empieza en {countdown} s`
-				elseif phase == "ronda" or phase == "resultados" then "Torres del Caos: hay una ronda en marcha, entras en la siguiente"
+				elseif
+					phase == "ronda" or phase == "resultados"
+				then "Torres del Caos: hay una ronda en marcha, entras en la siguiente"
 				else `Torres del Caos: esperando jugadores ({queued}/{needed})`
 		end
 	end
