@@ -1,5 +1,6 @@
 --!strict
--- TowerItems: los objetos de una ronda de Torres del Caos (Bloques, Empujón, Plataforma, Escudo).
+-- TowerItems: los objetos de una ronda de Torres del Caos (Bloques, Empujón, Plataforma, Escudo,
+-- Escalera y Bomba).
 -- Son Tools sin mango; al usarlas, el servidor valida TODO (que sigues en la ronda, el tiempo entre
 -- usos, dónde va cada bloque y a quién empujas). Una instancia por ronda, que vive con la arena.
 -- Aquí se engancharán los objetos y eventos del futuro Chaos Engine.
@@ -28,7 +29,11 @@ export type TowerItems = {
 	setColor: (self: TowerItems, player: Player, color: Color3) -> (),
 	isShielded: (self: TowerItems, player: Player) -> boolean,
 	crumble: (self: TowerItems, fraction: number, rng: Random) -> number,
+	blast: (self: TowerItems, center: Vector3, radius: number, color: Color3) -> number,
+	shockwave: (self: TowerItems, center: Vector3, radius: number, speed: number, except: Player?) -> { Player },
 }
+
+local BOMB_COLOR = Color3.fromRGB(255, 140, 40)
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
@@ -119,6 +124,96 @@ function TowerItems.crumble(self: any, fraction: number, rng: Random): number
 	return count
 end
 
+-- Explosión: rompe los bloques construidos a `radius` studs (nunca las torres ni el islote) y deja una
+-- marca "BlastMark" que el cliente convierte en fuego y sonido. Devuelve cuántos bloques rompe.
+function TowerItems.blast(self: any, center: Vector3, radius: number, color: Color3): number
+	if self._arena.Parent == nil then
+		return 0 -- la ronda ya acabó
+	end
+	local broken = 0
+	for block, key in table.clone(self._blocks) do
+		if (block.Position - center).Magnitude <= radius then
+			self._blocks[block] = nil
+			self._cells[key] = nil
+			self._blockCount -= 1
+			block:Destroy()
+			broken += 1
+		end
+	end
+	local mark = Instance.new("Part")
+	mark.Name = "BlastMark"
+	mark.Anchored = true
+	mark.CanCollide = false
+	mark.CanQuery = false
+	mark.CanTouch = false
+	mark.Transparency = 1
+	mark.Size = Vector3.one
+	mark.Position = center
+	mark:SetAttribute("Radius", radius)
+	mark:SetAttribute("Color", color)
+	mark.Parent = self._arena
+	task.delay(1, function()
+		mark:Destroy()
+	end)
+	return broken
+end
+
+-- Onda expansiva: empuja hacia fuera (y un poco hacia arriba) a los vivos a `radius` studs.
+-- El escudo protege. Devuelve a quién ha empujado.
+function TowerItems.shockwave(self: any, center: Vector3, radius: number, speed: number, except: Player?): { Player }
+	local hit = {}
+	for _, other in self._deps.alivePlayers() do
+		local root = if other ~= except then rootOf(other) else nil
+		if root and not self:isShielded(other) then
+			local offset = (root.Position - center) * Vector3.new(1, 0, 1)
+			if (root.Position - center).Magnitude <= radius then
+				local direction = if offset.Magnitude > 0.1 then offset.Unit else Vector3.new(1, 0, 0)
+				self._deps.knockback(other, direction * speed + Vector3.new(0, speed * 0.5, 0))
+				table.insert(hit, other)
+			end
+		end
+	end
+	return hit
+end
+
+function TowerItems._bomb(self: any, player: Player, root: BasePart)
+	local look = root.CFrame.LookVector
+	local target = TowerRound.bombTarget(root.Position.X, root.Position.Y, root.Position.Z, look.X, look.Z)
+	local position = Vector3.new(target.x, target.y, target.z)
+	local bomb = Instance.new("Part")
+	bomb.Name = "Bomb"
+	bomb.Shape = Enum.PartType.Ball
+	bomb.Size = Vector3.one * 2.2
+	bomb.Anchored = true
+	bomb.CanCollide = false
+	bomb.CanQuery = false
+	bomb.Material = Enum.Material.SmoothPlastic
+	bomb.Color = Color3.fromRGB(30, 30, 36)
+	bomb.Position = position
+	local fuse = Instance.new("PointLight")
+	fuse.Color = BOMB_COLOR
+	fuse.Range = 10
+	fuse.Brightness = 3
+	fuse.Parent = bomb
+	bomb.Parent = self._arena
+	task.delay(TowerRound.BOMB_FUSE, function()
+		bomb:Destroy()
+		if self._arena.Parent == nil then
+			return
+		end
+		local broken = self:blast(position, TowerRound.BOMB_RADIUS, BOMB_COLOR)
+		local hit = self:shockwave(position, TowerRound.BOMB_PUSH_RADIUS, TowerRound.BOMB_PUSH_SPEED, nil)
+		for _, other in hit do
+			if other ~= player then
+				self._deps.notify(other, `¡La bomba de {player.DisplayName} te ha alcanzado!`)
+			end
+		end
+		if broken > 0 or #hit > 0 then
+			self._deps.notify(player, `💣 Bomba: {broken} bloques rotos`)
+		end
+	end)
+end
+
 function TowerItems._push(self: any, player: Player, root: BasePart): boolean
 	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	if look.Magnitude < 0.01 then
@@ -200,6 +295,16 @@ function TowerItems._use(self: any, player: Player, tool: Tool, item: TowerRound
 		used = self:_push(player, root)
 	elseif item.id == "escudo" then
 		self:_shield(player)
+		used = true
+	elseif item.id == "escalera" then
+		local look = root.CFrame.LookVector
+		for _, cell in TowerRound.stairCells(root.Position.X, y, root.Position.Z, look.X, look.Z) do
+			if self:_placeBlock(player, cell.x, cell.y, cell.z) then
+				used = true
+			end
+		end
+	elseif item.id == "bomba" then
+		self:_bomb(player, root)
 		used = true
 	end
 	if not used then

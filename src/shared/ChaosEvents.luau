@@ -71,7 +71,44 @@ ChaosEvents.EVENTS = {
 		rarity = "legendario",
 		icon = "🌋",
 	},
+	{
+		id = "niebla",
+		name = "Niebla",
+		description = "Una niebla espesa no deja ver más allá de unos pocos bloques",
+		weight = 20,
+		duration = 12,
+		minLevel = 2,
+		rarity = "comun",
+		icon = "🌫️",
+	},
+	{
+		id = "terremoto",
+		name = "Terremoto",
+		description = "Todo tiembla y algunos bloques construidos se caen",
+		weight = 15,
+		duration = 6,
+		minLevel = 2,
+		rarity = "raro",
+		icon = "🫨",
+	},
+	{
+		id = "rayos",
+		name = "Tormenta de rayos",
+		description = "Caen rayos donde estás: ¡muévete cuando veas el círculo rojo!",
+		weight = 12,
+		duration = 10,
+		minLevel = 3,
+		rarity = "epico",
+		icon = "⚡",
+	},
 } :: { Event }
+
+-- Tormenta de rayos: cada cuánto cae uno, el aviso en el suelo y su alcance.
+ChaosEvents.LIGHTNING_EVERY = 2
+ChaosEvents.LIGHTNING_WARNING = 1.2
+ChaosEvents.LIGHTNING_RADIUS = 5
+-- Terremoto: fracción de bloques construidos que cae en cada sacudida (una por segundo).
+ChaosEvents.QUAKE_CRUMBLE = 0.08
 
 function ChaosEvents.get(id: string): Event?
 	for _, event in ChaosEvents.EVENTS do

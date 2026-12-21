@@ -12,10 +12,11 @@ describe("TowerRound", function()
 		end
 		expect(math.abs(total - 100) < 1e-9).toBe(true)
 		expect(TowerRound.rollItem(0).id).toBe("bloques")
-		expect(TowerRound.rollItem(0.39).id).toBe("bloques")
-		expect(TowerRound.rollItem(0.40).id).toBe("empujon")
-		expect(TowerRound.rollItem(0.99).id).toBe("escudo")
-		expect(TowerRound.rollItem(1).id).toBe("escudo") -- fuera de rango: no peta
+		expect(TowerRound.rollItem(0.33).id).toBe("bloques")
+		expect(TowerRound.rollItem(0.34).id).toBe("empujon")
+		expect(TowerRound.rollItem(0.91).id).toBe("escalera")
+		expect(TowerRound.rollItem(0.99).id).toBe("bomba")
+		expect(TowerRound.rollItem(1).id).toBe("bomba") -- fuera de rango: no peta
 	end)
 
 	it("reparto con tiradas repartidas por igual en [0, 1)", function()
@@ -24,9 +25,9 @@ describe("TowerRound", function()
 			local id = TowerRound.rollItem((i - 0.5) / 20000).id
 			counts[id] = (counts[id] or 0) + 1
 		end
-		expect(math.abs(counts.bloques / 20000 - 0.40) < 0.001).toBe(true)
-		expect(math.abs(counts.empujon / 20000 - 0.25) < 0.001).toBe(true)
-		expect(math.abs(counts.escudo / 20000 - 0.15) < 0.001).toBe(true)
+		for _, item in TowerRound.ITEMS do
+			expect(math.abs(counts[item.id] / 20000 - item.weight / 100) < 0.001).toBe(true)
+		end
 	end)
 
 	it("en Studio se puede jugar solo; en el juego publicado hacen falta 2", function()
@@ -97,6 +98,70 @@ describe("TowerRound", function()
 		expect(TowerRound.reward(1000, false)).toBe(1000 * TowerRound.PLAY_SECONDS)
 		expect(TowerRound.reward(0 / 0, true)).toBe(TowerRound.MIN_WIN)
 		expect(TowerRound.reward(-5, false)).toBe(TowerRound.MIN_PLAY)
+	end)
+	it("cada arena coloca las torres dentro, en la rejilla y sin poder saltar de una a otra", function()
+		for _, arena in TowerRound.ARENAS do
+			for count = 1, TowerRound.MAX_PLAYERS do
+				local layout = TowerRound.layout(arena.id, count)
+				expect(#layout.towers).toBe(count)
+				for i, a in layout.towers do
+					expect(a.x % TowerRound.CELL).toBe(0)
+					expect(a.z % TowerRound.CELL).toBe(0)
+					expect(TowerRound.canBuild(a.x, TowerRound.TOWER_TOP, a.z)).toBe(true)
+					for j, b in layout.towers do
+						if i ~= j then
+							local distance = math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+							expect(distance >= TowerRound.TOWER_SPACING - TowerRound.CELL).toBe(true)
+						end
+					end
+					-- Del islote (si hay) tampoco se llega de un salto.
+					for _, cell in layout.island do
+						local distance = math.sqrt((a.x - cell.x) ^ 2 + (a.z - cell.z) ^ 2)
+						expect(distance >= TowerRound.TOWER_SPACING - TowerRound.CELL).toBe(true)
+					end
+				end
+			end
+		end
+	end)
+
+	it("solo la Corona tiene islote, de 3x3 celdas en el centro", function()
+		for _, arena in TowerRound.ARENAS do
+			local island = TowerRound.layout(arena.id, 6).island
+			expect(#island).toBe(if arena.id == "corona" then 9 else 0)
+		end
+		expect(TowerRound.layout("no-existe", 3).towers[1] ~= nil).toBe(true) -- desconocida: anillo
+	end)
+
+	it("la arena cambia cada ronda: nunca repite la anterior", function()
+		for _, last in TowerRound.ARENAS do
+			for i = 0, 99 do
+				expect(TowerRound.pickArena(i / 100, last.id).id ~= last.id).toBe(true)
+			end
+		end
+		expect(TowerRound.arena(TowerRound.pickArena(1, nil).id) ~= nil).toBe(true)
+	end)
+
+	it("la escalera sube un escalón por celda hacia donde miras", function()
+		local cells = TowerRound.stairCells(-450, 58.5, 0, 0.9, 0.2)
+		expect(#cells).toBe(TowerRound.STAIR_STEPS)
+		for i, cell in cells do
+			expect(cell.x).toBe(-450 + TowerRound.CELL * i)
+			expect(cell.z).toBe(0)
+			expect(cell.y).toBe(58.5 + TowerRound.CELL * (i - 1))
+		end
+		local back = TowerRound.stairCells(-450, 58.5, 0, 0.1, -1)
+		expect(back[2].z).toBe(-2 * TowerRound.CELL)
+		expect(back[2].x).toBe(-450)
+	end)
+
+	it("la bomba cae delante y nunca fuera de la arena", function()
+		local target = TowerRound.bombTarget(-450, 60, 0, 1, 0)
+		expect(target.x).toBe(-450 + TowerRound.BOMB_DISTANCE)
+		expect(target.y).toBe(60)
+		local edge = TowerRound.bombTarget(TowerRound.ARENA_X + TowerRound.ARENA_HALF_SIZE, 60, 0, 1, 0)
+		expect(edge.x).toBe(TowerRound.ARENA_X + TowerRound.ARENA_HALF_SIZE)
+		local still = TowerRound.bombTarget(-450, 60, 0, 0, 0)
+		expect(still.x).toBe(-450)
 	end)
 end)
 

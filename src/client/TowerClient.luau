@@ -32,6 +32,8 @@ local ITEM_ICONS: { [string]: string } = {
 	empujon = "👊",
 	plataforma = "🟫",
 	escudo = "🛡️",
+	escalera = "🪜",
+	bomba = "💣",
 }
 
 local function number(value: any): number

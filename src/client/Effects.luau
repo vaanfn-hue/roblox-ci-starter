@@ -7,9 +7,11 @@
 -- Todo efecto temporal se borra solo; los bucles por frame solo recorren lo que está a la vista.
 
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local ChaosEvents = require(ReplicatedStorage.Shared.ChaosEvents)
@@ -354,6 +356,39 @@ local function windStreaks(seconds: number)
 	end
 end
 
+-- Niebla: solo en este cliente. Espesa la atmósfera del cielo y la devuelve como estaba al acabar.
+local fogUntil = 0
+local function fog(seconds: number)
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	if atmosphere == nil then
+		return
+	end
+	local alreadyFoggy = os.clock() < fogUntil
+	fogUntil = math.max(fogUntil, os.clock() + seconds)
+	if alreadyFoggy then
+		return
+	end
+	local original = { Density = atmosphere.Density, Haze = atmosphere.Haze, Offset = atmosphere.Offset }
+	local info = TweenInfo.new(1.5)
+	TweenService:Create(atmosphere, info, { Density = 0.75, Haze = 3, Offset = 0 }):Play()
+	task.spawn(function()
+		while os.clock() < fogUntil do
+			task.wait(0.25)
+		end
+		TweenService:Create(atmosphere, info, original):Play()
+	end)
+end
+
+-- Terremoto: sacudidas de cámara con un retumbar cada segundo.
+local function quake(seconds: number)
+	for i = 0, math.max(math.floor(seconds) - 1, 0) do
+		task.delay(i, function()
+			Effects.shake(0.7, 0.9)
+			Sfx.play("rumble", 0.7, 0.8 + math.random() * 0.3)
+		end)
+	end
+end
+
 local function onEventLaunched(event: ChaosEvents.Event)
 	local id = event.id
 	if id == "lluvia" then
@@ -375,6 +410,13 @@ local function onEventLaunched(event: ChaosEvents.Event)
 		Sfx.play("rumble")
 		Effects.flash(Color3.fromRGB(255, 70, 20), 0.45, 0.8)
 		Effects.shake(1, 1.5)
+	elseif id == "niebla" then
+		fog(event.duration)
+	elseif id == "terremoto" then
+		quake(event.duration)
+	elseif id == "rayos" then
+		Effects.flash(Color3.fromRGB(200, 225, 255), 0.4, 0.4)
+		Sfx.play("rumble")
 	elseif id == "supersalto" then
 		Sfx.play("spring")
 		local root = characterRoot()
@@ -502,6 +544,22 @@ function Effects.start()
 		if arena.Name ~= "TowerArena" then
 			return
 		end
+		-- Explosiones (bomba y rayos): el servidor deja una marca "BlastMark" y aquí se ve y se oye.
+		arena.DescendantAdded:Connect(function(child)
+			if child.Name ~= "BlastMark" or not child:IsA("BasePart") then
+				return
+			end
+			local radius = child:GetAttribute("Radius")
+			local color = child:GetAttribute("Color")
+			local size = if type(radius) == "number" then radius / 4 else 1.5
+			local tint = if typeof(color) == "Color3" then color else Theme.colors.orange
+			Effects.worldBurst(child.Position, tint, size)
+			Sfx.playAt("explosion", child.Position, 260, 0.9 + math.random() * 0.2)
+			local root = characterRoot()
+			if root and (root.Position - child.Position).Magnitude < 30 then
+				Effects.shake(0.5, 0.4)
+			end
+		end)
 		local lava = arena:WaitForChild("Lava", 10)
 		if lava and lava:IsA("BasePart") then
 			dressLava(lava)
@@ -537,7 +595,14 @@ function Effects.start()
 			Sfx.play("defeat")
 		elseif inRound and not wasInRound then
 			Effects.flash(Theme.colors.orange, 0.35, 0.6)
-			Effects.bigText("¡SOBREVIVE!", Theme.colors.yellow, "El último en pie gana")
+			local arenaName = state:GetAttribute("Arena")
+			Effects.bigText(
+				"¡SOBREVIVE!",
+				Theme.colors.yellow,
+				if type(arenaName) == "string" and arenaName ~= ""
+					then `Arena {arenaName} · El último en pie gana`
+					else "El último en pie gana"
+			)
 			Sfx.play("whoosh")
 		end
 		wasInRound = inRound

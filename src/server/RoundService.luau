@@ -90,6 +90,7 @@ local roundCount = 0
 local countdownEnd: number? = nil
 local resultsUntil = 0
 local lastQueueToggle: { [Player]: number } = {}
+local lastArenaId: string? = nil
 local started = false
 
 local function rootOf(player: Player): BasePart?
@@ -296,7 +297,25 @@ function RoundService.start(options: Options)
 		})
 
 		local bottom = TowerRound.TOWER_TOP - TowerRound.TOWER_HEIGHT
-		local towers = TowerRound.towerPositions(#players)
+		-- Cada ronda, una forma de arena distinta a la anterior.
+		local arenaDef = TowerRound.pickArena(rng:NextNumber(), lastArenaId)
+		lastArenaId = arenaDef.id
+		setState("Arena", arenaDef.name)
+		local layout = TowerRound.layout(arenaDef.id, #players)
+		local towers = layout.towers
+		for _, cell in layout.island do
+			local y = TowerRound.TOWER_TOP - TowerRound.CELL / 2
+			local piece = Instance.new("Part")
+			piece.Name = "Island"
+			piece.Anchored = true
+			piece.Size = Vector3.one * TowerRound.CELL
+			piece.Position = Vector3.new(cell.x, y, cell.z)
+			piece.Material = Enum.Material.Slate
+			piece.Color = Color3.fromRGB(120, 90, 170)
+			piece.TopSurface = Enum.SurfaceType.Smooth
+			piece.Parent = arena
+			r.items:occupy(cell.x, y, cell.z)
+		end
 		for index, pos in towers do
 			local tower = Instance.new("Part")
 			tower.Name = "Tower"
@@ -351,7 +370,10 @@ function RoundService.start(options: Options)
 			-- Para empezar, a todos les tocan bloques: sin ellos no se puede salir de la torre.
 			r.items:give(players[index], TowerRound.item("bloques") :: TowerRound.Item)
 		end
-		print(`[RoundService] ronda {r.id} empieza con {#players} jugadores`)
+		print(`[RoundService] ronda {r.id} empieza con {#players} jugadores en la arena {arenaDef.name}`)
+		for _, player in players do
+			options.notify(player, `🏟️ Arena: {arenaDef.name} · {arenaDef.description}`)
+		end
 		local context: RoundContext = {
 			arena = arena,
 			items = r.items,

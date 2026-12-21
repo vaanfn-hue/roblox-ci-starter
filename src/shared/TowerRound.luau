@@ -43,32 +43,53 @@ TowerRound.ITEMS = {
 	{
 		id = "bloques",
 		name = "Bloques",
-		weight = 40,
+		weight = 34,
 		uses = 8,
 		description = "Pon un bloque delante de tus pies: sirve para hacer puentes",
 	},
 	{
 		id = "empujon",
 		name = "Empujón",
-		weight = 25,
+		weight = 20,
 		uses = 3,
 		description = "Empuja al jugador que tengas delante",
 	},
 	{
 		id = "plataforma",
 		name = "Plataforma",
-		weight = 20,
+		weight = 16,
 		uses = 1,
 		description = "Crea un suelo de 3x3 bloques bajo tus pies",
 	},
 	{
 		id = "escudo",
 		name = "Escudo",
-		weight = 15,
+		weight = 12,
 		uses = 1,
 		description = "Nadie puede empujarte durante 10 segundos",
 	},
+	{
+		id = "escalera",
+		name = "Escalera",
+		weight = 10,
+		uses = 2,
+		description = "Sube 4 escalones hacia donde miras: para escapar de la lava",
+	},
+	{
+		id = "bomba",
+		name = "Bomba",
+		weight = 8,
+		uses = 1,
+		description = "Lánzala delante: rompe bloques y empuja a quien esté cerca",
+	},
 } :: { Item }
+
+TowerRound.STAIR_STEPS = 4
+TowerRound.BOMB_DISTANCE = 9 -- studs delante del jugador donde cae la bomba
+TowerRound.BOMB_FUSE = 1.5 -- segundos hasta que explota
+TowerRound.BOMB_RADIUS = 7 -- rompe los bloques construidos a esta distancia (las torres no)
+TowerRound.BOMB_PUSH_RADIUS = 10
+TowerRound.BOMB_PUSH_SPEED = 55
 
 TowerRound.SHIELD_SECONDS = 10
 TowerRound.PUSH_RANGE = 8
@@ -128,7 +149,50 @@ end
 -- Posiciones de las torres: en círculo alrededor del centro de la arena, alineadas con la rejilla.
 -- El radio crece con el número de jugadores para que entre torres vecinas haya TOWER_SPACING.
 function TowerRound.towerPositions(count: number): { { x: number, z: number } }
-	local radius = math.max(TowerRound.TOWER_SPACING, count * TowerRound.TOWER_SPACING / (2 * math.pi))
+	return TowerRound.layout("anillo", count).towers
+end
+
+-- ===== Arenas: cada ronda las torres se colocan de una forma distinta =====
+
+export type Arena = { id: string, name: string, description: string }
+
+TowerRound.ARENAS = {
+	{ id = "anillo", name = "Anillo", description = "Torres en círculo" },
+	{ id = "cuadricula", name = "Cuadrícula", description = "Torres en filas y columnas" },
+	{ id = "zigzag", name = "Zigzag", description = "Dos filas desplazadas: los vecinos quedan cerca" },
+	{ id = "corona", name = "Corona", description = "Círculo con un islote en el centro: todos van a por él" },
+} :: { Arena }
+
+TowerRound.ISLAND_CELLS = 1 -- el islote de la Corona mide (2·n+1)² celdas: 3x3
+
+function TowerRound.arena(id: string): Arena?
+	for _, arena in TowerRound.ARENAS do
+		if arena.id == id then
+			return arena
+		end
+	end
+	return nil
+end
+
+-- Elige arena con una tirada en [0, 1), sin repetir la anterior.
+function TowerRound.pickArena(roll: number, lastId: string?): Arena
+	local list = {}
+	for _, arena in TowerRound.ARENAS do
+		if arena.id ~= lastId then
+			table.insert(list, arena)
+		end
+	end
+	local index = math.clamp(math.floor(math.clamp(roll, 0, 0.999999) * #list) + 1, 1, #list)
+	return list[index]
+end
+
+export type Layout = {
+	towers: { { x: number, z: number } },
+	island: { { x: number, z: number } }, -- celdas del islote central (vacío si no hay)
+}
+
+local function circle(count: number, minRadius: number): { { x: number, z: number } }
+	local radius = math.max(minRadius, count * TowerRound.TOWER_SPACING / (2 * math.pi))
 	local list = {}
 	for i = 1, count do
 		local angle = (i - 1) / count * 2 * math.pi
@@ -140,6 +204,48 @@ function TowerRound.towerPositions(count: number): { { x: number, z: number } }
 	return list
 end
 
+-- Torres (y el islote, si lo hay) de una arena para `count` jugadores.
+function TowerRound.layout(arenaId: string, count: number): Layout
+	local spacing = TowerRound.TOWER_SPACING
+	local towers: { { x: number, z: number } } = {}
+	local island: { { x: number, z: number } } = {}
+	if arenaId == "cuadricula" then
+		local columns = math.ceil(math.sqrt(count))
+		local rows = math.ceil(count / columns)
+		local step = spacing + TowerRound.CELL
+		for i = 1, count do
+			local column = (i - 1) % columns
+			local row = (i - 1) // columns
+			table.insert(towers, {
+				x = TowerRound.snap(TowerRound.ARENA_X + (column - (columns - 1) / 2) * step),
+				z = TowerRound.snap(TowerRound.ARENA_Z + (row - (rows - 1) / 2) * step),
+			})
+		end
+	elseif arenaId == "zigzag" then
+		local stepX = 12
+		local offsetZ = 12
+		for i = 1, count do
+			table.insert(towers, {
+				x = TowerRound.snap(TowerRound.ARENA_X + (i - (count + 1) / 2) * stepX),
+				z = TowerRound.snap(TowerRound.ARENA_Z + (if i % 2 == 1 then -offsetZ else offsetZ)),
+			})
+		end
+	elseif arenaId == "corona" then
+		-- El islote ocupa el centro: las torres, a TOWER_SPACING de su borde como poco.
+		local islandHalf = TowerRound.ISLAND_CELLS * TowerRound.CELL + TowerRound.CELL / 2
+		towers = circle(count, spacing + islandHalf + TowerRound.CELL)
+		local cx, cz = TowerRound.snap(TowerRound.ARENA_X), TowerRound.snap(TowerRound.ARENA_Z)
+		for dx = -TowerRound.ISLAND_CELLS, TowerRound.ISLAND_CELLS do
+			for dz = -TowerRound.ISLAND_CELLS, TowerRound.ISLAND_CELLS do
+				table.insert(island, { x = cx + dx * TowerRound.CELL, z = cz + dz * TowerRound.CELL })
+			end
+		end
+	else
+		towers = circle(count, spacing)
+	end
+	return { towers = towers, island = island }
+end
+
 -- Celda delante del jugador, en el eje hacia el que más mira (así los puentes salen rectos).
 function TowerRound.cellInFront(x: number, z: number, lookX: number, lookZ: number): (number, number)
 	local cx, cz = TowerRound.snap(x), TowerRound.snap(z)
@@ -147,6 +253,36 @@ function TowerRound.cellInFront(x: number, z: number, lookX: number, lookZ: numb
 		return cx + (if lookX >= 0 then TowerRound.CELL else -TowerRound.CELL), cz
 	end
 	return cx, cz + (if lookZ >= 0 then TowerRound.CELL else -TowerRound.CELL)
+end
+
+-- Celdas de una escalera que sube hacia donde mira el jugador, empezando delante de sus pies.
+-- (x, z): posición del jugador; y: centro del bloque a ras de sus pies (blockY).
+export type Cell = { x: number, y: number, z: number }
+
+function TowerRound.stairCells(x: number, y: number, z: number, lookX: number, lookZ: number): { Cell }
+	local cx, cz = TowerRound.snap(x), TowerRound.snap(z)
+	local nx, nz = TowerRound.cellInFront(x, z, lookX, lookZ)
+	local dx, dz = nx - cx, nz - cz
+	local cells = {}
+	for i = 1, TowerRound.STAIR_STEPS do
+		table.insert(cells, { x = cx + dx * i, y = y + TowerRound.CELL * (i - 1), z = cz + dz * i })
+	end
+	return cells
+end
+
+-- Dónde cae una bomba: BOMB_DISTANCE delante, sin salirse de la arena.
+function TowerRound.bombTarget(x: number, y: number, z: number, lookX: number, lookZ: number): Cell
+	local length = math.sqrt(lookX * lookX + lookZ * lookZ)
+	local ux, uz = 0, 0
+	if length > 1e-6 then
+		ux, uz = lookX / length, lookZ / length
+	end
+	local half = TowerRound.ARENA_HALF_SIZE
+	return {
+		x = math.clamp(x + ux * TowerRound.BOMB_DISTANCE, TowerRound.ARENA_X - half, TowerRound.ARENA_X + half),
+		y = y,
+		z = math.clamp(z + uz * TowerRound.BOMB_DISTANCE, TowerRound.ARENA_Z - half, TowerRound.ARENA_Z + half),
+	}
 end
 
 -- ¿Se puede poner un bloque en (x, y, z)? Dentro de la arena y sin pasarse de altura.
