@@ -79,11 +79,11 @@ local function stand(folder: Folder, egg: Pets.Egg, spot: Vector3, onOpen: (stri
 	sign.LightInfluence = 0
 	sign.Adornee = base
 	sign.Parent = base
-	local title = Theme.title(sign, { Size = UDim2.new(1, 0, 0.6, 0), Text = egg.name }, 30)
+	local title = Theme.title(sign, { Size = UDim2.fromScale(1, 0.6), Text = egg.name }, 30)
 	Theme.gradient(title, Color3.new(1, 1, 1), glow)
 	Theme.label(sign, {
 		Position = UDim2.fromScale(0, 0.6),
-		Size = UDim2.new(1, 0, 0.4, 0),
+		Size = UDim2.fromScale(1, 0.4),
 		TextColor3 = Theme.colors.yellow,
 		Text = `desde 💰 {Format.number(egg.price)}`,
 	}, 20)

@@ -162,11 +162,11 @@ function Simulate.player(arch: Archetypes.Archetype, horizonDays: number, rand: 
 				for _, egg in Pets.EGGS do
 					if egg.zone == nil or Zones.isUnlocked(zones, egg.zone) then
 						local bonus = eggBonus[egg.id]
-						local price = Pets.eggPrice(pets, egg.id)
+						local thisPrice = Pets.eggPrice(pets, egg.id)
 						local gain = baseActive * zoneMultiplier * bonus
-						local payback = if gain > 0 then price / gain else math.huge
+						local payback = if gain > 0 then thisPrice / gain else math.huge
 						if payback < eggPayback then
-							eggPrice, eggPayback, eggChoice = price, payback, egg.id
+							eggPrice, eggPayback, eggChoice = thisPrice, payback, egg.id
 						end
 					end
 				end
