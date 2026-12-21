@@ -230,6 +230,25 @@ bajo el marcador) y nunca sale el mismo dos veces seguidas:
   Para que Roblox las enseñe hay que registrarlo una vez: Creator Hub → tu experiencia →
   **Leaderboards** → crear con el data store ordenado `TowerWins` → activarlo.
 - Guardado: `SaveData` v4 añade el bloque `progress` (los datos v3 se migran solos).
+### Anti-trampas (vigilancia de movimiento)
+
+Cada personaje lo mueve su propio cliente, así que el servidor no puede impedir una trampa, pero
+la comprueba durante la ronda (`MovementGuard`, uno por ronda; reglas en `MovementRules`, con tests):
+
+- **Empujones** (Empujón y Vendaval): se mandan al cliente para que se sientan al instante, y el
+  servidor mira si el personaje se movió en esa dirección. Si no, toma el control del personaje un
+  momento y aplica el empujón él mismo. Ignorarlo con trampas ya no sirve.
+- **Teletransportes**: un salto imposible devuelve al jugador a su última posición válida al momento.
+- **Velocidad**: ir más rápido de lo posible puede ser lag, así que hacen falta 3 avisos en 6 s.
+- La velocidad máxima sale del `WalkSpeed` del servidor (un tramposo que lo cambia en su cliente no
+  cambia ese valor) y se amplía un momento tras cada empujón.
+
+Los avisos salen en la consola del servidor (`[MovementGuard] …`) y al final de cada ronda se
+resume cuántos empujones aplicó el servidor y cuántas correcciones hubo.
+
+No cubre todo: volar (fly hack) dentro de los límites de velocidad o atravesar paredes no se
+detectan. Para eso está Server Authority de Roblox (`Workspace.AuthorityMode`), que obliga a
+reescribir el movimiento y cambia varios ajustes del juego.
 ### Probarlo en Studio
 
 1. Pulsa ▶ Play y camina hasta la plataforma morada (a la izquierda del spawn); pulsa **F**.
