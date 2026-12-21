@@ -134,7 +134,8 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
 
 - Cada jugador aparece encima de una **torre de un bloque de ancho**, flotando sobre el vacío al
   oeste del mapa. Las torres están demasiado separadas para saltar de una a otra.
-- Al empezar a todos les tocan **Bloques**, y después un objeto al azar cada 6 s:
+- Al empezar a todos les tocan **Bloques**, y después un objeto al azar cada pocos segundos
+  (6 s al principio, 4 s al final):
 
   | Objeto | Probabilidad | Usos | Qué hace |
   |---|---|---|---|
@@ -143,14 +144,57 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
   | Plataforma | 20 % | 1 | crea un suelo de 3x3 bloques bajo tus pies |
   | Escudo | 15 % | 1 | nadie puede empujarte durante 10 s |
 
-- Al minuto la **lava** empieza a subir (2 studs cada 5 s) y acaba pasando la cima de las torres:
-  hay que construir hacia arriba. Tocar la lava, caerse o morir te elimina.
+- **La dificultad sube por niveles** (`src/shared/DifficultyManager.luau`):
+
+  | Nivel | Desde | Lava | Objeto cada |
+  |---|---|---|---|
+  | Calma | 0:00 | quieta | 6 s |
+  | La lava despierta | 1:00 | +2 studs cada 5 s | 6 s |
+  | Caos | 2:00 | +3 studs cada 5 s | 5 s |
+  | Infierno | 2:30 | +3 studs cada 3 s | 4 s |
+
+  Al final de la ronda la lava pasa de largo la cima de las torres: hay que construir hacia arriba.
+  Tocar la lava, caerse o morir te elimina.
 - Gana el **último en pie**; si se acaban los 3 minutos, ganan todos los que sigan vivos.
 - **Premio:** 120 s de tus ingresos al ganar (mínimo 100) y 15 s por participar (mínimo 10), así
-  vale lo mismo al principio que al final del juego.
-- Todo lo decide el servidor (`src/server/TowerGame.luau`): la cola, el azar, dónde va cada bloque
-  y a quién empujas. Las reglas están en `src/shared/TowerRound.luau`, con tests. El empujón lo
-  aplica el cliente del empujado (su personaje lo mueve él): un tramposo podría ignorarlo.
+  vale lo mismo al principio que al final del juego. Quien se va del juego a mitad de ronda no cobra.
+- Al acabar, quienes han jugado ven un **panel de resultados** (puesto, tiempo aguantado y premio).
+
+### Arquitectura (Core Survival)
+
+| Módulo | Dónde | Qué hace |
+|---|---|---|
+| `RoundService` | servidor | ciclo espera → cuenta → ronda → resultados; cola, eliminaciones, entradas y salidas |
+| `LavaService` | servidor | la pieza de lava de cada ronda y quién la toca |
+| `TowerItems` | servidor | los objetos y su validación (celdas, alcance, tiempo entre usos, escudo) |
+| `RewardService` | servidor | paga como mucho **un** premio por jugador y ronda |
+| `PlayerDataService` | servidor | cambios de monedas y leaderstats sobre `PlayerStore` (no es otro guardado) |
+| `DifficultyManager` | compartido | niveles de dificultad (lógica pura, con tests) |
+| `RoundResults` | compartido | clasificación de la ronda (lógica pura, con tests) |
+| `Signal` | compartido | eventos para engancharse sin tocar la ronda |
+| `RoundResultsUI` / `TowerClient` | cliente | panel de resultados, cartel y marcador; no deciden nada |
+
+Todo lo decide el servidor: la cola, el azar, dónde va cada bloque, a quién empujas, quién cae y
+cuánto cobra. La única excepción es el empujón, que lo aplica el cliente del empujado (su personaje
+lo mueve él): un tramposo podría ignorarlo.
+
+**Para el Chaos Engine:** `RoundService` emite `roundStarted`, `roundEnded`, `playerEliminated` y
+`difficultyChanged`. Un sistema nuevo se engancha así, sin tocar la ronda:
+
+```lua
+RoundService.difficultyChanged:connect(function(roundId, level, levelIndex)
+	-- p. ej. lanzar un evento caótico al entrar en "Caos"
+end)
+```
+
+### Probarlo en Studio
+
+1. Pulsa ▶ Play y camina hasta la plataforma morada (a la izquierda del spawn); pulsa **F**.
+2. Tras 10 s apareces en una torre; la barra de arriba enseña nivel, jugadores, objeto, lava y tiempo.
+3. Usa los objetos con clic (o la tecla de su hueco) y construye hacia arriba.
+4. Al caer o al acabar el tiempo vuelves al hub y ves el panel de resultados.
+5. Para probar empujones y el "último en pie" hacen falta 2 jugadores:
+   *Test → Clients and Servers* con 2 clientes.
 ## Simulador de economía
 
 Simula miles de jugadores durante 30 días usando el `Economy.luau` **real** del juego, así que
