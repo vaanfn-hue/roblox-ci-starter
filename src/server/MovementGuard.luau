@@ -189,7 +189,7 @@ function MovementGuard.sample(self: any, players: { Player })
 		self._strikes[player] = strikes
 		local count = MovementRules.addStrike(strikes, now)
 		warn(`[MovementGuard] {player.Name}: movimiento {verdict} ({count}/{MovementRules.STRIKES_TO_CORRECT})`)
-		if MovementRules.shouldCorrect(count) and self._valid[player] then
+		if MovementRules.shouldCorrect(count, verdict) and self._valid[player] then
 			self._corrected += 1
 			self._strikes[player] = MovementRules.newStrikes()
 			local back = self._valid[player] :: Vector3

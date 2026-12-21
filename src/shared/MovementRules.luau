@@ -95,9 +95,11 @@ function MovementRules.addStrike(strikes: Strikes, now: number): number
 	return #strikes
 end
 
--- ¿Hay que corregirle (devolverle a su última posición válida)?
-function MovementRules.shouldCorrect(count: number): boolean
-	return count >= MovementRules.STRIKES_TO_CORRECT
+-- ¿Hay que corregirle (devolverle a su última posición válida)? Un teletransporte, al momento: si
+-- no, bastaría con quedarse quieto en el sitio nuevo para que contara como válido. Ir rápido puede
+-- ser lag, así que solo tras varios avisos seguidos.
+function MovementRules.shouldCorrect(count: number, verdict: Verdict?): boolean
+	return verdict == "teletransporte" or count >= MovementRules.STRIKES_TO_CORRECT
 end
 
 return MovementRules

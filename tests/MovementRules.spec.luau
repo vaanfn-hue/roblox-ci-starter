@@ -56,6 +56,9 @@ describe("MovementRules", function()
 		expect(MovementRules.shouldCorrect(2)).toBe(false)
 		expect(MovementRules.addStrike(strikes, 2)).toBe(3)
 		expect(MovementRules.shouldCorrect(3)).toBe(true)
+		-- Un teletransporte se corrige al primer aviso.
+		expect(MovementRules.shouldCorrect(1, "teletransporte")).toBe(true)
+		expect(MovementRules.shouldCorrect(1, "rapido")).toBe(false)
 		-- Mucho después: solo cuenta el nuevo.
 		expect(MovementRules.addStrike(strikes, 100)).toBe(1)
 	end)
