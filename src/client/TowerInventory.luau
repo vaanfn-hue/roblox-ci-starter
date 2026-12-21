@@ -156,6 +156,7 @@ local function makeIcon(parent: GuiObject, itemId: string): ViewportFrame
 		ZIndex = 12,
 	}, parent) :: ViewportFrame
 	local model = iconModel(itemId)
+	model.WorldPivot = CFrame.new() -- girar desde el centro del dibujo, no desde su primera pieza
 	-- Inclinado hacia la cámara para que se vea la parte de arriba (la plataforma, más: es plana).
 	-- El escudo y la flecha se ven mejor de frente, sin girar.
 	local tilt = if itemId == "plataforma" then 50 else 20
