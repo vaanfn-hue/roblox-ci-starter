@@ -139,10 +139,16 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
 
   | Objeto | Probabilidad | Usos | Qué hace |
   |---|---|---|---|
-  | Bloques | 40 % | 8 | pone un bloque delante de tus pies (puentes) |
-  | Empujón | 25 % | 3 | empuja al jugador que tengas delante |
-  | Plataforma | 20 % | 1 | crea un suelo de 3x3 bloques bajo tus pies |
-  | Escudo | 15 % | 1 | nadie puede empujarte durante 10 s |
+  | Bloques | 34 % | 8 | pone un bloque delante de tus pies (puentes) |
+  | Empujón | 20 % | 3 | empuja al jugador que tengas delante |
+  | Plataforma | 16 % | 1 | crea un suelo de 3x3 bloques bajo tus pies |
+  | Escudo | 12 % | 1 | nadie puede empujarte durante 10 s (ni bombas ni rayos) |
+  | Escalera | 10 % | 2 | 4 escalones subiendo hacia donde miras |
+  | Bomba | 8 % | 1 | cae 9 studs delante y explota a los 1,5 s: rompe bloques construidos y empuja (no a quien la lanza) |
+
+- **Arenas:** cada ronda las torres se colocan de una forma distinta a la anterior: **Anillo**,
+  **Cuadrícula**, **Zigzag** (vecinos más cerca) o **Corona** (círculo con un islote de 3x3 en el centro).
+  Están en `TowerRound.ARENAS` / `TowerRound.layout`, con tests para 1-12 jugadores.
 
 - **La dificultad sube por niveles** (`src/shared/DifficultyManager.luau`):
 
@@ -198,13 +204,16 @@ bajo el marcador) y nunca sale el mismo dos veces seguidas:
 
 | Evento | Prob. | Desde nivel | Qué hace |
 |---|---|---|---|
-| Lluvia de bloques | 30 % | 2 | todos reciben un paquete de Bloques |
-| Supersalto | 25 % | 2 | saltas el doble de alto durante 10 s |
-| Vendaval | 20 % | 2 | 3 ráfagas en una dirección al azar (el Escudo protege) |
-| Bloques frágiles | 15 % | 3 | un tercio de los bloques construidos se pone rojo y cae (las torres no) |
-| Oleada de lava | 10 % | 3 | la lava sube 8 studs de golpe durante 8 s |
+| Lluvia de bloques | 20 % | 2 | todos reciben un paquete de Bloques |
+| Supersalto | 17 % | 2 | saltas el doble de alto durante 10 s |
+| Vendaval | 14 % | 2 | 3 ráfagas en una dirección al azar (el Escudo protege) |
+| Niebla | 14 % | 2 | 12 s de niebla espesa (solo visual, en cada cliente) |
+| Terremoto | 10 % | 2 | 6 s de sacudidas: cada segundo cae el 8 % de los bloques construidos |
+| Bloques frágiles | 10 % | 3 | un tercio de los bloques construidos se pone rojo y cae (las torres no) |
+| Tormenta de rayos | 8 % | 3 | 10 s: un círculo rojo marca a un jugador y 1,6 s después cae un rayo que rompe bloques y empuja |
+| Oleada de lava | 7 % | 3 | la lava sube 8 studs de golpe durante 8 s |
 
-(Probabilidades con todos los eventos disponibles; en el nivel 2 se reparten entre los tres primeros.)
+(Probabilidades con todos los eventos disponibles; en el nivel 2 se reparten entre los que salen desde el 2.)
 
 - **Cuándo y cuál:** `src/shared/ChaosEvents.luau` (catálogo, sorteo y reloj aviso → lanzamiento, con
   tests) y `chaosSeconds` en `DifficultyManager`.
