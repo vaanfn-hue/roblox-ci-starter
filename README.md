@@ -133,7 +133,14 @@ el aviso en el móvil) para entrar o salir de la cola. Con 2 jugadores en cola e
 atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
 
 - Cada jugador aparece encima de una **torre con una cima de 3x3 bloques** (`TowerRound.TOWER_CELLS`),
-  flotando sobre el vacío al oeste del mapa. Las torres están demasiado separadas para saltar de una a otra.
+  dentro del cráter de un volcán, lejos del hub (desde ahí no se ve la lobby). Las torres están demasiado
+  separadas para saltar de una a otra.
+- **El Núcleo:** en el centro de todas las arenas flota una losa de 3x3, un bloque más alta que las torres,
+  con un cristal y un haz de luz. Quien esté encima recibe un **objeto gratis cada 4 s** (barra en el HUD):
+  hay que hacer un puente hasta él y defenderlo.
+- **Vista previa al colocar:** con Bloques, Plataforma o Escalera en la mano se ve un fantasma de cómo
+  quedará: azul si se puede poner, rojo si choca. Con la Bomba se ve dónde cae y el radio de la explosión.
+  Servidor y cliente usan la misma función (`TowerRound.buildCells`).
 - Al empezar a todos les tocan **Bloques**, y después un objeto al azar cada pocos segundos
   (10 s al principio, 7 s al final). Se ven en el **inventario** del pie de la pantalla, con
   su dibujo en 3D y los usos que quedan; se eligen tocándolos o con las teclas 1-9:
