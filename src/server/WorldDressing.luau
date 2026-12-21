@@ -2132,19 +2132,12 @@ local function zoneSides()
 		for x = 250, 690, 22 do
 			-- Fila de dentro: lomas que nacen en el muro.
 			local r = rng:NextNumber(20, 30)
-			local inner = Vector3.new(
-				x + rng:NextNumber(-6, 6),
-				rng:NextNumber(-0.2, 0.25) * r,
-				side * (100 + r * 0.9)
-			)
+			local inner = Vector3.new(x + rng:NextNumber(-6, 6), rng:NextNumber(-0.2, 0.25) * r, side * (100 + r * 0.9))
 			ridgeBall(inner, r, x)
 			-- Fila de fuera: montañas más altas que tapan el horizonte.
 			local big = rng:NextNumber(30, 44)
-			local outer = Vector3.new(
-				x + rng:NextNumber(-8, 8),
-				rng:NextNumber(0.1, 0.45) * big,
-				side * (130 + big * 0.8)
-			)
+			local outer =
+				Vector3.new(x + rng:NextNumber(-8, 8), rng:NextNumber(0.1, 0.45) * big, side * (130 + big * 0.8))
 			ridgeBall(outer, big, x)
 		end
 	end
