@@ -96,13 +96,15 @@ local RARITY_COLORS = {
 	legendario = Color3.fromRGB(255, 186, 50),
 }
 
+-- El cartel va en el personaje (no en la cabeza) y apunta a la cabeza: al cargar el avatar Roblox
+-- puede cambiar la cabeza por otra, y un cartel dentro de ella desaparecería.
 local function applyTitle(player: Player)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head") :: BasePart?
-	if head == nil then
+	if character == nil or head == nil then
 		return
 	end
-	local existing = head:FindFirstChild("TitleTag")
+	local existing = character:FindFirstChild("TitleTag")
 	if existing then
 		existing:Destroy()
 	end
@@ -129,7 +131,8 @@ local function applyTitle(player: Player)
 	stroke.Color = Color3.fromRGB(10, 6, 18)
 	stroke.Parent = label
 	label.Parent = tag
-	tag.Parent = head
+	tag.Adornee = head
+	tag.Parent = character
 end
 
 -- ===== Logros =====
@@ -421,6 +424,10 @@ function SocialService.load(player: Player)
 	applyTitle(player)
 	player.CharacterAdded:Connect(function(character)
 		character:WaitForChild("Head", 10)
+		applyTitle(player)
+	end)
+	-- Al terminar de cargar el avatar (puede haber cambiado la cabeza).
+	player.CharacterAppearanceLoaded:Connect(function()
 		applyTitle(player)
 	end)
 	checkAchievements(player)
