@@ -114,8 +114,10 @@ local function stand(folder: Folder, egg: Pets.Egg, spot: Vector3, onOpen: (stri
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Abrir huevo"
 	prompt.ObjectText = egg.name
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
-	prompt.MaxActivationDistance = 12
+	-- Mismas teclas que los demás carteles (E y X ya son para comprar mejoras).
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonB
+	prompt.MaxActivationDistance = 14
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = base
 	prompt.Triggered:Connect(function()
