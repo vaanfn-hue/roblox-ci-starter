@@ -142,7 +142,7 @@ local LOOKS: { [string]: Look } = {
 	-- Huevo de Lava
 	salamandra = {
 		plan = "lizard",
-		size = 1.5,
+		size = 1.7,
 		body = Color3.fromRGB(240, 80, 45),
 		accent = Color3.fromRGB(255, 210, 50),
 		belly = Color3.fromRGB(255, 185, 110),
@@ -410,6 +410,8 @@ function PetModels.pet(kindId: string): Model?
 		head = skin(blob("Head", shape.headSize, look.body, CFrame.new(shape.head)))
 	end
 	model.PrimaryPart = body
+	-- El punto de apoyo del modelo es el origen, derecho: así no hereda el giro de piezas como el tronco.
+	body.PivotOffset = body.CFrame:Inverse()
 	local top = shape.head.Y + headRadius.Y
 
 	if look.belly then
@@ -550,6 +552,20 @@ function PetModels.pet(kindId: string): Model?
 			neon(blob("Bud", Vector3.one * 0.12, look.accent, CFrame.new(side * 0.6, shape.body.Y + 0.17, 0)))
 		end
 	elseif plan == "rock" then
+		-- Núcleo de lava en el pecho y grietas que salen de él.
+		local chest = CFrame.new(0, shape.body.Y + 0.04, shape.body.Z - shape.bodySize.Z / 2 - 0.01)
+		neon(blob("Core", Vector3.new(0.3, 0.3, 0.06), look.accent, chest))
+		for i = 0, 3 do
+			neon(
+				piece(
+					"Crack",
+					Enum.PartType.Block,
+					Vector3.new(0.04, 0.26, 0.03),
+					look.accent,
+					chest * CFrame.Angles(0, 0, math.rad(45 + i * 90)) * CFrame.new(0, 0.24, 0)
+				)
+			)
+		end
 		for _, side in { -1, 1 } do
 			skin(
 				piece(
@@ -701,14 +717,10 @@ function PetModels.pet(kindId: string): Model?
 				local root = CFrame.new(side * 0.3, shape.body.Y + 0.24, shape.body.Z + 0.12)
 					* CFrame.Angles(0, math.rad(side * 20), math.rad(-side * 50))
 				local membrane = look.accent:Lerp(look.body, 0.35)
-				triangle("Wing", root * CFrame.new(0, 0.34, 0), 0.62, 0.68, 0.04, membrane)
-				piece(
-					"WingBone",
-					Enum.PartType.Cylinder,
-					Vector3.new(0.72, 0.07, 0.07),
-					look.body:Lerp(BLACK, 0.25),
-					root * CFrame.new(side * 0.08, 0.34, 0) * CFrame.Angles(0, 0, math.rad(90 + side * 24))
-				)
+				-- Membrana con un borde más oscuro detrás, como un ala de murciélago.
+				local edge = look.body:Lerp(BLACK, 0.25)
+				triangle("WingEdge", root * CFrame.new(0, 0.38, 0.02), 0.76, 0.82, 0.03, edge)
+				triangle("Wing", root * CFrame.new(0, 0.34, -0.01), 0.62, 0.68, 0.04, membrane)
 			else
 				-- Plumas (búho) o llamas (fénix): tres capas que se abren un poco.
 				for i = 1, 3 do
