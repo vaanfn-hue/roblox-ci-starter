@@ -146,12 +146,12 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
 
 - **La dificultad sube por niveles** (`src/shared/DifficultyManager.luau`):
 
-  | Nivel | Desde | Lava | Objeto cada |
-  |---|---|---|---|
-  | Calma | 0:00 | quieta | 6 s |
-  | La lava despierta | 1:00 | +2 studs cada 5 s | 6 s |
-  | Caos | 2:00 | +3 studs cada 5 s | 5 s |
-  | Infierno | 2:30 | +3 studs cada 3 s | 4 s |
+  | Nivel | Desde | Lava | Objeto cada | Evento caótico cada |
+  |---|---|---|---|---|
+  | Calma | 0:00 | quieta | 6 s | — |
+  | La lava despierta | 1:00 | +2 studs cada 5 s | 6 s | 25 s |
+  | Caos | 2:00 | +3 studs cada 5 s | 5 s | 15 s |
+  | Infierno | 2:30 | +3 studs cada 3 s | 4 s | 10 s |
 
   Al final de la ronda la lava pasa de largo la cima de las torres: hay que construir hacia arriba.
   Tocar la lava, caerse o morir te elimina.
@@ -172,14 +172,16 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
 | `DifficultyManager` | compartido | niveles de dificultad (lógica pura, con tests) |
 | `RoundResults` | compartido | clasificación de la ronda (lógica pura, con tests) |
 | `Signal` | compartido | eventos para engancharse sin tocar la ronda |
+| `ChaosEvents` / `ChaosEngine` | compartido / servidor | eventos caóticos (ver abajo) |
 | `RoundResultsUI` / `TowerClient` | cliente | panel de resultados, cartel y marcador; no deciden nada |
 
 Todo lo decide el servidor: la cola, el azar, dónde va cada bloque, a quién empujas, quién cae y
 cuánto cobra. La única excepción es el empujón, que lo aplica el cliente del empujado (su personaje
 lo mueve él): un tramposo podría ignorarlo.
 
-**Para el Chaos Engine:** `RoundService` emite `roundStarted`, `roundEnded`, `playerEliminated` y
-`difficultyChanged`. Un sistema nuevo se engancha así, sin tocar la ronda:
+**Engancharse a la ronda:** `RoundService` emite `roundStarted` (con el contexto de la ronda),
+`roundTicked`, `roundEnded`, `playerEliminated` y `difficultyChanged`. Así lo hace el Chaos Engine, y
+así se engancha cualquier sistema nuevo sin tocar la ronda:
 
 ```lua
 RoundService.difficultyChanged:connect(function(roundId, level, levelIndex)
@@ -187,6 +189,30 @@ RoundService.difficultyChanged:connect(function(roundId, level, levelIndex)
 end)
 ```
 
+### Chaos Engine
+
+Desde el nivel 2 hay **eventos caóticos**. Cada uno se anuncia 3 s antes (mensaje y cartel naranja
+bajo el marcador) y nunca sale el mismo dos veces seguidas:
+
+| Evento | Prob. | Desde nivel | Qué hace |
+|---|---|---|---|
+| Lluvia de bloques | 30 % | 2 | todos reciben un paquete de Bloques |
+| Supersalto | 25 % | 2 | saltas el doble de alto durante 10 s |
+| Vendaval | 20 % | 2 | 3 ráfagas en una dirección al azar (el Escudo protege) |
+| Bloques frágiles | 15 % | 3 | un tercio de los bloques construidos se pone rojo y cae (las torres no) |
+| Oleada de lava | 10 % | 3 | la lava sube 8 studs de golpe durante 8 s |
+
+(Probabilidades con todos los eventos disponibles; en el nivel 2 se reparten entre los tres primeros.)
+
+- **Cuándo y cuál:** `src/shared/ChaosEvents.luau` (catálogo, sorteo y reloj aviso → lanzamiento, con
+  tests) y `chaosSeconds` en `DifficultyManager`.
+- **Qué hace cada uno:** `src/server/ChaosEngine.luau`. Se engancha a las señales de `RoundService`
+  (`roundStarted`, `roundTicked`, `playerEliminated`, `roundEnded`) sin tocar la ronda. Cada evento
+  deshace lo que cambia al acabar, al acabar la ronda o cuando cae el jugador. Un fallo en un evento
+  se registra en la consola y no tumba la ronda.
+- **Añadir un evento:** una entrada en `ChaosEvents.EVENTS` y una función con el mismo id en
+  `HANDLERS` de `ChaosEngine`. Si falta la función, el servidor avisa al arrancar.
+- `ChaosEngine.eventStarted` avisa de cada evento (para sonidos, analíticas o logros).
 ### Probarlo en Studio
 
 1. Pulsa ▶ Play y camina hasta la plataforma morada (a la izquierda del spawn); pulsa **F**.
