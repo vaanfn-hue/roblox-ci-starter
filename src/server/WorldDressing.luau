@@ -1124,6 +1124,539 @@ local function zoneGates(parent: Instance)
 	end
 end
 
+-- ===== Zonas: Bosque y Volcán =====
+-- Las dos zonas desbloqueables eran un suelo plano con cuatro cosas. Aquí se les da relieve (colinas de
+-- terreno en los bordes), un camino, árboles grandes, un estanque, flores, setas y luciérnagas en el
+-- Bosque; y en el Volcán un volcán pequeño, ríos de lava, agujas de basalto, cristales, fumarolas y
+-- ceniza. El centro (el camino, z entre -14 y 14), las entradas y los pedestales de los huevos se dejan
+-- libres: todo se puede seguir recorriendo igual.
+
+local ZONE_CLEAR = {
+	{ x = 345, z = -55, r = 15 }, -- huevo del Bosque
+	{ x = 520, z = -40, r = 15 }, -- huevo de Lava
+	{ x = 520, z = 40, r = 15 }, -- huevo de la Tormenta
+	{ x = 256, z = 0, r = 24 }, -- entrada del Bosque (cartel)
+	{ x = 456, z = 0, r = 24 }, -- entrada del Volcán (cartel)
+	{ x = 395, z = 40, r = 14 }, -- estanque
+}
+local PATH_HALF = 14
+-- Puntos de los ríos de lava: nada (colinas, agujas, setas) se pone encima.
+local riverPoints: { Vector2 } = {}
+local ZONE_SURFACE = GROUND_TOP - 0.5 -- altura a la que se ve la superficie del terreno
+
+local function zoneClear(x: number, z: number, margin: number): boolean
+	if math.abs(z) < PATH_HALF + margin then
+		return false
+	end
+	for _, spot in ZONE_CLEAR do
+		if Vector2.new(x - spot.x, z - spot.z).Magnitude < spot.r + margin then
+			return false
+		end
+	end
+	for _, point in riverPoints do
+		if Vector2.new(x - point.X, z - point.Y).Magnitude < 6 + margin then
+			return false
+		end
+	end
+	return true
+end
+
+-- Colinas de terreno a lo largo de los dos bordes de una zona (medio enterradas: se ven como lomas).
+local function zoneHills(minX: number, maxX: number, count: number, materials: { Enum.Material })
+	local placed = 0
+	local tries = 0
+	while placed < count and tries < count * 12 do
+		tries += 1
+		local radius = rng:NextNumber(9, 17)
+		local side = if rng:NextNumber() < 0.5 then -1 else 1
+		local x = rng:NextNumber(minX + 8, maxX - 8)
+		local z = side * rng:NextNumber(60, 96 - radius * 0.3)
+		if zoneClear(x, z, radius * 0.5) then
+			placed += 1
+			Workspace.Terrain:FillBall(
+				Vector3.new(x, ZONE_SURFACE - radius * rng:NextNumber(0.4, 0.6), z),
+				radius,
+				materials[rng:NextInteger(1, #materials)]
+			)
+		end
+	end
+end
+
+-- Partícula flotante (luciérnagas, hojas, ceniza): una pieza invisible con un emisor.
+local function floater(parent: Instance, center: Vector3, size: Vector3, props: { [string]: any })
+	local holder = prop(parent, {
+		Name = "Ambient",
+		Transparency = 1,
+		Size = size,
+		Position = center,
+	})
+	props.Texture = props.Texture or "rbxasset://textures/particles/sparkles_main.dds"
+	emitter(holder, props)
+	return holder
+end
+
+-- Árbol grande: tronco de madera con raíces y copa de terreno (bolas solapadas de hoja).
+local function bigTree(parent: Instance, base: Vector3, scale: number, canopy: Enum.Material)
+	local height = 13 * scale
+	local lean = CFrame.Angles(math.rad(rng:NextNumber(-5, 5)), 0, math.rad(rng:NextNumber(-5, 5)))
+	local trunkCf = CFrame.new(base) * lean * CFrame.new(0, height / 2, 0)
+	part(parent, {
+		Name = "Trunk",
+		Shape = Enum.PartType.Cylinder,
+		Material = Enum.Material.Wood,
+		Color = Color3.fromRGB(104, 70, 44),
+		Size = Vector3.new(height, 2.6 * scale, 2.6 * scale),
+		CFrame = trunkCf * CFrame.Angles(0, 0, math.rad(90)),
+	})
+	for i = 0, 3 do
+		local angle = math.rad(i * 90 + rng:NextNumber(0, 40))
+		prop(parent, {
+			Name = "Root",
+			Shape = Enum.PartType.Cylinder,
+			Material = Enum.Material.Wood,
+			Color = Color3.fromRGB(90, 60, 38),
+			Size = Vector3.new(4 * scale, 0.9 * scale, 0.9 * scale),
+			CFrame = CFrame.new(base + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 1.4 * scale)
+				* CFrame.Angles(0, -angle, math.rad(-28)),
+		})
+	end
+	local top = (CFrame.new(base) * lean * CFrame.new(0, height, 0)).Position
+	local terrain = Workspace.Terrain
+	terrain:FillBall(top + Vector3.new(0, 1.5 * scale, 0), 6 * scale, canopy)
+	for i = 1, 4 do
+		local angle = i / 4 * math.pi * 2 + rng:NextNumber(0, 1)
+		terrain:FillBall(
+			top + Vector3.new(math.cos(angle) * 4 * scale, rng:NextNumber(-1, 1) * scale, math.sin(angle) * 4 * scale),
+			rng:NextNumber(3.5, 4.5) * scale,
+			canopy
+		)
+	end
+	-- Hojas que caen de la copa.
+	floater(parent, top, Vector3.new(8, 1, 8) * scale, {
+		Color = ColorSequence.new(Color3.fromRGB(150, 210, 90), Color3.fromRGB(240, 190, 70)),
+		Size = NumberSequence.new(0.35),
+		Rate = 1.5,
+		Lifetime = NumberRange.new(5, 7),
+		Speed = NumberRange.new(0.5, 1),
+		Acceleration = Vector3.new(0.6, -1.6, 0.3),
+		RotSpeed = NumberRange.new(-90, 90),
+		SpreadAngle = Vector2.new(180, 180),
+	})
+end
+
+-- Pino: tronco y pisos de copa cada vez más estrechos.
+local function pine(parent: Instance, base: Vector3, scale: number)
+	local height = 7 * scale
+	part(parent, {
+		Name = "Trunk",
+		Shape = Enum.PartType.Cylinder,
+		Material = Enum.Material.Wood,
+		Color = Color3.fromRGB(92, 62, 40),
+		Size = Vector3.new(height, 1.6 * scale, 1.6 * scale),
+		CFrame = CFrame.new(base + Vector3.new(0, height / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+	})
+	for i = 0, 3 do
+		Workspace.Terrain:FillCylinder(
+			CFrame.new(base + Vector3.new(0, height - 1 + i * 3.2 * scale, 0)),
+			3.4 * scale,
+			(5.2 - i * 1.2) * scale,
+			Enum.Material.Grass
+		)
+	end
+end
+
+-- Seta: pie blanco y sombrero; las azules brillan de noche.
+local function mushroom(parent: Instance, base: Vector3, scale: number, glowing: boolean)
+	prop(parent, {
+		Name = "MushroomStem",
+		Shape = Enum.PartType.Cylinder,
+		Material = Enum.Material.SmoothPlastic,
+		Color = Color3.fromRGB(245, 235, 215),
+		Size = Vector3.new(1.6 * scale, 0.7 * scale, 0.7 * scale),
+		CFrame = CFrame.new(base + Vector3.new(0, 0.8 * scale, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+	})
+	local cap = prop(parent, {
+		Name = "MushroomCap",
+		Shape = Enum.PartType.Ball,
+		Material = if glowing then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+		Color = if glowing then Color3.fromRGB(90, 200, 255) else Color3.fromRGB(225, 60, 60),
+		Size = Vector3.one * 2 * scale,
+		Position = base + Vector3.new(0, 1.7 * scale, 0),
+	})
+	if glowing then
+		local light = Instance.new("PointLight")
+		light.Color = cap.Color
+		light.Range = 10
+		light.Brightness = 1
+		light.Shadows = false
+		light.Parent = cap
+	else
+		for i = 0, 2 do
+			local angle = i / 3 * math.pi * 2
+			prop(parent, {
+				Name = "MushroomDot",
+				Shape = Enum.PartType.Ball,
+				Material = Enum.Material.SmoothPlastic,
+				Color = Color3.new(1, 1, 1),
+				Size = Vector3.one * 0.5 * scale,
+				Position = cap.Position + Vector3.new(math.cos(angle) * 0.6, 0.65, math.sin(angle) * 0.6) * scale,
+			})
+		end
+	end
+end
+
+local FLOWER_COLORS = {
+	Color3.fromRGB(255, 220, 80),
+	Color3.fromRGB(255, 130, 190),
+	Color3.fromRGB(250, 250, 255),
+	Color3.fromRGB(180, 120, 255),
+	Color3.fromRGB(255, 150, 70),
+}
+
+local function flowerPatch(parent: Instance, center: Vector3)
+	local color = FLOWER_COLORS[rng:NextInteger(1, #FLOWER_COLORS)]
+	for _ = 1, rng:NextInteger(4, 7) do
+		local spot = center + Vector3.new(rng:NextNumber(-2.5, 2.5), 0, rng:NextNumber(-2.5, 2.5))
+		prop(parent, {
+			Name = "Stem",
+			Material = Enum.Material.SmoothPlastic,
+			Color = Color3.fromRGB(70, 150, 60),
+			Size = Vector3.new(0.15, 1, 0.15),
+			Position = spot + Vector3.new(0, 0.5, 0),
+			CastShadow = false,
+		})
+		prop(parent, {
+			Name = "Flower",
+			Shape = Enum.PartType.Ball,
+			Material = Enum.Material.SmoothPlastic,
+			Color = color,
+			Size = Vector3.one * 0.6,
+			Position = spot + Vector3.new(0, 1.1, 0),
+			CastShadow = false,
+		})
+	end
+end
+
+local function pond(parent: Instance, center: Vector3, radius: number)
+	local terrain = Workspace.Terrain
+	-- Orilla de arena, hueco y agua.
+	local shore = CFrame.new(center.X, GROUND_Y + 2, center.Z)
+	terrain:FillCylinder(shore, GROUND_DEPTH - 2, radius + 3, Enum.Material.Sand)
+	terrain:FillCylinder(CFrame.new(center.X, ZONE_SURFACE - 1, center.Z), 6, radius, Enum.Material.Air)
+	terrain:FillCylinder(CFrame.new(center.X, ZONE_SURFACE - 3, center.Z), 3, radius, Enum.Material.Water)
+	-- Nenúfares y juncos.
+	for i = 1, 5 do
+		local angle = i / 5 * math.pi * 2 + rng:NextNumber(0, 0.8)
+		local distance = rng:NextNumber(2, radius - 2)
+		local x, z = center.X + math.cos(angle) * distance, center.Z + math.sin(angle) * distance
+		disc(
+			parent,
+			Vector3.new(x, ZONE_SURFACE - 2.4, z),
+			rng:NextNumber(0.8, 1.3),
+			0.1,
+			{ Name = "LilyPad", Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(70, 160, 70) }
+		)
+	end
+	for i = 1, 9 do
+		local angle = i / 9 * math.pi * 2 + rng:NextNumber(0, 0.4)
+		local x, z = center.X + math.cos(angle) * (radius + 1), center.Z + math.sin(angle) * (radius + 1)
+		local spot = Vector3.new(x, ZONE_SURFACE, z)
+		local tall = rng:NextNumber(2.5, 4)
+		prop(parent, {
+			Name = "Reed",
+			Material = Enum.Material.SmoothPlastic,
+			Color = Color3.fromRGB(90, 140, 60),
+			Size = Vector3.new(0.25, tall, 0.25),
+			CFrame = CFrame.new(spot + Vector3.new(0, tall / 2, 0))
+				* CFrame.Angles(math.rad(rng:NextNumber(-8, 8)), 0, 0),
+		})
+		prop(parent, {
+			Name = "Cattail",
+			Shape = Enum.PartType.Cylinder,
+			Material = Enum.Material.SmoothPlastic,
+			Color = Color3.fromRGB(110, 70, 40),
+			Size = Vector3.new(0.9, 0.4, 0.4),
+			CFrame = CFrame.new(spot + Vector3.new(0, tall, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		})
+	end
+end
+
+local function forestZone(parent: Instance)
+	local zones = Workspace:FindFirstChild("Zones")
+	local bosque = zones and zones:FindFirstChild("Bosque")
+	if bosque == nil then
+		return
+	end
+	local terrain = Workspace.Terrain
+	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(46, 112, 52))
+	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(122, 92, 62))
+	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(196, 176, 130))
+	-- El suelo de piezas deja de pisarse: se camina sobre el terreno (así el estanque tiene hondo).
+	local floor = bosque:FindFirstChild("Floor")
+	if floor and floor:IsA("BasePart") then
+		floor.CanCollide = false
+	end
+	-- Los arbolitos de antes se esconden (siguen en el proyecto); en su lugar, árboles grandes.
+	for _, child in bosque:GetChildren() do
+		if string.sub(child.Name, 1, 4) == "Tree" then
+			for _, piece in child:GetDescendants() do
+				if piece:IsA("BasePart") then
+					piece.Transparency = 1
+					piece.CanCollide = false
+				end
+			end
+		end
+	end
+
+	-- Camino de tierra de entrada a salida, con piedras en los bordes.
+	terrain:FillBlock(CFrame.new(356, GROUND_Y, 0), Vector3.new(200, GROUND_DEPTH, 9), Enum.Material.Ground)
+	for x = 262, 450, 7 do
+		for _, side in { -1, 1 } do
+			if rng:NextNumber() < 0.6 then
+				local spot = Vector3.new(x + rng:NextNumber(-2, 2), 0.2, side * rng:NextNumber(5.5, 7))
+				rock(parent, spot, Vector3.new(1.4, 0.8, 1.2))
+			end
+		end
+	end
+
+	zoneHills(262, 452, 16, { Enum.Material.LeafyGrass, Enum.Material.Grass, Enum.Material.LeafyGrass })
+	pond(parent, Vector3.new(395, 0, 40), 10)
+
+	local trees = {
+		{ 300, -50, 1.1 }, { 330, 64, 1.2 }, { 382, -34, 1 }, { 420, 72, 1.25 }, { 410, -72, 1.15 },
+		{ 436, 40, 0.95 }, { 286, 76, 1 }, { 362, 86, 1.1 }, { 442, -40, 1 }, { 302, -86, 1.2 },
+		{ 376, -84, 1 }, { 318, 30, 0.9 }, { 448, 86, 1.1 }, { 268, -78, 0.95 },
+	}
+	for i, t in trees do
+		local base = Vector3.new(t[1], ZONE_SURFACE, t[2])
+		if i % 4 == 0 then
+			pine(parent, base, t[3])
+		else
+			bigTree(parent, base, t[3], if i % 3 == 0 then Enum.Material.Grass else Enum.Material.LeafyGrass)
+		end
+	end
+
+	-- Arbustos, flores, setas y rocas con musgo por los lados.
+	for _ = 1, 26 do
+		local x, z = rng:NextNumber(262, 450), (if rng:NextNumber() < 0.5 then -1 else 1) * rng:NextNumber(18, 95)
+		if zoneClear(x, z, 2) then
+			terrain:FillBall(Vector3.new(x, ZONE_SURFACE - 0.5, z), rng:NextNumber(1.6, 2.6), Enum.Material.LeafyGrass)
+		end
+	end
+	for _ = 1, 22 do
+		local x, z = rng:NextNumber(262, 450), (if rng:NextNumber() < 0.5 then -1 else 1) * rng:NextNumber(16, 90)
+		if zoneClear(x, z, 3) then
+			flowerPatch(parent, Vector3.new(x, ZONE_SURFACE, z))
+		end
+	end
+	for i = 1, 12 do
+		local x, z = rng:NextNumber(266, 448), (if rng:NextNumber() < 0.5 then -1 else 1) * rng:NextNumber(18, 92)
+		if zoneClear(x, z, 2) then
+			mushroom(parent, Vector3.new(x, ZONE_SURFACE, z), rng:NextNumber(0.8, 1.4), i % 3 == 0)
+		end
+	end
+	for _ = 1, 10 do
+		local x, z = rng:NextNumber(266, 448), (if rng:NextNumber() < 0.5 then -1 else 1) * rng:NextNumber(20, 92)
+		if zoneClear(x, z, 3) then
+			local size = Vector3.new(rng:NextNumber(3, 6), rng:NextNumber(2, 4), rng:NextNumber(3, 5))
+			local stone = rock(parent, Vector3.new(x, 1, z), size)
+			local moss = stone.Position + Vector3.new(0, size.Y * 0.45, 0)
+			terrain:FillBall(moss, size.X * 0.4, Enum.Material.LeafyGrass)
+		end
+	end
+
+	-- Luciérnagas por toda la zona.
+	for _ = 1, 8 do
+		floater(parent, Vector3.new(rng:NextNumber(270, 445), 4, rng:NextNumber(-90, 90)), Vector3.new(30, 6, 30), {
+			Name = "Fireflies",
+			Color = ColorSequence.new(Color3.fromRGB(220, 255, 120)),
+			LightEmission = 1,
+			Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0),
+				NumberSequenceKeypoint.new(0.5, 0.35),
+				NumberSequenceKeypoint.new(1, 0),
+			}),
+			Rate = 3,
+			Lifetime = NumberRange.new(4, 7),
+			Speed = NumberRange.new(0.3, 1),
+			SpreadAngle = Vector2.new(180, 180),
+		})
+	end
+end
+
+-- Río de lava serpenteante: tramos de neón a ras de suelo con orillas de basalto y ascuas.
+local function lavaRiver(parent: Instance, from: Vector2, to: Vector2, width: number)
+	local points = { from }
+	local steps = 7
+	for i = 1, steps - 1 do
+		local t = i / steps
+		local p = from:Lerp(to, t)
+		local normal = Vector2.new(-(to - from).Y, (to - from).X).Unit
+		table.insert(points, p + normal * math.sin(t * math.pi * 2.2) * 7)
+	end
+	table.insert(points, to)
+	for i = 1, #points - 1 do
+		local a, b = points[i], points[i + 1]
+		table.insert(riverPoints, a)
+		table.insert(riverPoints, (a + b) / 2)
+		local mid = (a + b) / 2
+		local length = (b - a).Magnitude + width * 0.6
+		local cf = CFrame.lookAt(Vector3.new(mid.X, 0.12, mid.Y), Vector3.new(b.X, 0.12, b.Y))
+		local segment = prop(parent, {
+			Name = "LavaRiver",
+			Material = Enum.Material.Neon,
+			Color = PALETTE.lava,
+			Size = Vector3.new(width, 0.25, length),
+			CFrame = cf,
+			CastShadow = false,
+		})
+		-- Orillas oscuras de lava enfriándose.
+		for _, side in { -1, 1 } do
+			prop(parent, {
+				Name = "LavaBank",
+				Material = Enum.Material.Basalt,
+				Color = Color3.fromRGB(34, 26, 30),
+				Size = Vector3.new(1.6, 0.6, length),
+				CFrame = cf * CFrame.new(side * (width / 2 + 0.6), 0.1, 0),
+			})
+		end
+		if i % 2 == 1 then
+			emitter(segment, {
+				Texture = "rbxasset://textures/particles/sparkles_main.dds",
+				Color = ColorSequence.new(PALETTE.yellow, PALETTE.lava),
+				LightEmission = 1,
+				Size = NumberSequence.new(0.4, 0),
+				Rate = 5,
+				Lifetime = NumberRange.new(1, 2),
+				Speed = NumberRange.new(2, 5),
+				EmissionDirection = Enum.NormalId.Top,
+				SpreadAngle = Vector2.new(25, 25),
+			})
+			local light = Instance.new("PointLight")
+			light.Color = PALETTE.orange
+			light.Range = 14
+			light.Brightness = 1.2
+			light.Shadows = false
+			light.Parent = segment
+		end
+	end
+end
+
+-- Aguja de basalto: varios prismas inclinados, el central más alto.
+local function spire(parent: Instance, base: Vector3, height: number)
+	for i = 0, 2 do
+		local h = height * (if i == 0 then 1 else rng:NextNumber(0.45, 0.7))
+		local offset = Vector3.zero
+		if i > 0 then
+			offset = Vector3.new(rng:NextNumber(-2.5, 2.5), 0, rng:NextNumber(-2.5, 2.5))
+		end
+		part(parent, {
+			Name = "Spire",
+			Material = Enum.Material.Basalt,
+			Color = if i == 0 then PALETTE.rockDark else PALETTE.rock,
+			Size = Vector3.new(rng:NextNumber(2.5, 4), h, rng:NextNumber(2.5, 4)),
+			CFrame = CFrame.new(base + offset + Vector3.new(0, h / 2 - 1, 0))
+				* CFrame.Angles(math.rad(rng:NextNumber(-8, 8)), math.rad(rng:NextNumber(0, 90)), 0),
+		})
+	end
+end
+
+local function volcanoZone(parent: Instance)
+	local zones = Workspace:FindFirstChild("Zones")
+	local volcan = zones and zones:FindFirstChild("Volcán")
+	if volcan == nil then
+		return
+	end
+	local terrain = Workspace.Terrain
+	-- Suelo de terreno de basalto debajo del de piezas (como el hub), con grietas de lava enfriada.
+	terrainUnder(volcan:FindFirstChild("Floor") :: BasePart?, Enum.Material.Basalt)
+	terrain:FillBlock(CFrame.new(556, GROUND_Y, 0), Vector3.new(200, GROUND_DEPTH, 9), Enum.Material.Rock)
+	for _ = 1, 7 do
+		local position = Vector3.new(rng:NextNumber(470, 640), GROUND_Y, rng:NextNumber(-90, 90))
+		local heading = rng:NextNumber(0, math.pi * 2)
+		for _ = 1, 5 do
+			heading += rng:NextNumber(-0.5, 0.5)
+			local length = rng:NextNumber(8, 14)
+			local direction = Vector3.new(math.cos(heading), 0, math.sin(heading))
+			local middle = position + direction * (length / 2)
+			if math.abs(middle.Z) > 95 or middle.X < 462 or middle.X > 650 then
+				break
+			end
+			local size = Vector3.new(rng:NextNumber(2, 3.5), GROUND_DEPTH, length)
+			terrain:FillBlock(CFrame.lookAt(middle, middle + direction), size, Enum.Material.CrackedLava)
+			position += direction * length
+		end
+	end
+
+	-- Un volcán pequeño al fondo, que humea y escupe ascuas, con dos ríos de lava que bajan de él.
+	backdropVolcano(parent, Vector3.new(628, 0, 66), 26, 36)
+	lavaRiver(parent, Vector2.new(604, 74), Vector2.new(470, 92), 4.5)
+	lavaRiver(parent, Vector2.new(622, 40), Vector2.new(566, -92), 4)
+	table.insert(riverPoints, Vector2.new(566, -92))
+	table.insert(riverPoints, Vector2.new(470, 92))
+	zoneHills(462, 650, 14, { Enum.Material.Basalt, Enum.Material.Rock, Enum.Material.Basalt })
+
+	-- Agujas de basalto, cristales de obsidiana y fumarolas por los lados.
+	local placed = 0
+	for _ = 1, 60 do
+		if placed >= 11 then
+			break
+		end
+		local x, z = rng:NextNumber(466, 646), (if rng:NextNumber() < 0.5 then -1 else 1) * rng:NextNumber(22, 94)
+		if zoneClear(x, z, 4) and not (x > 596 and z > 36) then
+			placed += 1
+			spire(parent, Vector3.new(x, 0, z), rng:NextNumber(9, 20))
+		end
+	end
+	for i = 1, 10 do
+		local x, z = rng:NextNumber(466, 646), (if rng:NextNumber() < 0.5 then -1 else 1) * rng:NextNumber(18, 94)
+		if zoneClear(x, z, 2) then
+			local color = if i % 3 == 0 then PALETTE.orange else PALETTE.purple
+			crystal(parent, Vector3.new(x, 0, z), color, rng:NextNumber(0.6, 1.1))
+		end
+	end
+	for i = 1, 9 do
+		local x, z = rng:NextNumber(466, 646), (if rng:NextNumber() < 0.5 then -1 else 1) * rng:NextNumber(18, 94)
+		if zoneClear(x, z, 2) then
+			local vent = prop(parent, {
+				Name = "Fumarole",
+				Material = Enum.Material.Neon,
+				Color = PALETTE.lava,
+				Shape = Enum.PartType.Cylinder,
+				Size = Vector3.new(0.3, 2.4, 2.4),
+				CFrame = CFrame.new(x, 0.1, z) * CFrame.Angles(0, 0, math.rad(90)),
+			})
+			emitter(vent, {
+				Texture = "rbxasset://textures/particles/smoke_main.dds",
+				Color = ColorSequence.new(Color3.fromRGB(150, 130, 130), Color3.fromRGB(70, 60, 66)),
+				Size = NumberSequence.new(1.5, 6),
+				Transparency = NumberSequence.new(0.4, 1),
+				Rate = 3,
+				Lifetime = NumberRange.new(3, 5),
+				Speed = NumberRange.new(3, 6),
+				EmissionDirection = Enum.NormalId.Right, -- el cilindro está tumbado: su eje X apunta arriba
+				SpreadAngle = Vector2.new(10, 10),
+			})
+			if i % 3 == 0 then
+				fire(vent, 3)
+			end
+		end
+	end
+	-- Ceniza que cae sobre toda la zona.
+	floater(parent, Vector3.new(556, 50, 0), Vector3.new(190, 1, 190), {
+		Name = "Ash",
+		Color = ColorSequence.new(Color3.fromRGB(180, 170, 170), Color3.fromRGB(255, 150, 80)),
+		LightEmission = 0.3,
+		Size = NumberSequence.new(0.3),
+		Transparency = NumberSequence.new(0.2, 0.8),
+		Rate = 30,
+		Lifetime = NumberRange.new(10, 14),
+		Speed = NumberRange.new(1, 2),
+		Acceleration = Vector3.new(1, -2, 0.5),
+		EmissionDirection = Enum.NormalId.Bottom,
+	})
+end
+
 -- ===== El volcán de la arena =====
 -- Torres del Caos se juega dentro del cráter de un volcán, lejos del hub: paredes de roca de terreno que
 -- suben en cono alrededor de la arena (tapan el horizonte y la lobby), un lago de lava al fondo, coladas
@@ -1272,6 +1805,8 @@ function WorldDressing.build()
 	lavaSea(folder("LavaSea"))
 	hub(folder("Hub"))
 	zoneGates(folder("ZoneGates"))
+	forestZone(folder("Forest"))
+	volcanoZone(folder("VolcanoZone"))
 	arenaVolcano(folder("Arena"))
 
 	decor.Parent = Workspace
