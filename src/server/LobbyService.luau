@@ -63,6 +63,7 @@ local function label(parent: Instance, props: { [string]: any }): TextLabel
 	l.TextScaled = true
 	l.FontFace = FONT
 	l.TextColor3 = Color3.new(1, 1, 1)
+	l.TextWrapped = false
 	for key, value in props do
 		(l :: any)[key] = value
 	end
@@ -77,9 +78,9 @@ end
 -- ===== Pantalla en directo =====
 
 -- Entre la entrada del minijuego (x = -40) y la Torre del Caos (x = -100), mirando al spawn.
-local SCREEN_CENTER = Vector3.new(-58, 19, 0)
+local SCREEN_CENTER = Vector3.new(-58, 29, 0) -- alto: por encima del cartel de la entrada visto desde el spawn
 local SCREEN_SIZE = Vector2.new(26, 14.6)
-local LIST_ROWS = 6
+local LIST_ROWS = 5
 local REFRESH_SECONDS = 0.5
 local RESULT_SECONDS = 12
 
@@ -192,14 +193,15 @@ local function buildScreen()
 		Text = "",
 	})
 	local big = label(background, {
-		Size = UDim2.fromScale(0.44, 0.3),
-		Position = UDim2.fromScale(0.04, 0.32),
+		Size = UDim2.fromScale(0.92, 0.2),
+		Position = UDim2.fromScale(0.04, 0.31),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "",
 	})
 	local detail = label(background, {
-		Size = UDim2.fromScale(0.44, 0.24),
-		Position = UDim2.fromScale(0.04, 0.66),
+		Size = UDim2.fromScale(0.44, 0.34),
+		Position = UDim2.fromScale(0.04, 0.56),
+		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		FontFace = FONT_TEXT,
@@ -209,8 +211,8 @@ local function buildScreen()
 	local rows = {}
 	for i = 1, LIST_ROWS do
 		rows[i] = label(background, {
-			Size = UDim2.fromScale(0.46, 0.1),
-			Position = UDim2.fromScale(0.51, 0.32 + (i - 1) * 0.105),
+			Size = UDim2.fromScale(0.45, 0.075),
+			Position = UDim2.fromScale(0.51, 0.56 + (i - 1) * 0.08),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			FontFace = FONT_TEXT,
 			Text = "",
@@ -459,23 +461,25 @@ local function buildStatues(top: { { userId: number, wins: number } })
 			model.Parent = folder
 
 			local tag = Instance.new("BillboardGui")
-			tag.Size = UDim2.fromOffset(220, 52)
+			tag.Size = if entry then UDim2.fromOffset(170, 46) else UDim2.fromOffset(90, 30)
 			tag.StudsOffsetWorldSpace = Vector3.new(0, size.Y + 1.2, 0)
 			tag.MaxDistance = 140
 			tag.LightInfluence = 0
 			tag.Adornee = pedestal
 			tag.Parent = pedestal
 			label(tag, {
-				Size = UDim2.fromScale(1, 0.6),
+				Size = UDim2.fromScale(1, if entry then 0.6 else 1),
 				Text = if entry then `{spot.medal} {SocialService.nameOf(entry.userId)}` else "¿Tú?",
 				TextColor3 = if entry then spot.color else Color3.new(1, 1, 1),
 			})
-			label(tag, {
-				Size = UDim2.fromScale(1, 0.4),
-				Position = UDim2.fromScale(0, 0.6),
-				FontFace = FONT_TEXT,
-				Text = if entry then `{entry.wins} victorias` else "Gana rondas esta semana",
-			})
+			if entry then
+				label(tag, {
+					Size = UDim2.fromScale(1, 0.4),
+					Position = UDim2.fromScale(0, 0.6),
+					FontFace = FONT_TEXT,
+					Text = `{entry.wins} victorias`,
+				})
+			end
 		end
 	end
 	folder.Parent = Workspace
