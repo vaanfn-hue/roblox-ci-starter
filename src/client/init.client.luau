@@ -15,6 +15,7 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 local PetsUI = require(script.PetsUI)
 local PetWorld = require(script.PetWorld)
 local EggStands = require(script.EggStands)
+local LobbyClient = require(script.LobbyClient)
 local RoundResultsUI = require(script.RoundResultsUI)
 local TutorialUI = require(script.TutorialUI)
 local RobuxShopUI = require(script.RobuxShopUI)
@@ -416,6 +417,9 @@ local petsPanel = PetsUI.mount(gui, {
 })
 
 EggStands.start(petsPanel.openEgg)
+
+-- Hub: erupción de la caldera, orbes y música de fondo.
+LobbyClient.start(gui)
 
 petsAction.Pressed:Connect(function()
 	Sfx.play("click")

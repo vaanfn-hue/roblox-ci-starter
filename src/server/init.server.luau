@@ -17,6 +17,7 @@ local RewardService = require(script.RewardService)
 local RoundService = require(script.RoundService)
 local TutorialService = require(script.TutorialService)
 local MonetizationService = require(script.MonetizationService)
+local LobbyService = require(script.LobbyService)
 local SocialService = require(script.SocialService)
 local WorldDressing = require(script.WorldDressing)
 
@@ -366,6 +367,13 @@ SocialService.start({
 	setTitleRemote = ReplicatedStorage.Remotes.SetTitle :: RemoteEvent,
 })
 PlayerDataService.onWin = SocialService.recordWin
+
+-- Hub con vida: pantalla de la ronda en directo, estatuas de los campeones y erupción de la caldera.
+LobbyService.start({
+	notify = function(player: Player, message: string)
+		notifyRemote:FireClient(player, message)
+	end,
+})
 
 -- Tutorial de los primeros minutos: objetivos paso a paso con premio.
 TutorialService.start({

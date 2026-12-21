@@ -226,6 +226,13 @@ local function nameOf(userId: number): string
 	return names[userId]
 end
 
+-- Top de la semana actual tal como se leyó la última vez (nil si aún no se ha leído o no hay ranking).
+function SocialService.currentTop(): { { userId: number, wins: number } }?
+	return topCache[Social.weekIndex(os.time())]
+end
+
+SocialService.nameOf = nameOf
+
 -- Una victoria más en la semana actual.
 function SocialService.recordWin(player: Player)
 	local store = weekStore(Social.weekIndex(os.time()))
