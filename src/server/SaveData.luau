@@ -5,7 +5,7 @@
 
 local SaveData = {}
 
-SaveData.VERSION = 4
+SaveData.VERSION = 5
 -- Si un servidor no renueva su bloqueo en este tiempo (se cayó), otro puede quitárselo.
 -- Debe ser bastante mayor que el intervalo de autoguardado de PlayerStore (180 s).
 SaveData.LOCK_EXPIRY_SECONDS = 600
@@ -22,6 +22,8 @@ export type Data = {
 	zones: any,
 	-- Progreso (estadísticas de Torres del Caos y recompensa diaria). Valida Progression.sanitize.
 	progress: any,
+	-- Recibos de compras con Robux ya entregados. Valida Monetization.sanitizeLedger.
+	purchases: any,
 	lastSeen: number?, -- os.time() del último guardado: sirve para las ganancias offline
 }
 
@@ -48,6 +50,7 @@ function SaveData.default(): Data
 		pets = nil,
 		zones = nil,
 		progress = nil,
+		purchases = nil,
 		lastSeen = nil,
 	}
 end
@@ -101,6 +104,18 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 			pets = old.pets,
 			zones = old.zones,
 			progress = nil,
+			lastSeen = old.lastSeen,
+		}
+	end,
+	-- v4 → v5: llegan los recibos de compras con Robux (vacío; se conserva todo lo demás)
+	[4] = function(old)
+		return {
+			version = 5,
+			wallet = old.wallet,
+			pets = old.pets,
+			zones = old.zones,
+			progress = old.progress,
+			purchases = nil,
 			lastSeen = old.lastSeen,
 		}
 	end,
@@ -158,6 +173,9 @@ function SaveData.sanitize(raw: any): (Data?, LoadStatus)
 	if current.progress ~= nil and type(current.progress) ~= "table" then
 		status = "repaired"
 	end
+	if current.purchases ~= nil and type(current.purchases) ~= "table" then
+		status = "repaired"
+	end
 
 	return {
 		version = SaveData.VERSION,
@@ -165,6 +183,7 @@ function SaveData.sanitize(raw: any): (Data?, LoadStatus)
 		pets = if type(current.pets) == "table" then deepCopy(current.pets) else nil,
 		zones = if type(current.zones) == "table" then deepCopy(current.zones) else nil,
 		progress = if type(current.progress) == "table" then deepCopy(current.progress) else nil,
+		purchases = if type(current.purchases) == "table" then deepCopy(current.purchases) else nil,
 		lastSeen = lastSeen,
 	},
 		status

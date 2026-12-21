@@ -92,6 +92,12 @@ function TowerItems._placeBlock(self: any, player: Player, x: number, y: number,
 	block.Position = Vector3.new(x, y, z)
 	block.Material = Enum.Material.SmoothPlastic
 	block.Color = self._colors[player] or Color3.fromRGB(200, 200, 200)
+	if player:GetAttribute("GoldBlocks") == true then
+		-- Pase "Bloques dorados": solo cambia el aspecto.
+		block.Color = Color3.fromRGB(255, 196, 60)
+		block.Material = Enum.Material.Foil
+		block.Reflectance = 0.25
+	end
 	block.TopSurface = Enum.SurfaceType.Smooth
 	block.BottomSurface = Enum.SurfaceType.Smooth
 	block.Parent = self._arena

@@ -16,6 +16,7 @@ local PetsUI = require(script.PetsUI)
 local PetWorld = require(script.PetWorld)
 local RoundResultsUI = require(script.RoundResultsUI)
 local TutorialUI = require(script.TutorialUI)
+local RobuxShopUI = require(script.RobuxShopUI)
 local Sfx = require(script.Sfx)
 local Theme = require(script.Theme)
 local TowerClient = require(script.TowerClient)
@@ -48,7 +49,7 @@ local hud = Theme.new("Frame", {
 	Name = "Hud",
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 10),
-	Size = UDim2.fromOffset(640, 52),
+	Size = UDim2.fromOffset(700, 52),
 	BackgroundTransparency = 1,
 }, gui)
 Theme.new("UIListLayout", {
@@ -238,7 +239,10 @@ local function attributeNumber(name: string): number
 end
 
 local function incomePerSecond(): number
-	return Economy.incomePerSecond(wallet()) * attributeNumber("PetMultiplier") * attributeNumber("ZoneMultiplier")
+	return Economy.incomePerSecond(wallet())
+		* attributeNumber("PetMultiplier")
+		* attributeNumber("ZoneMultiplier")
+		* attributeNumber("PassMultiplier")
 end
 
 local flashing: { [TextButton]: boolean } = {}
@@ -260,6 +264,7 @@ local function refresh()
 		* Economy.incomeMultiplier(w)
 		* attributeNumber("PetMultiplier")
 		* attributeNumber("ZoneMultiplier")
+		* attributeNumber("PassMultiplier")
 	local gainText = if gain < 100 then Format.decimal(gain, 1) else Format.number(gain)
 	upgrade.title.Text = `MEJORA {w.upgrades + 1}  +{gainText}/s`
 	if not flashing[upgrade.button] then
@@ -352,6 +357,7 @@ rebirthsValue.Changed:Connect(function(value)
 end)
 player:GetAttributeChangedSignal("PetMultiplier"):Connect(refresh)
 player:GetAttributeChangedSignal("ZoneMultiplier"):Connect(refresh)
+player:GetAttributeChangedSignal("PassMultiplier"):Connect(refresh)
 refresh()
 
 -- ===== Resto de la interfaz =====
@@ -369,6 +375,9 @@ RoundResultsUI.start(gui)
 
 -- Tutorial de los primeros minutos (el paso lo decide el servidor).
 TutorialUI.start(gui)
+
+-- Tienda de Robux (solo aparece cuando hay pases o productos con id en Monetization).
+RobuxShopUI.start(gui, hud)
 
 local petsPanel = PetsUI.mount(gui, {
 	coins = coinsValue,

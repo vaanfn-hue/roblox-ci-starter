@@ -119,8 +119,8 @@ describe("Progression: datos guardados", function()
 		expect(broken).toBe(true)
 	end)
 
-	it("SaveData v4 guarda el progreso y migra v3 sin perder nada", function()
-		expect(SaveData.VERSION).toBe(4)
+	it("SaveData (v4 en adelante) guarda el progreso y migra v3 sin perder nada", function()
+		expect(SaveData.VERSION >= 4).toBe(true)
 		local v3 = {
 			version = 3,
 			wallet = { coins = 10, upgrades = 2, rebirths = 1 },

@@ -194,9 +194,13 @@ local function load(player: Player): (Profile?, number, string?)
 end
 
 -- Guarda el perfil. `release` suelta el bloqueo (al salir o al cerrar el servidor).
-local function save(profile: Profile, release: boolean)
-	if memoryOnly or profile.lost then
-		return
+-- Devuelve true si los datos quedaron guardados (o si no se guarda nada porque no hay DataStore).
+local function save(profile: Profile, release: boolean): boolean
+	if memoryOnly then
+		return true
+	end
+	if profile.lost then
+		return false
 	end
 	pendingSaves += 1
 	local lockStatus: SaveData.LockStatus = "lost"
@@ -214,6 +218,7 @@ local function save(profile: Profile, release: boolean)
 
 	if not ok then
 		warn(`[PlayerStore] {profile.key}: no se pudo guardar; se reintentará en el próximo autoguardado`)
+		return false
 	elseif lockStatus == "lost" then
 		-- Otro servidor cargó estos datos: seguir aquí permitiría duplicar monedas.
 		profile.lost = true
@@ -221,7 +226,9 @@ local function save(profile: Profile, release: boolean)
 		if profile.player.Parent then
 			profile.player:Kick("Tus datos se abrieron en otro servidor. Vuelve a entrar.")
 		end
+		return false
 	end
+	return lockStatus == "ok"
 end
 
 local function onPlayerAdded(player: Player, handlers: Handlers)
@@ -258,6 +265,15 @@ end
 -- Datos del jugador en memoria, o nil si aún no han cargado. Modifica profile.data directamente.
 function PlayerStore.get(player: Player): Profile?
 	return profiles[player]
+end
+
+-- Guarda ya los datos del jugador (p. ej. tras una compra con Robux). true si quedaron guardados.
+function PlayerStore.saveNow(player: Player): boolean
+	local profile = profiles[player]
+	if profile == nil then
+		return false
+	end
+	return save(profile, false)
 end
 
 -- Recorre los perfiles cargados.

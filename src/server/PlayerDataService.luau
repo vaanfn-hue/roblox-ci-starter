@@ -43,12 +43,21 @@ end
 
 -- Ingresos por segundo base del jugador con sus mascotas (sin el bonus de zona, que depende de dónde
 -- esté), antes del multiplicador de rebirth. nil si sus datos aún no están cargados.
+-- Multiplicador del pase Monedas x2 (lo publica MonetizationService como atributo).
+local function passMultiplier(player: Player): number
+	local value = player:GetAttribute("PassMultiplier")
+	return if type(value) == "number" and value >= 1 then value else 1
+end
+PlayerDataService.passMultiplier = passMultiplier
+
 function PlayerDataService.incomePerSecond(player: Player): number?
 	local profile = PlayerStore.get(player)
 	if profile == nil then
 		return nil
 	end
-	return Economy.baseIncomePerSecond(profile.data.wallet) * Pets.multiplier(profile.data.pets)
+	return Economy.baseIncomePerSecond(profile.data.wallet)
+		* Pets.multiplier(profile.data.pets)
+		* passMultiplier(player)
 end
 
 -- Suma monedas base (Economy.earn aplica el multiplicador de rebirth) y devuelve las que se han

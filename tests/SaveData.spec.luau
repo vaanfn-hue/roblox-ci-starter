@@ -116,6 +116,27 @@ describe("SaveData", function()
 			expect((data :: SaveData.Data).zones).toBeNil()
 		end)
 
+		it("migra la versión 4 conservando el progreso y sin recibos; conserva los recibos guardados", function()
+			local progress = { tower = { rounds = 3, wins = 1, bestSeconds = 40, streak = 1, bestStreak = 1 } }
+			local data, status = SaveData.sanitize({
+				version = 4,
+				wallet = { coins = 10, upgrades = 1, rebirths = 0 },
+				progress = progress,
+				lastSeen = NOW,
+			})
+			expect(status).toBe("migrated")
+			expect((data :: SaveData.Data).progress).toEqual(progress)
+			expect((data :: SaveData.Data).purchases).toBeNil()
+
+			local raw = stored(5)
+			raw.purchases = { receipts = { "abc" } }
+			expect((SaveData.sanitize(raw) :: SaveData.Data).purchases).toEqual(raw.purchases)
+			raw.purchases = "roto"
+			local broken, brokenStatus = SaveData.sanitize(raw)
+			expect(brokenStatus).toBe("repaired")
+			expect((broken :: SaveData.Data).purchases).toBeNil()
+		end)
+
 		it("conserva las zonas y descarta las que no son una tabla", function()
 			local raw = stored(5)
 			raw.zones = { unlocked = { "bosque" } }

@@ -16,6 +16,7 @@ local RateLimit = require(script.RateLimit)
 local RewardService = require(script.RewardService)
 local RoundService = require(script.RoundService)
 local TutorialService = require(script.TutorialService)
+local MonetizationService = require(script.MonetizationService)
 local WorldDressing = require(script.WorldDressing)
 
 -- Ambiente y decoración (solo visual).
@@ -69,9 +70,16 @@ PlayerStore.start({
 			warn(`[Server] zonas de {player.Name} reparadas al cargar`)
 		end
 
+		-- Pases y recibos de compras con Robux (antes de las ganancias offline: el pase x2 cuenta).
+		MonetizationService.load(player)
+
 		-- Ganancias offline: calculadas en el servidor con la hora del último guardado.
 		local before = profile.data.wallet.coins
-		profile.data.wallet = Economy.offlineEarnings(profile.data.wallet, secondsAway, Pets.multiplier(pets))
+		profile.data.wallet = Economy.offlineEarnings(
+			profile.data.wallet,
+			secondsAway,
+			Pets.multiplier(pets) * PlayerDataService.passMultiplier(player)
+		)
 		local earned = profile.data.wallet.coins - before
 		if earned > 0 then
 			print(`[Server] {player.Name} estuvo fuera {math.floor(secondsAway / 60)} min y ganó {earned} monedas`)
@@ -296,7 +304,10 @@ task.spawn(function()
 			if player:GetAttribute("ZoneMultiplier") ~= inZone then
 				player:SetAttribute("ZoneMultiplier", inZone) -- para el indicador y los textos del cliente
 			end
-			local income = Economy.baseIncomePerSecond(wallet) * Pets.multiplier(profile.data.pets) * inZone
+			local income = Economy.baseIncomePerSecond(wallet)
+				* Pets.multiplier(profile.data.pets)
+				* inZone
+				* PlayerDataService.passMultiplier(player)
 			profile.data.wallet, remainders[player] = Economy.earnWithRemainder(wallet, income, remainders[player])
 			refreshLeaderstats(player, profile.data.wallet)
 		end
@@ -323,6 +334,13 @@ RoundService.start({
 
 -- Chaos Engine: eventos caóticos durante la ronda, enganchados a las señales de RoundService.
 ChaosEngine.start({
+	notify = function(player: Player, message: string)
+		notifyRemote:FireClient(player, message)
+	end,
+})
+
+-- Compras con Robux: recibos de productos y pases (ver Monetization y MonetizationService).
+MonetizationService.start({
 	notify = function(player: Player, message: string)
 		notifyRemote:FireClient(player, message)
 	end,
