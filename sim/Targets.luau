@@ -135,8 +135,9 @@ local Targets: { Target } = {
 		get = function(s)
 			return s.zoneUnlockedPct
 		end,
-		min = 50,
-		why = "la mayoría de casuales tiene que llegar a ver la zona nueva",
+		-- Era 50: con las monedas más difíciles, el Bosque es una meta de jugadores habituales.
+		min = 20,
+		why = "al menos parte de los casuales tiene que llegar a ver la zona nueva",
 	},
 	{
 		archetype = "regular",

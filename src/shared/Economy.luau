@@ -9,8 +9,10 @@ export type Wallet = {
 	rebirths: number,
 }
 
-Economy.BASE_INCOME = 1 -- monedas/s sin mejoras
-Economy.INCOME_PER_UPGRADE = 1 -- monedas/s que da la 1ª mejora
+-- Ingresos al 70 % (antes 1 y 1): las monedas cuestan más de conseguir mientras juegas. Para que los
+-- casuales no se atasquen antes del 1er rebirth, a cambio se gana más desconectado (50 %, hasta 12 h).
+Economy.BASE_INCOME = 0.7 -- monedas/s sin mejoras
+Economy.INCOME_PER_UPGRADE = 0.7 -- monedas/s que da la 1ª mejora
 -- Valores elegidos con `lune run sim/sweep.luau`; comprueba cualquier cambio con `lune run sim/run.luau`.
 Economy.INCOME_GROWTH = 1.04 -- cada mejora rinde x esto más que la anterior (debe ser < PRICE_GROWTH)
 Economy.BASE_UPGRADE_PRICE = 10
@@ -18,8 +20,8 @@ Economy.PRICE_GROWTH = 1.06
 Economy.REBIRTH_COST = 100_000_000 -- coste del 1er rebirth
 Economy.REBIRTH_COST_GROWTH = 3 -- cada rebirth cuesta x esto más que el anterior
 Economy.REBIRTH_BONUS = 0.5 -- +50 % de ingresos por cada rebirth
-Economy.OFFLINE_RATE = 0.2 -- fracción de los ingresos que se gana desconectado (0 = desactivado)
-Economy.OFFLINE_CAP_HOURS = 8 -- como mucho se acumulan estas horas desconectado
+Economy.OFFLINE_RATE = 0.5 -- fracción de los ingresos que se gana desconectado (0 = desactivado)
+Economy.OFFLINE_CAP_HOURS = 12 -- como mucho se acumulan estas horas desconectado
 
 function Economy.newWallet(): Wallet
 	return { coins = 0, upgrades = 0, rebirths = 0 }
