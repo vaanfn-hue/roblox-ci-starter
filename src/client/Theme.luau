@@ -44,9 +44,29 @@ Theme.petRarity = {
 	["Rara"] = Color3.fromRGB(40, 150, 255),
 	["Épica"] = Color3.fromRGB(176, 80, 255),
 	["Legendaria"] = Color3.fromRGB(255, 170, 30),
+	["Mítica"] = Color3.fromRGB(255, 70, 180),
 }
 
-Theme.petIcon = { perro = "🐶", gato = "🐱", zorro = "🦊", buho = "🦉", dragon = "🐲" }
+Theme.petIcon = {
+	perro = "🐶",
+	gato = "🐱",
+	zorro = "🦊",
+	buho = "🦉",
+	dragon = "🐲",
+	ciervo = "🦌",
+	rana = "🐸",
+	lobo = "🐺",
+	mariposa = "🦋",
+	ent = "🌳",
+	salamandra = "🦎",
+	golem = "🗿",
+	fenix = "🦅",
+	hidra = "🐉",
+	titan = "👹",
+}
+
+-- Icono de cada huevo.
+Theme.eggIcon = { basico = "🥚", bosque = "🌲", volcan = "🌋" }
 
 -- ===== Construcción =====
 

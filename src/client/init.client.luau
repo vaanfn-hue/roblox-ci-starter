@@ -14,6 +14,7 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local PetsUI = require(script.PetsUI)
 local PetWorld = require(script.PetWorld)
+local EggStands = require(script.EggStands)
 local RoundResultsUI = require(script.RoundResultsUI)
 local TutorialUI = require(script.TutorialUI)
 local RobuxShopUI = require(script.RobuxShopUI)
@@ -409,6 +410,8 @@ local petsPanel = PetsUI.mount(gui, {
 		petsButton.detail.Text = `x{Format.decimal(Pets.multiplier(state), 2)} · {#state.equipped}/{Pets.MAX_EQUIPPED}`
 	end,
 })
+
+EggStands.start(petsPanel.openEgg)
 
 petsAction.Pressed:Connect(function()
 	Sfx.play("click")

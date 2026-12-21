@@ -1,0 +1,145 @@
+--!strict
+-- EggStands: un pedestal con su huevo gigante en el mapa por cada tipo de huevo (hub, Bosque y
+-- Volcán). El huevo flota y gira; al acercarte, "Abrir huevo" abre el panel de mascotas con ese
+-- huevo elegido. Solo es decorado del cliente: comprar lo sigue decidiendo el servidor.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Format = require(ReplicatedStorage.Shared.Format)
+local PetModels = require(script.Parent.PetModels)
+local Pets = require(ReplicatedStorage.Shared.Pets)
+local Theme = require(script.Parent.Theme)
+
+local EggStands = {}
+
+local EGG_HEIGHT = 6
+local PEDESTAL_TOP = 2.5 -- altura de la cara de arriba del pedestal
+local HOVER = 1.2
+
+-- Dónde va el huevo de cada tipo (en el suelo, y = 0).
+local SPOTS: { [string]: Vector3 } = {
+	basico = Vector3.new(50, 0, -24),
+	bosque = Vector3.new(345, 0, -55),
+	volcan = Vector3.new(520, 0, -40),
+}
+
+local function part(parent: Instance, props: { [string]: any }): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for key, value in props do
+		(p :: any)[key] = value
+	end
+	p.Parent = parent
+	return p
+end
+
+local function stand(folder: Folder, egg: Pets.Egg, spot: Vector3, onOpen: (string) -> ()): (Model, Vector3)
+	local glow = PetModels.eggGlow(egg.id)
+	local model = Instance.new("Model")
+	model.Name = `EggStand_{egg.id}`
+
+	-- Pedestal: base de piedra hundida en el suelo, anillo de neón y losa de arriba.
+	local base = part(model, {
+		Name = "Base",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(PEDESTAL_TOP + 4, 9, 9),
+		CFrame = CFrame.new(spot + Vector3.new(0, (PEDESTAL_TOP - 4) / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Material = Enum.Material.Slate,
+		Color = Color3.fromRGB(58, 50, 62),
+	})
+	part(model, {
+		Name = "Ring",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, 9.6, 9.6),
+		CFrame = CFrame.new(spot + Vector3.new(0, PEDESTAL_TOP - 0.6, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Material = Enum.Material.Neon,
+		Color = glow,
+		CanCollide = false,
+	})
+	part(model, {
+		Name = "Top",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.5, 7.4, 7.4),
+		CFrame = CFrame.new(spot + Vector3.new(0, PEDESTAL_TOP + 0.25, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Material = Enum.Material.Marble,
+		Color = Color3.fromRGB(235, 228, 240),
+	})
+	model.PrimaryPart = base
+
+	-- Cartel con el nombre y el precio inicial.
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "Sign"
+	sign.Size = UDim2.fromOffset(240, 60)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, PEDESTAL_TOP + EGG_HEIGHT + HOVER + 2.4, 0)
+	sign.MaxDistance = 90
+	sign.LightInfluence = 0
+	sign.Adornee = base
+	sign.Parent = base
+	local title = Theme.title(sign, { Size = UDim2.new(1, 0, 0.6, 0), Text = egg.name }, 30)
+	Theme.gradient(title, Color3.new(1, 1, 1), glow)
+	Theme.label(sign, {
+		Position = UDim2.fromScale(0, 0.6),
+		Size = UDim2.new(1, 0, 0.4, 0),
+		TextColor3 = Theme.colors.yellow,
+		Text = `desde 💰 {Format.number(egg.price)}`,
+	}, 20)
+
+	-- El huevo.
+	local eggModel = PetModels.egg(egg.id, EGG_HEIGHT)
+	for _, p in eggModel:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.CastShadow = true
+		end
+	end
+	PetModels.decorateEgg(eggModel, egg.id)
+	eggModel.Parent = model
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Abrir huevo"
+	prompt.ObjectText = egg.name
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = base
+	prompt.Triggered:Connect(function()
+		onOpen(egg.id)
+	end)
+
+	model.Parent = folder
+	return eggModel, spot + Vector3.new(0, PEDESTAL_TOP + 0.5 + EGG_HEIGHT / 2 + HOVER, 0)
+end
+
+function EggStands.start(onOpen: (eggId: string) -> ())
+	local folder = Instance.new("Folder")
+	folder.Name = "EggStands"
+	local eggs: { { model: Model, center: Vector3, phase: number } } = {}
+	for index, egg in Pets.EGGS do
+		local spot = SPOTS[egg.id]
+		if spot then
+			local model, center = stand(folder, egg, spot, onOpen)
+			table.insert(eggs, { model = model, center = center, phase = index * 1.7 })
+		end
+	end
+	folder.Parent = Workspace
+
+	-- Flotar y girar (solo los huevos cerca de la cámara).
+	RunService.PreRender:Connect(function()
+		local camera = Workspace.CurrentCamera
+		if camera == nil then
+			return
+		end
+		local t = os.clock()
+		for _, entry in eggs do
+			if (camera.CFrame.Position - entry.center).Magnitude < 160 then
+				local y = math.sin(t * 1.6 + entry.phase) * 0.35
+				entry.model:PivotTo(CFrame.new(entry.center + Vector3.new(0, y, 0)) * CFrame.Angles(0, t * 0.5, 0))
+			end
+		end
+	end)
+end
+
+return EggStands

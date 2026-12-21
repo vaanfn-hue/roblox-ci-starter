@@ -137,7 +137,8 @@ rebirthRemote.OnServerInvoke = function(player: Player): BuyResult
 end
 
 -- ===== Mascotas =====
--- Un solo remoto con una acción: "get", "hatch", "equip", "unequip", "release" o "best".
+-- Un solo remoto con una acción: "get", "hatch" (con el tipo de huevo), "equip", "unequip", "release"
+-- o "best".
 -- Cada respuesta lleva el estado completo, así el cliente siempre muestra lo que dice el servidor.
 
 type PetsResult = {
@@ -178,12 +179,20 @@ petsRemote.OnServerInvoke = function(player: Player, action: any, petId: any): P
 	if action == "get" then
 		return petsResponse(true, nil, pets)
 	elseif action == "hatch" then
-		local price = Pets.eggPrice(pets)
+		-- El segundo argumento es el tipo de huevo (por defecto el Básico). Los de zona piden la zona abierta.
+		local egg = Pets.egg(if petId == nil then Pets.DEFAULT_EGG else petId)
+		if egg == nil then
+			return petsResponse(false, "accion", pets)
+		end
+		if egg.zone and not Zones.isUnlocked(profile.data.zones, egg.zone) then
+			return petsResponse(false, "zona", pets)
+		end
+		local price = Pets.eggPrice(pets, egg.id)
 		local nextWallet = Economy.buy(profile.data.wallet, price)
 		if nextWallet == nil then
 			return petsResponse(false, "dinero", pets)
 		end
-		nextPets, pet, reason = Pets.hatch(pets, rng:NextNumber())
+		nextPets, pet, reason = Pets.hatch(pets, rng:NextNumber(), egg.id)
 		if nextPets then
 			profile.data.wallet = nextWallet
 			refreshLeaderstats(player, nextWallet)

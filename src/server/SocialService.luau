@@ -56,10 +56,9 @@ local function snapshot(player: Player): Social.Snapshot?
 	local bestTier = 0
 	if type(pets) == "table" and type(pets.owned) == "table" then
 		for _, pet in pets.owned do
-			for index, kind in Pets.KINDS do
-				if kind.id == pet.kind then
-					bestTier = math.max(bestTier, index)
-				end
+			local kind = Pets.kind(pet.kind)
+			if kind then
+				bestTier = math.max(bestTier, Pets.rarityTier(kind))
 			end
 		end
 	end

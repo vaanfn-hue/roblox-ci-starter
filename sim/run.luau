@@ -75,11 +75,15 @@ print(
 		.. `rebirth {Economy.REBIRTH_COST} (x{Economy.REBIRTH_COST_GROWTH} cada vez), bonus +{Economy.REBIRTH_BONUS * 100}%, `
 		.. `offline {Economy.OFFLINE_RATE * 100}% (tope {Economy.OFFLINE_CAP_HOURS} h)`
 )
-print(
-	if Simulate.petsEnabled
-		then `Mascotas: huevo {Pets.EGG_PRICE} (x{Pets.EGG_PRICE_GROWTH} cada uno), hasta {Pets.MAX_EQUIPPED} equipadas`
-		else "Mascotas: desactivadas (--sin-mascotas)"
-)
+if Simulate.petsEnabled then
+	print(`Mascotas: hasta {Pets.MAX_EQUIPPED} equipadas`)
+	for _, egg in Pets.EGGS do
+		local zone = if egg.zone then ` (pide la zona {egg.zone})` else ""
+		print(`  {egg.name}: {egg.price} monedas (x{egg.growth} cada uno){zone}`)
+	end
+else
+	print("Mascotas: desactivadas (--sin-mascotas)")
+end
 if Simulate.zonesEnabled then
 	for index, zone in Zones.LIST do
 		print(`Zona {index}: {zone.name} {zone.price} monedas, x{zone.bonus} dentro`)

@@ -1,15 +1,18 @@
 --!strict
--- Panel de mascotas: abrir huevos (con probabilidades visibles), equipar, soltar y equipar las mejores.
+-- Panel de mascotas: elegir huevo, abrirlo (con probabilidades visibles), equipar, soltar y equipar las mejores.
 -- Todo lo decide el servidor (Remotes.Pets); el panel solo muestra el estado que este le devuelve.
--- Al abrir un huevo hay una animación de eclosión con el color de la rareza (especial la legendaria).
+-- Al abrir un huevo se juega la animación en 3D de EggHatch. Los huevos de zona piden esa zona abierta.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local EggHatch = require(script.Parent.EggHatch)
 local Effects = require(script.Parent.Effects)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Sfx = require(script.Parent.Sfx)
 local Theme = require(script.Parent.Theme)
+local Zones = require(ReplicatedStorage.Shared.Zones)
 
 local petsRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Pets") :: RemoteFunction
 
@@ -23,6 +26,7 @@ local REASONS: { [string]: string } = {
 	cargando = "Cargando tus datos…",
 	no_existe = "Esa mascota ya no existe",
 	accion = "Acción no válida",
+	zona = "Abre la zona de este huevo primero",
 }
 
 local function percentText(value: number): string
@@ -46,19 +50,30 @@ export type Options = {
 export type Handle = {
 	toggle: () -> (),
 	isOpen: () -> boolean,
+	-- Abre el panel con un huevo elegido (lo usan los huevos del mapa).
+	openEgg: (eggId: string) -> (),
 }
 
 function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 	local state: Pets.State? = nil
 	local busy = false
 	local confirmRelease: { id: number, untilTime: number }? = nil
+	local selectedEgg = Pets.DEFAULT_EGG
+	local player = Players.LocalPlayer
+
+	local function zoneOpen(egg: Pets.Egg): boolean
+		if egg.zone == nil then
+			return true
+		end
+		return Zones.isUnlocked({ unlocked = Zones.decode(player:GetAttribute("UnlockedZones")) }, egg.zone)
+	end
 
 	-- ===== Estructura del panel =====
 	local panel = Theme.panel(gui, {
 		Name = "PetsPanel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.47),
-		Size = UDim2.fromOffset(680, 500),
+		Size = UDim2.fromOffset(680, 560),
 		BackgroundTransparency = 0.06,
 		Visible = false,
 		ZIndex = 8,
@@ -88,9 +103,33 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		ZIndex = 9,
 	})
 
+	-- Pestañas de huevos: una por huevo, con su icono y su precio; candado si falta la zona.
+	local tabs = Theme.new("Frame", {
+		Name = "EggTabs",
+		Position = UDim2.fromOffset(0, 50),
+		Size = UDim2.new(1, 0, 0, 44),
+		BackgroundTransparency = 1,
+		ZIndex = 9,
+	}, panel)
+	Theme.new("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		Padding = UDim.new(0, 8),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}, tabs)
+	local tabButtons: { [string]: TextButton } = {}
+	for order, egg in Pets.EGGS do
+		tabButtons[egg.id] = Theme.button(tabs, Theme.colors.disabled, {
+			Name = `Egg_{egg.id}`,
+			LayoutOrder = order,
+			Size = UDim2.new(1 / #Pets.EGGS, -6, 1, 0),
+			Text = egg.name,
+			ZIndex = 9,
+		})
+	end
+
 	local hatchButton = Theme.button(panel, Theme.colors.green, {
 		Name = "Hatch",
-		Position = UDim2.fromOffset(0, 52),
+		Position = UDim2.fromOffset(0, 102),
 		Size = UDim2.new(0.62, -6, 0, 56),
 		Text = "🥚 Abrir huevo",
 		ZIndex = 9,
@@ -99,7 +138,7 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 	local bestButton = Theme.button(panel, Theme.colors.purple, {
 		Name = "EquipBest",
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, 0, 0, 52),
+		Position = UDim2.new(1, 0, 0, 102),
 		Size = UDim2.new(0.38, -6, 0, 56),
 		Text = "⭐ Equipar mejores",
 		ZIndex = 9,
@@ -108,7 +147,7 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 	-- Probabilidades del huevo: una pastilla por mascota con el color de su rareza.
 	local odds = Theme.new("Frame", {
 		Name = "Odds",
-		Position = UDim2.fromOffset(0, 118),
+		Position = UDim2.fromOffset(0, 168),
 		Size = UDim2.new(1, 0, 0, 30),
 		BackgroundTransparency = 1,
 		ZIndex = 9,
@@ -118,8 +157,14 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		Padding = UDim.new(0, 6),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, odds)
-	for order, entry in Pets.odds() do
-		local chip = Theme.label(odds, {
+	local function renderOdds()
+		for _, child in odds:GetChildren() do
+			if child:IsA("TextLabel") then
+				child:Destroy()
+			end
+		end
+		for order, entry in Pets.odds(selectedEgg) do
+			local chip = Theme.label(odds, {
 			LayoutOrder = order,
 			Size = UDim2.new(0.2, -5, 1, 0),
 			BackgroundTransparency = 0.25,
@@ -130,12 +175,13 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 			)}`,
 			ZIndex = 9,
 		}, 15)
-		Theme.corner(chip, 8)
+			Theme.corner(chip, 8)
+		end
 	end
 
 	local message = Theme.label(panel, {
 		Name = "Message",
-		Position = UDim2.fromOffset(0, 156),
+		Position = UDim2.fromOffset(0, 206),
 		Size = UDim2.new(1, 0, 0, 22),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Theme.colors.yellow,
@@ -145,8 +191,8 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 
 	local list = Theme.new("ScrollingFrame", {
 		Name = "List",
-		Position = UDim2.fromOffset(0, 186),
-		Size = UDim2.new(1, 0, 1, -186),
+		Position = UDim2.fromOffset(0, 236),
+		Size = UDim2.new(1, 0, 1, -236),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 6,
@@ -163,63 +209,6 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 	}, list)
 	Theme.new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6) }, list)
 
-	-- ===== Animación de eclosión =====
-
-	local function hatchReveal(kind: Pets.Kind)
-		local color = rarityColor(kind)
-		local legendary = kind.rarity == "Legendaria"
-		local overlay = Theme.new("Frame", {
-			Name = "HatchReveal",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = Theme.colors.dark,
-			BackgroundTransparency = 0.35,
-			ZIndex = 30,
-		}, panel)
-		Theme.corner(overlay, 14)
-		local egg = Theme.label(overlay, {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.45),
-			Size = UDim2.fromOffset(150, 150),
-			Text = "🥚",
-			ZIndex = 31,
-		}, 140)
-		for i = 1, 6 do
-			task.delay(i * 0.1, function()
-				egg.Rotation = if i % 2 == 0 then 14 else -14
-			end)
-		end
-		task.delay(0.7, function()
-			egg.Rotation = 0
-			egg.Text = Theme.petIcon[kind.id] or "❔"
-			Theme.pop(egg, 0.6)
-			Sfx.play(if legendary then "legendary" else "hatch")
-			Effects.burstUI(Effects.centerOf(egg), color, if legendary then 24 else 12)
-			if legendary then
-				Effects.flash(color, 0.5, 1)
-				Effects.confetti()
-			end
-			local name = Theme.title(overlay, {
-				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.fromScale(0.5, 0.68),
-				Size = UDim2.fromOffset(420, 40),
-				Text = `¡{string.upper(kind.name)}!`,
-				ZIndex = 31,
-			}, 38)
-			Theme.gradient(name, Color3.new(1, 1, 1), color)
-			Theme.label(overlay, {
-				AnchorPoint = Vector2.new(0.5, 0),
-				Position = UDim2.fromScale(0.5, 0.78),
-				Size = UDim2.fromOffset(420, 24),
-				TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.3),
-				Text = `{kind.rarity} · ingresos {bonusText(kind.bonus)}`,
-				ZIndex = 31,
-			}, 22)
-		end)
-		task.delay(2.4, function()
-			overlay:Destroy()
-		end)
-	end
-
 	-- ===== Comunicación con el servidor =====
 
 	local render: () -> ()
@@ -228,13 +217,13 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		message.Text = text
 	end
 
-	local function request(action: string, petId: number?): any
+	local function request(action: string, arg: any?): any
 		if busy then
 			return nil
 		end
 		busy = true
 		local ok, result = pcall(function()
-			return petsRemote:InvokeServer(action, petId)
+			return petsRemote:InvokeServer(action, arg)
 		end)
 		busy = false
 		if not ok or type(result) ~= "table" then
@@ -363,8 +352,27 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		if s == nil then
 			return
 		end
-		local price = Pets.eggPrice(s)
-		hatchButton.Text = `🥚 Abrir huevo · 💰 {Format.number(price)}`
+		for _, egg in Pets.EGGS do
+			local tab = tabButtons[egg.id]
+			local open = zoneOpen(egg)
+			local icon = Theme.eggIcon[egg.id] or "🥚"
+			tab.Text = if open
+				then `{icon} {egg.name} · {Format.number(Pets.eggPrice(s, egg.id))}`
+				else `🔒 {egg.name}`
+			Theme.setAccent(
+				tab,
+				if egg.id == selectedEgg then Theme.colors.blue elseif open then Theme.colors.panelLight else Theme.colors.disabled
+			)
+		end
+		local egg = Pets.egg(selectedEgg) :: Pets.Egg
+		local price = Pets.eggPrice(s, egg.id)
+		if not zoneOpen(egg) then
+			local zone = Zones.get(egg.zone :: string)
+			hatchButton.Text = `🔒 Abre {if zone then zone.name else "la zona"} para este huevo`
+			Theme.setAccent(hatchButton, Theme.colors.disabled)
+			return
+		end
+		hatchButton.Text = `{Theme.eggIcon[egg.id] or "🥚"} Abrir · 💰 {Format.number(price)}`
 		local can = options.coins.Value >= price and #s.owned < Pets.MAX_OWNED
 		Theme.setAccent(hatchButton, if can then Theme.colors.green else Theme.colors.disabled)
 	end
@@ -404,13 +412,33 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 
 	-- ===== Botones =====
 
+	local function selectEgg(eggId: string)
+		if Pets.egg(eggId) == nil then
+			return
+		end
+		selectedEgg = eggId
+		renderOdds()
+		refreshHatch()
+	end
+	for eggId, tab in tabButtons do
+		tab.Activated:Connect(function()
+			Sfx.play("click")
+			selectEgg(eggId)
+		end)
+	end
+	renderOdds()
+
 	hatchButton.Activated:Connect(function()
-		local result = request("hatch")
+		if EggHatch.isPlaying() then
+			return
+		end
+		local eggId = selectedEgg
+		local result = request("hatch", eggId)
 		if result and result.ok and type(result.pet) == "table" then
 			local kind = Pets.kind(result.pet.kind)
 			if kind then
 				showMessage(`¡Te ha salido {kind.name}! ({kind.rarity}, {bonusText(kind.bonus)})`)
-				hatchReveal(kind)
+				EggHatch.play(eggId, kind)
 			end
 		end
 	end)
@@ -447,6 +475,12 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 			refreshHatch()
 		end
 	end)
+	-- Al abrir una zona se desbloquea su huevo.
+	player:GetAttributeChangedSignal("UnlockedZones"):Connect(function()
+		if panel.Visible then
+			refreshHatch()
+		end
+	end)
 
 	-- Estado inicial.
 	task.spawn(function()
@@ -465,6 +499,12 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		end,
 		isOpen = function()
 			return panel.Visible
+		end,
+		openEgg = function(eggId: string)
+			selectEgg(eggId)
+			if not panel.Visible then
+				setOpen(true)
+			end
 		end,
 	}
 end

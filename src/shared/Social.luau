@@ -16,7 +16,7 @@ export type Snapshot = {
 	bestSeconds: number,
 	rebirths: number,
 	hatched: number,
-	bestPetTier: number, -- 1 = común … 5 = legendaria; 0 = sin mascotas
+	bestPetTier: number, -- 1 = común … 5 = legendaria, 6 = mítica; 0 = sin mascotas
 	zones: number, -- zonas desbloqueadas
 	dailyStreak: number,
 	seasonsTop: number, -- veces en el top 10 semanal

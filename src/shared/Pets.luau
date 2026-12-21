@@ -1,5 +1,6 @@
 --!strict
--- Mascotas: catálogo, huevos con probabilidades, equipar y multiplicador de ingresos.
+-- Mascotas: catálogo, huevos (cada uno con sus mascotas y probabilidades), equipar y multiplicador
+-- de ingresos. Hay tres huevos: el Básico (siempre), el del Bosque y el de Lava (piden su zona abierta).
 -- Lógica pura (sin servicios de Roblox): se testea con Lune y la usan servidor y cliente.
 -- Todas las funciones devuelven un estado NUEVO; nunca modifican el que reciben.
 
@@ -8,6 +9,7 @@ local Pets = {}
 export type Kind = {
 	id: string,
 	name: string,
+	egg: string, -- huevo del que sale
 	rarity: string,
 	weight: number, -- peso en el sorteo del huevo (se convierte en % con Pets.odds)
 	bonus: number, -- +X de ingresos cuando está equipada (0.25 = +25 %)
@@ -19,35 +21,96 @@ export type State = {
 	owned: { Pet },
 	equipped: { number }, -- ids de mascotas de `owned`
 	nextId: number,
-	hatched: number, -- huevos abiertos (sube el precio del siguiente)
+	hatched: number, -- huevos abiertos en total (para logros)
+	eggs: { [string]: number }, -- huevos abiertos de cada tipo (sube el precio del siguiente de ese tipo)
 }
 
-Pets.KINDS = {
-	{ id = "perro", name = "Perro", rarity = "Común", weight = 60, bonus = 0.05 },
-	{ id = "gato", name = "Gato", rarity = "Poco común", weight = 25, bonus = 0.10 },
-	{ id = "zorro", name = "Zorro", rarity = "Rara", weight = 10, bonus = 0.25 },
-	{ id = "buho", name = "Búho", rarity = "Épica", weight = 4, bonus = 0.50 },
-	{ id = "dragon", name = "Dragón", rarity = "Legendaria", weight = 1, bonus = 1.00 },
-} :: { Kind }
+export type Egg = {
+	id: string,
+	name: string,
+	price: number, -- precio del primero
+	growth: number, -- cada huevo de este tipo cuesta x esto más que el anterior
+	zone: string?, -- zona que hay que tener abierta para comprarlo
+}
 
 Pets.MAX_EQUIPPED = 3
 Pets.MAX_OWNED = 50
-Pets.EGG_PRICE = 1_000_000 -- precio del primer huevo (validado con el simulador: sim/run.luau)
-Pets.EGG_PRICE_GROWTH = 1.3 -- cada huevo cuesta x esto más que el anterior (sumidero de monedas)
+-- Precios validados con el simulador (sim/run.luau): el Básico marca el principio del juego; los otros
+-- dos llegan con su zona y dan mascotas más fuertes.
+Pets.EGG_PRICE = 1_000_000 -- precio del primer huevo Básico
+Pets.EGG_PRICE_GROWTH = 1.3 -- cada huevo Básico cuesta x esto más que el anterior (sumidero de monedas)
+
+Pets.DEFAULT_EGG = "basico"
+
+Pets.EGGS = {
+	{ id = "basico", name = "Huevo Básico", price = Pets.EGG_PRICE, growth = Pets.EGG_PRICE_GROWTH },
+	{ id = "bosque", name = "Huevo del Bosque", price = 300_000_000_000, growth = 1.5, zone = "bosque" },
+	{ id = "volcan", name = "Huevo de Lava", price = 50_000_000_000_000, growth = 1.5, zone = "volcan" },
+} :: { Egg }
+
+-- Orden de las rarezas (para logros y para ordenar): 1 = Común … 6 = Mítica.
+Pets.RARITIES = { "Común", "Poco común", "Rara", "Épica", "Legendaria", "Mítica" }
+
+Pets.KINDS = {
+	-- Huevo Básico
+	{ id = "perro", name = "Perro", egg = "basico", rarity = "Común", weight = 60, bonus = 0.05 },
+	{ id = "gato", name = "Gato", egg = "basico", rarity = "Poco común", weight = 25, bonus = 0.10 },
+	{ id = "zorro", name = "Zorro", egg = "basico", rarity = "Rara", weight = 10, bonus = 0.25 },
+	{ id = "buho", name = "Búho", egg = "basico", rarity = "Épica", weight = 4, bonus = 0.50 },
+	{ id = "dragon", name = "Dragón", egg = "basico", rarity = "Legendaria", weight = 1, bonus = 1.00 },
+	-- Huevo del Bosque
+	{ id = "ciervo", name = "Ciervo Musgo", egg = "bosque", rarity = "Común", weight = 55, bonus = 0.20 },
+	{ id = "rana", name = "Rana Esmeralda", egg = "bosque", rarity = "Poco común", weight = 27, bonus = 0.35 },
+	{ id = "lobo", name = "Lobo Lunar", egg = "bosque", rarity = "Rara", weight = 12, bonus = 0.60 },
+	{ id = "mariposa", name = "Mariposa Arcana", egg = "bosque", rarity = "Épica", weight = 5, bonus = 1.00 },
+	{ id = "ent", name = "Guardián Ancestral", egg = "bosque", rarity = "Legendaria", weight = 1, bonus = 1.50 },
+	-- Huevo de Lava
+	{ id = "salamandra", name = "Salamandra", egg = "volcan", rarity = "Común", weight = 55, bonus = 0.45 },
+	{ id = "golem", name = "Gólem de Magma", egg = "volcan", rarity = "Poco común", weight = 27, bonus = 0.70 },
+	{ id = "fenix", name = "Fénix", egg = "volcan", rarity = "Rara", weight = 12, bonus = 1.10 },
+	{ id = "hidra", name = "Hidra Volcánica", egg = "volcan", rarity = "Épica", weight = 5, bonus = 1.70 },
+	{ id = "titan", name = "Titán del Caos", egg = "volcan", rarity = "Mítica", weight = 1, bonus = 2.50 },
+} :: { Kind }
 
 local byId: { [string]: Kind } = {}
-local totalWeight = 0
+local eggById: { [string]: Egg } = {}
+local kindsByEgg: { [string]: { Kind } } = {}
+local weightByEgg: { [string]: number } = {}
+local rarityTier: { [string]: number } = {}
+for index, rarity in Pets.RARITIES do
+	rarityTier[rarity] = index
+end
+for _, egg in Pets.EGGS do
+	eggById[egg.id] = egg
+	kindsByEgg[egg.id] = {}
+	weightByEgg[egg.id] = 0
+end
 for _, kind in Pets.KINDS do
 	byId[kind.id] = kind
-	totalWeight += kind.weight
+	table.insert(kindsByEgg[kind.egg], kind)
+	weightByEgg[kind.egg] += kind.weight
 end
 
 function Pets.kind(id: string): Kind?
 	return byId[id]
 end
 
+function Pets.egg(id: any): Egg?
+	return if type(id) == "string" then eggById[id] else nil
+end
+
+-- Mascotas que pueden salir de un huevo, de más común a más rara.
+function Pets.kindsOf(eggId: string): { Kind }
+	return kindsByEgg[eggId] or {}
+end
+
+-- 1 = Común … 6 = Mítica (0 si no existe).
+function Pets.rarityTier(kind: Kind): number
+	return rarityTier[kind.rarity] or 0
+end
+
 function Pets.newState(): State
-	return { owned = {}, equipped = {}, nextId = 1, hatched = 0 }
+	return { owned = {}, equipped = {}, nextId = 1, hatched = 0, eggs = {} }
 end
 
 local function copy(state: State): State
@@ -55,7 +118,13 @@ local function copy(state: State): State
 	for i, pet in state.owned do
 		owned[i] = { id = pet.id, kind = pet.kind }
 	end
-	return { owned = owned, equipped = table.clone(state.equipped), nextId = state.nextId, hatched = state.hatched }
+	return {
+		owned = owned,
+		equipped = table.clone(state.equipped),
+		nextId = state.nextId,
+		hatched = state.hatched,
+		eggs = table.clone(state.eggs),
+	}
 end
 
 local function find(state: State, petId: number): (Pet?, number?)
@@ -71,30 +140,39 @@ function Pets.isEquipped(state: State, petId: number): boolean
 	return table.find(state.equipped, petId) ~= nil
 end
 
-function Pets.eggPrice(state: State): number
-	return math.floor(Pets.EGG_PRICE * Pets.EGG_PRICE_GROWTH ^ state.hatched)
+-- Huevos de un tipo abiertos hasta ahora.
+function Pets.eggCount(state: State, eggId: string?): number
+	return state.eggs[eggId or Pets.DEFAULT_EGG] or 0
 end
 
--- Probabilidad de cada mascota en %, en el orden del catálogo. Siempre suman 100.
-function Pets.odds(): { { kind: Kind, percent: number } }
+function Pets.eggPrice(state: State, eggId: string?): number
+	local egg = eggById[eggId or Pets.DEFAULT_EGG] :: Egg
+	return math.floor(egg.price * egg.growth ^ Pets.eggCount(state, egg.id))
+end
+
+-- Probabilidad de cada mascota del huevo en %, en el orden del catálogo. Siempre suman 100.
+function Pets.odds(eggId: string?): { { kind: Kind, percent: number } }
+	local id = eggId or Pets.DEFAULT_EGG
+	local total = weightByEgg[id] or 1
 	local result = {}
-	for _, kind in Pets.KINDS do
-		table.insert(result, { kind = kind, percent = kind.weight / totalWeight * 100 })
+	for _, kind in Pets.kindsOf(id) do
+		table.insert(result, { kind = kind, percent = kind.weight / total * 100 })
 	end
 	return result
 end
 
--- Elige una mascota con un número aleatorio `r` en [0, 1). Determinista: testeable.
-function Pets.roll(r: number): Kind
-	local target = math.clamp(r, 0, 0.999999) * totalWeight
+-- Elige una mascota del huevo con un número aleatorio `r` en [0, 1). Determinista: testeable.
+function Pets.roll(r: number, eggId: string?): Kind
+	local kinds = Pets.kindsOf(eggId or Pets.DEFAULT_EGG)
+	local target = math.clamp(r, 0, 0.999999) * (weightByEgg[eggId or Pets.DEFAULT_EGG] or 0)
 	local acc = 0
-	for _, kind in Pets.KINDS do
+	for _, kind in kinds do
 		acc += kind.weight
 		if target < acc then
 			return kind
 		end
 	end
-	return Pets.KINDS[#Pets.KINDS]
+	return kinds[#kinds]
 end
 
 -- Multiplicador de ingresos de las mascotas equipadas (los bonus se suman: +25 % y +50 % = x1.75).
@@ -110,16 +188,21 @@ function Pets.multiplier(state: State): number
 	return total
 end
 
--- Abre un huevo (el dinero lo cobra quien llama). Si hay hueco, la equipa sola.
-function Pets.hatch(state: State, r: number): (State?, Pet?, string?)
+-- Abre un huevo (el dinero y la zona los comprueba quien llama). Si hay hueco, la equipa sola.
+function Pets.hatch(state: State, r: number, eggId: string?): (State?, Pet?, string?)
+	local id = eggId or Pets.DEFAULT_EGG
+	if eggById[id] == nil then
+		return nil, nil, "huevo"
+	end
 	if #state.owned >= Pets.MAX_OWNED then
 		return nil, nil, "lleno"
 	end
 	local nextState = copy(state)
-	local pet = { id = nextState.nextId, kind = Pets.roll(r).id }
+	local pet = { id = nextState.nextId, kind = Pets.roll(r, id).id }
 	table.insert(nextState.owned, pet)
 	nextState.nextId += 1
 	nextState.hatched += 1
+	nextState.eggs[id] = (nextState.eggs[id] or 0) + 1
 	if #nextState.equipped < Pets.MAX_EQUIPPED then
 		table.insert(nextState.equipped, pet.id)
 	end
@@ -264,6 +347,20 @@ function Pets.sanitize(raw: any): (State, boolean)
 	state.nextId = if isCount(raw.nextId) then math.max(raw.nextId, maxId + 1) else maxId + 1
 	state.hatched = if isCount(raw.hatched) then raw.hatched else 0
 	if state.nextId ~= raw.nextId or state.hatched ~= raw.hatched then
+		repaired = true
+	end
+	-- Huevos por tipo. Los guardados de antes no lo tienen: todos sus huevos eran Básicos.
+	if type(raw.eggs) == "table" then
+		for _, egg in Pets.EGGS do
+			local count = raw.eggs[egg.id]
+			if isCount(count) then
+				state.eggs[egg.id] = count
+			elseif count ~= nil then
+				repaired = true
+			end
+		end
+	else
+		state.eggs[Pets.DEFAULT_EGG] = state.hatched
 		repaired = true
 	end
 	return state, repaired

@@ -45,7 +45,7 @@ end
 
 -- Cuánto sube de media el multiplicador de mascotas al abrir un huevo y equipar las mejores:
 -- con un hueco libre suma el bonus entero; si no, solo lo que mejore a la peor equipada.
-function Simulate.expectedEggBonus(pets: Pets.State): number
+function Simulate.expectedEggBonus(pets: Pets.State, eggId: string?): number
 	local worst = math.huge
 	for _, pet in pets.owned do
 		if Pets.isEquipped(pets, pet.id) then
@@ -54,7 +54,7 @@ function Simulate.expectedEggBonus(pets: Pets.State): number
 	end
 	local freeSlot = #pets.equipped < Pets.MAX_EQUIPPED
 	local expected = 0
-	for _, entry in Pets.odds() do
+	for _, entry in Pets.odds(eggId) do
 		local bonus = entry.kind.bonus
 		local delta = if freeSlot then bonus else math.max(0, bonus - worst)
 		expected += entry.percent / 100 * delta
@@ -85,7 +85,16 @@ function Simulate.player(arch: Archetypes.Archetype, horizonDays: number, rand: 
 	local pets = Pets.newState()
 	-- Solo cambian al abrir un huevo: se guardan para no recalcularlos en cada evento.
 	local petMultiplier = 1
-	local eggBonus = Simulate.expectedEggBonus(pets)
+	-- Ganancia media de cada huevo: solo cambia al abrir uno, así que se guarda (va mucho más rápido).
+	local function eggBonuses(): { [string]: number }
+		local bonuses = {}
+		for _, egg in Pets.EGGS do
+			bonuses[egg.id] = Simulate.expectedEggBonus(pets, egg.id)
+		end
+		return bonuses
+	end
+	local eggBonus = eggBonuses()
+	local eggChoice = Pets.DEFAULT_EGG
 	local zones = Zones.newState()
 	local zoneMultiplier = 1 -- solo jugando: offline no estás en ninguna zona
 	local efficiency = arch.efficiency[1] + (arch.efficiency[2] - arch.efficiency[1]) * rand()
@@ -146,11 +155,21 @@ function Simulate.player(arch: Archetypes.Archetype, horizonDays: number, rand: 
 				local upgradePayback = price / gainPerSecond
 				local wantsUpgrade = upgradePayback <= arch.paybackLimitSeconds
 
-				-- Huevo: misma regla de amortización que una mejora, con la ganancia media esperada.
-				local eggPrice = Pets.eggPrice(pets)
+				-- Huevo: misma regla de amortización que una mejora, con la ganancia media esperada. De los
+				-- huevos disponibles (los de zona piden la zona abierta) elige el que antes se amortiza.
 				local baseActive = Economy.baseIncomePerSecond(wallet) * multiplier * efficiency
-				local eggGain = baseActive * zoneMultiplier * eggBonus
-				local eggPayback = if eggGain > 0 then eggPrice / eggGain else math.huge
+				local eggPrice, eggPayback = math.huge, math.huge
+				for _, egg in Pets.EGGS do
+					if egg.zone == nil or Zones.isUnlocked(zones, egg.zone) then
+						local bonus = eggBonus[egg.id]
+						local price = Pets.eggPrice(pets, egg.id)
+						local gain = baseActive * zoneMultiplier * bonus
+						local payback = if gain > 0 then price / gain else math.huge
+						if payback < eggPayback then
+							eggPrice, eggPayback, eggChoice = price, payback, egg.id
+						end
+					end
+				end
 				local wantsEgg = Simulate.petsEnabled and eggPayback <= arch.paybackLimitSeconds
 
 				-- Zona: pago único; se compra si se amortiza como una mejora (ganancia: pasar a su bonus).
@@ -190,12 +209,12 @@ function Simulate.player(arch: Archetypes.Archetype, horizonDays: number, rand: 
 					and (not wantsUpgrade or eggPayback < upgradePayback or wallet.coins < price)
 				then
 					-- Las mascotas no se pierden con el rebirth: abre el huevo y equipa las mejores.
-					local nextPets = Pets.hatch(makeRoom(pets), rand())
+					local nextPets = Pets.hatch(makeRoom(pets), rand(), eggChoice)
 					if nextPets then
 						wallet = Economy.buy(wallet, eggPrice) :: Economy.Wallet
 						pets = Pets.equipBest(nextPets)
 						petMultiplier = Pets.multiplier(pets)
-						eggBonus = Simulate.expectedEggBonus(pets)
+						eggBonus = eggBonuses()
 						result.eggs += 1
 					end
 					progress()

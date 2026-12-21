@@ -50,7 +50,7 @@ describe("Pets", function()
 		it("el precio sube con cada huevo abierto", function()
 			local state = Pets.newState()
 			expect(Pets.eggPrice(state)).toBe(Pets.EGG_PRICE)
-			state.hatched = 10
+			state.eggs.basico = 10
 			expect(Pets.eggPrice(state)).toBe(math.floor(Pets.EGG_PRICE * Pets.EGG_PRICE_GROWTH ^ 10))
 		end)
 
@@ -193,6 +193,81 @@ describe("Pets", function()
 			local s, repaired = Pets.sanitize(withPets(table.create(Pets.MAX_OWNED + 5, "perro")))
 			expect(#s.owned).toBe(Pets.MAX_OWNED)
 			expect(repaired).toBe(true)
+		end)
+	end)
+
+	describe("tipos de huevo", function()
+		it("cada huevo tiene sus mascotas y sus probabilidades suman 100 %", function()
+			for _, egg in Pets.EGGS do
+				local total = 0
+				for _, entry in Pets.odds(egg.id) do
+					expect(entry.kind.egg).toBe(egg.id)
+					total += entry.percent
+				end
+				expect(math.abs(total - 100) < 1e-9).toBe(true)
+				expect(#Pets.kindsOf(egg.id)).toBe(5)
+			end
+		end)
+
+		it("roll solo da mascotas del huevo pedido", function()
+			expect(Pets.roll(0, "bosque").id).toBe("ciervo")
+			expect(Pets.roll(0.9999, "bosque").id).toBe("ent")
+			expect(Pets.roll(0.9999, "volcan").id).toBe("titan")
+			expect(Pets.roll(0.5).egg).toBe("basico")
+		end)
+
+		it("cada tipo de huevo lleva su propio precio", function()
+			local state = Pets.newState()
+			local bosque = Pets.egg("bosque") :: Pets.Egg
+			expect(Pets.eggPrice(state, "bosque")).toBe(bosque.price)
+			local s1 = Pets.hatch(state, 0, "bosque") :: Pets.State
+			expect(Pets.eggCount(s1, "bosque")).toBe(1)
+			expect(Pets.eggCount(s1, "basico")).toBe(0)
+			expect(s1.hatched).toBe(1)
+			expect(Pets.eggPrice(s1, "bosque")).toBe(math.floor(bosque.price * bosque.growth))
+			expect(Pets.eggPrice(s1)).toBe(Pets.EGG_PRICE) -- el Básico no sube
+		end)
+
+		it("un huevo que no existe no hace nada", function()
+			local nextState, pet, reason = Pets.hatch(Pets.newState(), 0, "trampa")
+			expect(nextState).toBeNil()
+			expect(pet).toBeNil()
+			expect(reason).toBe("huevo")
+			expect(Pets.egg("trampa")).toBeNil()
+			expect(Pets.egg(42)).toBeNil()
+		end)
+
+		it("los huevos de zona dan más que el Básico, y los raros más que los comunes", function()
+			local bestBasic = 0
+			for _, kind in Pets.kindsOf("basico") do
+				bestBasic = math.max(bestBasic, kind.bonus)
+			end
+			for _, eggId in { "basico", "bosque", "volcan" } do
+				local last = -1
+				for _, kind in Pets.kindsOf(eggId) do
+					expect(kind.bonus > last).toBe(true)
+					expect(Pets.rarityTier(kind) > 0).toBe(true)
+					last = kind.bonus
+				end
+			end
+			expect((Pets.kind("titan") :: Pets.Kind).bonus > bestBasic).toBe(true)
+			expect(Pets.rarityTier(Pets.kind("titan") :: Pets.Kind)).toBe(6)
+			expect(Pets.rarityTier(Pets.kind("dragon") :: Pets.Kind)).toBe(5)
+		end)
+
+		it("un guardado antiguo cuenta todos sus huevos como Básicos", function()
+			local state = Pets.sanitize({ owned = {}, equipped = {}, nextId = 1, hatched = 7 })
+			expect(Pets.eggCount(state, "basico")).toBe(7)
+			expect(Pets.eggPrice(state)).toBe(math.floor(Pets.EGG_PRICE * Pets.EGG_PRICE_GROWTH ^ 7))
+			local again, repaired = Pets.sanitize(state)
+			expect(Pets.eggCount(again, "basico")).toBe(7)
+			expect(repaired).toBe(false)
+		end)
+
+		it("las mascotas nuevas se pueden equipar y cuentan en el multiplicador", function()
+			local s = Pets.hatch(Pets.newState(), 0.9999, "volcan") :: Pets.State
+			expect(Pets.multiplier(s)).toBe(1 + (Pets.kind("titan") :: Pets.Kind).bonus)
+			expect(Pets.decodeEquipped(Pets.encodeEquipped(s))[1]).toBe("titan")
 		end)
 	end)
 end)

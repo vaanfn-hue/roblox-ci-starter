@@ -2,6 +2,16 @@
 -- Objetivos de diseño. Si un cambio de balance los rompe, `--check` (y el CI) falla.
 
 local Simulate = require("./Simulate")
+local Pets = require("../src/shared/Pets")
+
+-- Multiplicador con las 3 mejores mascotas del juego equipadas.
+local function maxPetMultiplier(): number
+	local best = 0
+	for _, kind in Pets.KINDS do
+		best = math.max(best, kind.bonus)
+	end
+	return 1 + best * Pets.MAX_EQUIPPED
+end
 
 export type Target = {
 	archetype: string,
@@ -90,11 +100,13 @@ local Targets: { Target } = {
 	},
 	{
 		archetype = "hardcore",
-		label = "multiplicador de mascotas al final (p50)",
+		-- Relativo al máximo posible (3 equipadas de la mejor mascota): así sigue valiendo si se añaden
+		-- huevos o mascotas más fuertes. 0 % = sin bonus de mascotas, 100 % = las 3 mejores equipadas.
+		label = "% del bonus máximo de mascotas al final (p50)",
 		get = function(s)
-			return s.petMultiplierP50
+			return (s.petMultiplierP50 - 1) / (maxPetMultiplier() - 1) * 100
 		end,
-		max = 3,
+		max = 50,
 		why = "si en un mes ya tienen las mejores mascotas, no queda nada que perseguir",
 	},
 	{

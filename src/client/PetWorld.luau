@@ -10,61 +10,9 @@ local Workspace = game:GetService("Workspace")
 
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local PetFollow = require(ReplicatedStorage.Shared.PetFollow)
+local PetModels = require(script.Parent.PetModels)
 
 local PetWorld = {}
-
-type Look = {
-	size: number,
-	body: Color3,
-	accent: Color3,
-	wings: boolean,
-	horns: boolean,
-	glow: boolean,
-}
-
--- Aspecto de cada tipo: más rara = más grande y vistosa.
-local LOOKS: { [string]: Look } = {
-	perro = {
-		size = 1.3,
-		body = Color3.fromRGB(176, 128, 82),
-		accent = Color3.fromRGB(110, 75, 45),
-		wings = false,
-		horns = false,
-		glow = false,
-	},
-	gato = {
-		size = 1.3,
-		body = Color3.fromRGB(240, 165, 80),
-		accent = Color3.fromRGB(255, 235, 200),
-		wings = false,
-		horns = false,
-		glow = false,
-	},
-	zorro = {
-		size = 1.5,
-		body = Color3.fromRGB(230, 105, 40),
-		accent = Color3.fromRGB(250, 245, 240),
-		wings = false,
-		horns = false,
-		glow = false,
-	},
-	buho = {
-		size = 1.6,
-		body = Color3.fromRGB(135, 90, 170),
-		accent = Color3.fromRGB(230, 200, 120),
-		wings = true,
-		horns = false,
-		glow = false,
-	},
-	dragon = {
-		size = 2,
-		body = Color3.fromRGB(60, 170, 95),
-		accent = Color3.fromRGB(255, 200, 60),
-		wings = true,
-		horns = true,
-		glow = true,
-	},
-}
 
 type Entry = {
 	kinds: string,
@@ -75,109 +23,8 @@ type Entry = {
 local folder: Folder
 local entries: { [Player]: Entry } = {}
 
--- ===== Construcción de los modelos =====
-
-local function part(model: Model, name: string, shape: Enum.PartType, size: Vector3, color: Color3): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Shape = shape
-	p.Size = size
-	p.Color = color
-	p.Material = Enum.Material.SmoothPlastic
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = true
-	p.Parent = model
-	return p
-end
-
--- Construye el modelo alrededor del origen, mirando hacia -Z (como los personajes).
-local function buildModel(kind: string): Model?
-	local look = LOOKS[kind]
-	if look == nil then
-		return nil
-	end
-	local s = look.size
-	local model = Instance.new("Model")
-	model.Name = kind
-
-	local body = part(model, "Body", Enum.PartType.Ball, Vector3.one * s, look.body)
-	model.PrimaryPart = body
-
-	local function place(p: BasePart, x: number, y: number, z: number, rotZ: number?)
-		p.CFrame = CFrame.new(x * s, y * s, z * s) * CFrame.Angles(0, 0, math.rad(rotZ or 0))
-	end
-
-	-- Ojos blancos con pupila, en la cara (hacia -Z).
-	for _, side in { -1, 1 } do
-		local eye = part(model, "Eye", Enum.PartType.Ball, Vector3.one * s * 0.28, Color3.new(1, 1, 1))
-		place(eye, side * 0.2, 0.12, -0.4)
-		local pupil = part(model, "Pupil", Enum.PartType.Ball, Vector3.one * s * 0.15, Color3.new(0.05, 0.05, 0.05))
-		place(pupil, side * 0.2, 0.12, -0.5)
-	end
-
-	-- Hocico / pico.
-	local snout = part(model, "Snout", Enum.PartType.Ball, Vector3.new(0.3, 0.22, 0.3) * s, look.accent)
-	place(snout, 0, -0.1, -0.45)
-
-	-- Orejas (o cuernos en el dragón).
-	for _, side in { -1, 1 } do
-		local ear = part(
-			model,
-			if look.horns then "Horn" else "Ear",
-			Enum.PartType.Block,
-			Vector3.new(0.18, 0.4, 0.12) * s,
-			if look.horns then look.accent else look.body:Lerp(Color3.new(0, 0, 0), 0.25)
-		)
-		place(ear, side * 0.28, 0.5, 0, -side * 20)
-	end
-
-	-- Alas para búho y dragón.
-	if look.wings then
-		for _, side in { -1, 1 } do
-			local wing = part(model, "Wing", Enum.PartType.Block, Vector3.new(0.7, 0.12, 0.5) * s, look.accent)
-			place(wing, side * 0.6, 0.1, 0.1, side * 25)
-		end
-	end
-
-	-- La legendaria brilla.
-	if look.glow then
-		local light = Instance.new("PointLight")
-		light.Color = look.accent
-		light.Range = 8
-		light.Brightness = 1.5
-		light.Parent = body
-		-- Destellos dorados alrededor de la legendaria.
-		local sparkles = Instance.new("ParticleEmitter")
-		sparkles.Name = "LegendarySparkles"
-		sparkles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		sparkles.Color = ColorSequence.new(Color3.fromRGB(255, 240, 150), look.accent)
-		sparkles.LightEmission = 1
-		sparkles.Size = NumberSequence.new(0.35, 0)
-		sparkles.Rate = 8
-		sparkles.Lifetime = NumberRange.new(0.6, 1.1)
-		sparkles.Speed = NumberRange.new(1, 3)
-		sparkles.SpreadAngle = Vector2.new(180, 180)
-		sparkles.Parent = body
-	end
-
-	-- Al aparecer: estallido de chispas (se borra solo).
-	local spawnBurst = Instance.new("ParticleEmitter")
-	spawnBurst.Name = "SpawnBurst"
-	spawnBurst.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	spawnBurst.Color = ColorSequence.new(Color3.new(1, 1, 1), look.accent)
-	spawnBurst.LightEmission = 1
-	spawnBurst.Size = NumberSequence.new(0.5, 0)
-	spawnBurst.Rate = 0
-	spawnBurst.Lifetime = NumberRange.new(0.4, 0.8)
-	spawnBurst.Speed = NumberRange.new(6, 14)
-	spawnBurst.SpreadAngle = Vector2.new(180, 180)
-	spawnBurst.Parent = body
-
-	return model
-end
+-- Los modelos (con sus efectos según la rareza) los hace PetModels.
+local buildModel = PetModels.pet
 
 -- ===== Seguimiento =====
 
