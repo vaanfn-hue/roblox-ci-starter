@@ -29,6 +29,28 @@
           "BottomSurface": "Smooth"
         }
       },
+      "TowerLobby": {
+        "$className": "Model",
+        "Pad": {
+          "$className": "Part",
+          "$properties": {
+            "Anchored": true,
+            "Locked": true,
+            "Size": [12, 1, 12],
+            "Position": [-40, 0.5, 0],
+            "Material": "Neon",
+            "Color": [0.55, 0.3, 0.9],
+            "TopSurface": "Smooth",
+            "BottomSurface": "Smooth"
+          },
+          "PromptPoint": {
+            "$className": "Attachment",
+            "$properties": {
+              "Position": [0, 3, 0]
+            }
+          }
+        }
+      },
       "Zones": {
         "$className": "Folder",
         "Bosque": {
@@ -414,7 +436,13 @@
         },
         "Notify": {
           "$className": "RemoteEvent"
+        },
+        "Knockback": {
+          "$className": "RemoteEvent"
         }
+      },
+      "TowerGame": {
+        "$className": "Folder"
       }
     },
     "ServerScriptService": {

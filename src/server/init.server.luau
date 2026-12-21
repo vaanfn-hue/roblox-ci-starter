@@ -6,9 +6,11 @@ local Workspace = game:GetService("Workspace")
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Pets = require(ReplicatedStorage.Shared.Pets)
+local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 local Zones = require(ReplicatedStorage.Shared.Zones)
 local PlayerStore = require(script.PlayerStore)
 local RateLimit = require(script.RateLimit)
+local TowerGame = require(script.TowerGame)
 
 local buyUpgradeRemote = ReplicatedStorage.Remotes.BuyUpgrade :: RemoteFunction
 local rebirthRemote = ReplicatedStorage.Remotes.Rebirth :: RemoteFunction
@@ -289,5 +291,25 @@ task.spawn(function()
 		end
 	end
 end)
+
+-- ===== Minijuego: Torres del Caos =====
+-- Premios en monedas según los ingresos del jugador (ver TowerRound.reward).
+TowerGame.start({
+	pay = function(player: Player, won: boolean): number
+		local profile = PlayerStore.get(player)
+		if profile == nil then
+			return 0
+		end
+		local income = Economy.baseIncomePerSecond(profile.data.wallet) * Pets.multiplier(profile.data.pets)
+		-- earn aplica además el multiplicador de rebirth: se devuelve lo que se ha pagado de verdad.
+		local before = profile.data.wallet.coins
+		profile.data.wallet = Economy.earn(profile.data.wallet, TowerRound.reward(income, won))
+		refreshLeaderstats(player, profile.data.wallet)
+		return profile.data.wallet.coins - before
+	end,
+	notify = function(player: Player, message: string)
+		notifyRemote:FireClient(player, message)
+	end,
+})
 
 print("[Server] listo")

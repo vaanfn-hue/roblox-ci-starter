@@ -126,6 +126,31 @@ mantén **F** (botón **B** del mando, o toca el aviso en el móvil) para desblo
   que coinciden con los límites del código. Para añadir otra zona: una entrada en `Zones.LIST`,
   sus piezas en el proyecto y otra pasada del simulador.
 
+## Minijuego: Torres del Caos
+
+Plataforma morada a la izquierda del spawn: acércate y pulsa **F** (botón **B** del mando, o toca
+el aviso en el móvil) para entrar o salir de la cola. Con 2 jugadores en cola empieza una cuenta
+atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
+
+- Cada jugador aparece encima de una **torre de un bloque de ancho**, flotando sobre el vacío al
+  oeste del mapa. Las torres están demasiado separadas para saltar de una a otra.
+- Al empezar a todos les tocan **Bloques**, y después un objeto al azar cada 6 s:
+
+  | Objeto | Probabilidad | Usos | Qué hace |
+  |---|---|---|---|
+  | Bloques | 40 % | 8 | pone un bloque delante de tus pies (puentes) |
+  | Empujón | 25 % | 3 | empuja al jugador que tengas delante |
+  | Plataforma | 20 % | 1 | crea un suelo de 3x3 bloques bajo tus pies |
+  | Escudo | 15 % | 1 | nadie puede empujarte durante 10 s |
+
+- Al minuto la **lava** empieza a subir (2 studs cada 5 s) y acaba pasando la cima de las torres:
+  hay que construir hacia arriba. Tocar la lava, caerse o morir te elimina.
+- Gana el **último en pie**; si se acaban los 3 minutos, ganan todos los que sigan vivos.
+- **Premio:** 120 s de tus ingresos al ganar (mínimo 100) y 15 s por participar (mínimo 10), así
+  vale lo mismo al principio que al final del juego.
+- Todo lo decide el servidor (`src/server/TowerGame.luau`): la cola, el azar, dónde va cada bloque
+  y a quién empujas. Las reglas están en `src/shared/TowerRound.luau`, con tests. El empujón lo
+  aplica el cliente del empujado (su personaje lo mueve él): un tramposo podría ignorarlo.
 ## Simulador de economía
 
 Simula miles de jugadores durante 30 días usando el `Economy.luau` **real** del juego, así que
