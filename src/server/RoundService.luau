@@ -320,7 +320,8 @@ function RoundService.start(options: Options)
 			local tower = Instance.new("Part")
 			tower.Name = "Tower"
 			tower.Anchored = true
-			tower.Size = Vector3.new(TowerRound.CELL, TowerRound.TOWER_HEIGHT, TowerRound.CELL)
+			local width = TowerRound.CELL * TowerRound.TOWER_CELLS
+			tower.Size = Vector3.new(width, TowerRound.TOWER_HEIGHT, width)
 			tower.Position = Vector3.new(pos.x, bottom + TowerRound.TOWER_HEIGHT / 2, pos.z)
 			tower.Material = Enum.Material.Basalt
 			tower.Color = Color3.fromRGB(62, 50, 74)
@@ -335,11 +336,13 @@ function RoundService.start(options: Options)
 			band.CastShadow = false
 			band.Material = Enum.Material.Neon
 			band.Color = COLORS[(index - 1) % #COLORS + 1]
-			band.Size = Vector3.new(TowerRound.CELL + 0.3, 0.6, TowerRound.CELL + 0.3)
+			band.Size = Vector3.new(width + 0.3, 0.6, width + 0.3)
 			band.Position = Vector3.new(pos.x, TowerRound.TOWER_TOP - 1.2, pos.z)
 			band.Parent = arena
-			for y = bottom + TowerRound.CELL / 2, TowerRound.TOWER_TOP, TowerRound.CELL do
-				r.items:occupy(pos.x, y, pos.z)
+			for _, cell in TowerRound.towerCells(pos.x, pos.z) do
+				for y = bottom + TowerRound.CELL / 2, TowerRound.TOWER_TOP, TowerRound.CELL do
+					r.items:occupy(cell.x, y, cell.z)
+				end
 			end
 
 			local player = players[index]

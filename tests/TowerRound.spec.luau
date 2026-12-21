@@ -165,4 +165,27 @@ describe("TowerRound", function()
 	end)
 end)
 
+describe("TowerRound: tamaño de las torres", function()
+	it("la cima de cada torre ocupa un cuadrado de TOWER_CELLS x TOWER_CELLS celdas centrado", function()
+		local cells = TowerRound.towerCells(-450, 0)
+		expect(#cells).toBe(TowerRound.TOWER_CELLS * TowerRound.TOWER_CELLS)
+		local reach = (TowerRound.TOWER_CELLS - 1) // 2 * TowerRound.CELL
+		local hasCenter = false
+		for _, cell in cells do
+			expect(cell.x % TowerRound.CELL).toBe(0)
+			expect(math.abs(cell.x + 450) <= reach).toBe(true)
+			expect(math.abs(cell.z) <= reach).toBe(true)
+			if cell.x == -450 and cell.z == 0 then
+				hasCenter = true
+			end
+		end
+		expect(hasCenter).toBe(true)
+	end)
+
+	it("entre torres vecinas hay hueco de sobra para no llegar de un salto", function()
+		local width = TowerRound.CELL * TowerRound.TOWER_CELLS
+		expect(TowerRound.TOWER_SPACING - TowerRound.CELL - width >= 12).toBe(true)
+	end)
+end)
+
 return {}

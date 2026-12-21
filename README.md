@@ -132,10 +132,11 @@ Plataforma morada a la izquierda del spawn: acércate y pulsa **F** (botón **B*
 el aviso en el móvil) para entrar o salir de la cola. Con 2 jugadores en cola empieza una cuenta
 atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
 
-- Cada jugador aparece encima de una **torre de un bloque de ancho**, flotando sobre el vacío al
-  oeste del mapa. Las torres están demasiado separadas para saltar de una a otra.
+- Cada jugador aparece encima de una **torre con una cima de 3x3 bloques** (`TowerRound.TOWER_CELLS`),
+  flotando sobre el vacío al oeste del mapa. Las torres están demasiado separadas para saltar de una a otra.
 - Al empezar a todos les tocan **Bloques**, y después un objeto al azar cada pocos segundos
-  (6 s al principio, 4 s al final):
+  (10 s al principio, 7 s al final). Se ven en el **inventario** del pie de la pantalla, con
+  su dibujo en 3D y los usos que quedan; se eligen tocándolos o con las teclas 1-9:
 
   | Objeto | Probabilidad | Usos | Qué hace |
   |---|---|---|---|
@@ -154,10 +155,10 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
 
   | Nivel | Desde | Lava | Objeto cada | Evento caótico cada |
   |---|---|---|---|---|
-  | Calma | 0:00 | quieta | 6 s | — |
-  | La lava despierta | 1:00 | +2 studs cada 5 s | 6 s | 25 s |
-  | Caos | 2:00 | +3 studs cada 5 s | 5 s | 15 s |
-  | Infierno | 2:30 | +3 studs cada 3 s | 4 s | 10 s |
+  | Calma | 0:00 | quieta | 10 s | — |
+  | La lava despierta | 1:00 | +2 studs cada 5 s | 10 s | 25 s |
+  | Caos | 2:00 | +3 studs cada 5 s | 8 s | 15 s |
+  | Infierno | 2:30 | +3 studs cada 3 s | 7 s | 10 s |
 
   Al final de la ronda la lava pasa de largo la cima de las torres: hay que construir hacia arriba.
   Tocar la lava, caerse o morir te elimina.

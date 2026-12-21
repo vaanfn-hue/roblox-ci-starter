@@ -17,10 +17,11 @@ TowerRound.RESULTS_SECONDS = 6 -- pausa para ver los resultados antes de la sigu
 TowerRound.ARENA_X = -450
 TowerRound.ARENA_Z = 0
 TowerRound.ARENA_HALF_SIZE = 72 -- se puede construir hasta esta distancia del centro (en X y en Z)
-TowerRound.CELL = 3 -- rejilla de bloques (studs); las torres miden una celda de ancho
+TowerRound.CELL = 3 -- rejilla de bloques (studs)
+TowerRound.TOWER_CELLS = 3 -- ancho de la cima de cada torre, en celdas (3 = plataforma de 3x3 bloques)
 TowerRound.TOWER_TOP = 60 -- altura de la parte de arriba de las torres
 TowerRound.TOWER_HEIGHT = 40
-TowerRound.TOWER_SPACING = 21 -- distancia entre torres vecinas: demasiado para saltar sin construir
+TowerRound.TOWER_SPACING = 24 -- entre centros de torres vecinas: 15 studs de hueco, demasiado para saltar sin construir
 TowerRound.BUILD_LIMIT = 45 -- no se construye más de esto por encima de las torres
 TowerRound.MAX_BLOCKS = 600 -- bloques como mucho en una ronda (para que no haya lag)
 
@@ -83,6 +84,18 @@ TowerRound.ITEMS = {
 		description = "Lánzala delante: rompe bloques y empuja a quien esté cerca",
 	},
 } :: { Item }
+
+-- Celdas (x, z) que ocupa una torre centrada en (x, z): un cuadrado de TOWER_CELLS x TOWER_CELLS.
+function TowerRound.towerCells(x: number, z: number): { { x: number, z: number } }
+	local cells = {}
+	local reach = (TowerRound.TOWER_CELLS - 1) // 2
+	for dx = -reach, reach do
+		for dz = -reach, reach do
+			table.insert(cells, { x = x + dx * TowerRound.CELL, z = z + dz * TowerRound.CELL })
+		end
+	end
+	return cells
+end
 
 TowerRound.STAIR_STEPS = 4
 TowerRound.BOMB_DISTANCE = 9 -- studs delante del jugador donde cae la bomba

@@ -27,15 +27,6 @@ local LEVEL_COLORS: { [string]: Color3 } = {
 }
 
 -- Icono de cada objeto (TowerRound.ITEMS).
-local ITEM_ICONS: { [string]: string } = {
-	bloques = "🧱",
-	empujon = "👊",
-	plataforma = "🟫",
-	escudo = "🛡️",
-	escalera = "🪜",
-	bomba = "💣",
-}
-
 local function number(value: any): number
 	return if type(value) == "number" then value else 0
 end
@@ -151,32 +142,6 @@ local function makeBar(gui: ScreenGui): (Frame, { [string]: Segment }, TextLabel
 	return bar, segments, queueText
 end
 
--- Objetos recibidos durante la ronda: icono que salta al centro y vuela hacia la mochila.
-local function showItem(itemId: string)
-	local pops = player.PlayerGui:FindFirstChild("ChaosPops") :: ScreenGui?
-	if pops == nil then
-		return
-	end
-	local size = pops.AbsoluteSize
-	local center = Vector2.new(size.X / 2, size.Y * 0.55)
-	local badge = Theme.badge(pops, ITEM_ICONS[itemId] or "🎁", Theme.colors.yellow, 84, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromOffset(center.X, center.Y),
-		ZIndex = 16,
-	})
-	Theme.pop(badge, 0.5)
-	Sfx.play("pickup")
-	Effects.burstUI(center, Theme.colors.yellow, 8)
-	task.delay(0.6, function()
-		Theme.tween(badge, 0.45, {
-			Position = UDim2.fromOffset(center.X, size.Y - 30),
-			Size = UDim2.fromOffset(30, 30),
-		}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		task.wait(0.5)
-		badge:Destroy()
-	end)
-end
-
 function TowerClient.start(gui: ScreenGui)
 	local state = ReplicatedStorage:WaitForChild("TowerGame") :: Folder
 	local knockbackRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Knockback") :: RemoteEvent
@@ -196,7 +161,7 @@ function TowerClient.start(gui: ScreenGui)
 		local alive = number(state:GetAttribute("Alive"))
 		local inQueue = player:GetAttribute("TowerQueued") == true
 		local inRound = player:GetAttribute("InTowerRound") == true
-		-- En la ronda, la barra de objetos de Roblox ocupa el pie de la pantalla: la tienda se aparta.
+		-- En la ronda, el inventario (TowerInventory) ocupa el pie de la pantalla: la tienda se aparta.
 		local actions = gui:FindFirstChild("Actions") :: GuiObject?
 		if actions then
 			actions.Visible = not inRound
@@ -277,27 +242,6 @@ function TowerClient.start(gui: ScreenGui)
 	player:GetAttributeChangedSignal("TowerBest"):Connect(update)
 	promptPoint.ChildAdded:Connect(update) -- el aviso lo crea el servidor y puede llegar después
 	update()
-
-	-- Al desequipar, la herramienta vuelve a la mochila: solo se anuncia la primera vez.
-	local seen: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
-	local function watchBackpack(backpack: Instance)
-		backpack.ChildAdded:Connect(function(child)
-			local itemId = child:GetAttribute("TowerItem")
-			if child:IsA("Tool") and type(itemId) == "string" and not seen[child] then
-				seen[child] = true
-				showItem(itemId)
-			end
-		end)
-	end
-	player.ChildAdded:Connect(function(child)
-		if child.Name == "Backpack" then
-			watchBackpack(child)
-		end
-	end)
-	local backpack = player:FindFirstChild("Backpack")
-	if backpack then
-		watchBackpack(backpack)
-	end
 end
 
 return TowerClient
