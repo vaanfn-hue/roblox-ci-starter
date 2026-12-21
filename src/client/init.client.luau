@@ -11,6 +11,7 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local PetsUI = require(script.PetsUI)
 local PetWorld = require(script.PetWorld)
+local RoundResultsUI = require(script.RoundResultsUI)
 local TowerClient = require(script.TowerClient)
 local ZonesClient = require(script.ZonesClient)
 
@@ -236,6 +237,7 @@ ZonesClient.start(gui)
 
 -- Minijuego Torres del Caos: cartel, marcador y empujones.
 TowerClient.start(gui)
+RoundResultsUI.start(gui)
 
 local petsPanel = PetsUI.mount(gui, {
 	coins = coinsValue,

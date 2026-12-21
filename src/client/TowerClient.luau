@@ -118,6 +118,8 @@ function TowerClient.start(gui: ScreenGui)
 
 		if phase == "ronda" then
 			sign.Text = `Ronda en marcha · {alive} en pie · {queued} en cola`
+		elseif phase == "resultados" then
+			sign.Text = `Ronda terminada · {queued} en cola`
 		elseif phase == "cuenta" then
 			sign.Text = `Empieza en {countdown} s · {queued} en cola`
 		else
@@ -136,11 +138,13 @@ function TowerClient.start(gui: ScreenGui)
 			local lava = if lavaIn > 0 then `lava en {lavaIn} s` else "¡la lava sube!"
 			local itemIn = number(state:GetAttribute("ItemIn"))
 			local timeLeft = number(state:GetAttribute("TimeLeft"))
-			bar.Text = `{alive} en pie · objeto en {itemIn} s · {lava} · quedan {timeLeft} s`
+			local level = state:GetAttribute("Difficulty")
+			local levelText = if type(level) == "string" then `{level} · ` else ""
+			bar.Text = `{levelText}{alive} en pie · objeto en {itemIn} s · {lava} · quedan {timeLeft} s`
 		elseif inQueue then
 			bar.Text = if phase == "cuenta"
 				then `Torres del Caos: empieza en {countdown} s`
-				elseif phase == "ronda" then "Torres del Caos: hay una ronda en marcha, entras en la siguiente"
+				elseif phase == "ronda" or phase == "resultados" then "Torres del Caos: hay una ronda en marcha, entras en la siguiente"
 				else `Torres del Caos: esperando jugadores ({queued}/{needed})`
 		end
 	end

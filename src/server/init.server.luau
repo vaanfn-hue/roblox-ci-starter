@@ -8,9 +8,11 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 local Zones = require(ReplicatedStorage.Shared.Zones)
+local PlayerDataService = require(script.PlayerDataService)
 local PlayerStore = require(script.PlayerStore)
 local RateLimit = require(script.RateLimit)
-local TowerGame = require(script.TowerGame)
+local RewardService = require(script.RewardService)
+local RoundService = require(script.RoundService)
 
 local buyUpgradeRemote = ReplicatedStorage.Remotes.BuyUpgrade :: RemoteFunction
 local rebirthRemote = ReplicatedStorage.Remotes.Rebirth :: RemoteFunction
@@ -21,27 +23,9 @@ local notifyRemote = ReplicatedStorage.Remotes.Notify :: RemoteEvent
 
 local rng = Random.new()
 
-local function createLeaderstats(player: Player): Folder
-	local folder = Instance.new("Folder")
-	folder.Name = "leaderstats"
-	for _, name in { "Coins", "Upgrades", "Rebirths" } do
-		local value = Instance.new("IntValue")
-		value.Name = name
-		value.Parent = folder
-	end
-	folder.Parent = player
-	return folder
-end
-
-local function refreshLeaderstats(player: Player, wallet: Economy.Wallet)
-	local folder = player:FindFirstChild("leaderstats")
-	if folder == nil then
-		return
-	end
-	(folder:FindFirstChild("Coins") :: IntValue).Value = wallet.coins;
-	(folder:FindFirstChild("Upgrades") :: IntValue).Value = wallet.upgrades;
-	(folder:FindFirstChild("Rebirths") :: IntValue).Value = wallet.rebirths
-end
+-- Leaderstats: los crea y actualiza PlayerDataService (lo usan también los servicios de ronda).
+local createLeaderstats = PlayerDataService.createLeaderstats
+local refreshLeaderstats = PlayerDataService.refreshLeaderstats
 
 -- Atributos que leen los clientes: el multiplicador (para mostrar ingresos reales) y qué
 -- mascotas lleva equipadas (para dibujarlas siguiéndole; lo ven todos los jugadores).
@@ -292,21 +276,15 @@ task.spawn(function()
 	end
 end)
 
--- ===== Minijuego: Torres del Caos =====
--- Premios en monedas según los ingresos del jugador (ver TowerRound.reward).
-TowerGame.start({
-	pay = function(player: Player, won: boolean): number
-		local profile = PlayerStore.get(player)
-		if profile == nil then
-			return 0
-		end
-		local income = Economy.baseIncomePerSecond(profile.data.wallet) * Pets.multiplier(profile.data.pets)
-		-- earn aplica además el multiplicador de rebirth: se devuelve lo que se ha pagado de verdad.
-		local before = profile.data.wallet.coins
-		profile.data.wallet = Economy.earn(profile.data.wallet, TowerRound.reward(income, won))
-		refreshLeaderstats(player, profile.data.wallet)
-		return profile.data.wallet.coins - before
-	end,
+-- ===== Minijuego: Torres del Caos (Core Survival) =====
+-- RoundService lleva el ciclo de la ronda; RewardService paga cada premio una sola vez, a partir de
+-- los ingresos del jugador (ver TowerRound.reward), y los cambios de monedas pasan por PlayerDataService.
+RoundService.start({
+	rewards = RewardService.new({
+		incomePerSecond = PlayerDataService.incomePerSecond,
+		addCoins = PlayerDataService.addCoins,
+		rewardFor = TowerRound.reward,
+	}),
 	notify = function(player: Player, message: string)
 		notifyRemote:FireClient(player, message)
 	end,

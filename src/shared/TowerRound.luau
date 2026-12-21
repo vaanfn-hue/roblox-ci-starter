@@ -2,6 +2,7 @@
 -- Torres del Caos: reglas del minijuego (lógica pura, sin servicios de Roblox; se testea con Lune).
 -- Cada jugador empieza sobre una torre estrecha encima del vacío. Cada pocos segundos a todos les
 -- toca un objeto al azar; la lava sube pasado un rato. Gana el último que queda en pie.
+-- La lava y el ritmo de los objetos dependen del nivel de dificultad: ver DifficultyManager.luau.
 
 local TowerRound = {}
 
@@ -10,7 +11,7 @@ TowerRound.MIN_PLAYERS = 2
 TowerRound.MAX_PLAYERS = 12
 TowerRound.COUNTDOWN_SECONDS = 10 -- cuenta atrás cuando hay jugadores suficientes en la cola
 TowerRound.ROUND_SECONDS = 180 -- si se acaba el tiempo, ganan todos los que sigan en pie
-TowerRound.ITEM_SECONDS = 6 -- cada cuánto le toca un objeto a cada jugador
+TowerRound.RESULTS_SECONDS = 6 -- pausa para ver los resultados antes de la siguiente cuenta atrás
 
 -- Arena: flota fuera del mapa principal, al oeste del spawn.
 TowerRound.ARENA_X = -450
@@ -22,11 +23,6 @@ TowerRound.TOWER_HEIGHT = 40
 TowerRound.TOWER_SPACING = 21 -- distancia entre torres vecinas: demasiado para saltar sin construir
 TowerRound.BUILD_LIMIT = 45 -- no se construye más de esto por encima de las torres
 TowerRound.MAX_BLOCKS = 600 -- bloques como mucho en una ronda (para que no haya lag)
-
--- Lava: empieza al pie de las torres y, pasado LAVA_DELAY, sube LAVA_STEP cada LAVA_STEP_SECONDS.
-TowerRound.LAVA_DELAY = 60
-TowerRound.LAVA_STEP = 2
-TowerRound.LAVA_STEP_SECONDS = 5
 
 -- Premios en "segundos de ingresos" del jugador: así valen lo mismo al principio que al final del juego.
 TowerRound.WIN_SECONDS = 120
@@ -167,13 +163,13 @@ end
 
 -- ===== Lava, final de la ronda y premios =====
 
-function TowerRound.lavaHeight(elapsed: number): number
-	local start = TowerRound.TOWER_TOP - TowerRound.TOWER_HEIGHT
-	if elapsed < TowerRound.LAVA_DELAY then
-		return start
-	end
-	local steps = math.floor((elapsed - TowerRound.LAVA_DELAY) / TowerRound.LAVA_STEP_SECONDS) + 1
-	return math.min(start + steps * TowerRound.LAVA_STEP, TowerRound.TOWER_TOP + TowerRound.BUILD_LIMIT)
+-- La lava empieza al pie de las torres y como mucho llega al límite de construcción.
+function TowerRound.lavaStart(): number
+	return TowerRound.TOWER_TOP - TowerRound.TOWER_HEIGHT
+end
+
+function TowerRound.lavaMax(): number
+	return TowerRound.TOWER_TOP + TowerRound.BUILD_LIMIT
 end
 
 -- Eliminado si el personaje (su HumanoidRootPart) baja hasta la lava.

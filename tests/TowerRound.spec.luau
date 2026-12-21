@@ -70,17 +70,9 @@ describe("TowerRound", function()
 		expect(TowerRound.canBuild(TowerRound.ARENA_X, 0, 0)).toBe(false)
 	end)
 
-	it("la lava espera y luego sube a pasos, con un tope", function()
-		local start = TowerRound.TOWER_TOP - TowerRound.TOWER_HEIGHT
-		expect(TowerRound.lavaHeight(0)).toBe(start)
-		expect(TowerRound.lavaHeight(TowerRound.LAVA_DELAY - 1)).toBe(start)
-		expect(TowerRound.lavaHeight(TowerRound.LAVA_DELAY)).toBe(start + TowerRound.LAVA_STEP)
-		expect(TowerRound.lavaHeight(TowerRound.LAVA_DELAY + TowerRound.LAVA_STEP_SECONDS)).toBe(
-			start + 2 * TowerRound.LAVA_STEP
-		)
-		expect(TowerRound.lavaHeight(1e6)).toBe(TowerRound.TOWER_TOP + TowerRound.BUILD_LIMIT)
-		-- antes de que acabe la ronda, la lava ya ha pasado la cima de las torres
-		expect(TowerRound.lavaHeight(TowerRound.ROUND_SECONDS) > TowerRound.TOWER_TOP).toBe(true)
+	it("la lava va del pie de las torres al límite de construcción", function()
+		expect(TowerRound.lavaStart()).toBe(TowerRound.TOWER_TOP - TowerRound.TOWER_HEIGHT)
+		expect(TowerRound.lavaMax()).toBe(TowerRound.TOWER_TOP + TowerRound.BUILD_LIMIT)
 	end)
 
 	it("eliminado al tocar la lava", function()

@@ -439,6 +439,9 @@
         },
         "Knockback": {
           "$className": "RemoteEvent"
+        },
+        "RoundResults": {
+          "$className": "RemoteEvent"
         }
       },
       "TowerGame": {
