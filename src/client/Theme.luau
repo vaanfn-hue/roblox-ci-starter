@@ -126,7 +126,7 @@ end
 function Theme.gloss(parent: GuiObject, radius: number?, strength: number?): Frame
 	local gloss = Theme.new("Frame", {
 		Name = "Gloss",
-		Size = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromScale(1, 0.5),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BorderSizePixel = 0,
 		Active = false,
