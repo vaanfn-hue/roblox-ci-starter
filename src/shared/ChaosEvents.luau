@@ -104,9 +104,10 @@ ChaosEvents.EVENTS = {
 } :: { Event }
 
 -- Tormenta de rayos: cada cuánto cae uno, el aviso en el suelo y su alcance.
-ChaosEvents.LIGHTNING_EVERY = 2
-ChaosEvents.LIGHTNING_WARNING = 1.2
-ChaosEvents.LIGHTNING_RADIUS = 5
+-- (Probado en Studio: con 1,2 s de aviso y 5 studs no daba tiempo a apartarse en una torre estrecha.)
+ChaosEvents.LIGHTNING_EVERY = 2.5
+ChaosEvents.LIGHTNING_WARNING = 1.6
+ChaosEvents.LIGHTNING_RADIUS = 4
 -- Terremoto: fracción de bloques construidos que cae en cada sacudida (una por segundo).
 ChaosEvents.QUAKE_CRUMBLE = 0.08
 

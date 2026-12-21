@@ -24,7 +24,7 @@ local GUST_SPEED = 6 -- studs/s durante el empujón de cada ráfaga (≈1.5 stud
 local SURGE_STUDS = 8
 local CRUMBLE_FRACTION = 1 / 3
 local QUAKE_SHAKE_SECONDS = 1
-local LIGHTNING_PUSH = 45
+local LIGHTNING_PUSH = 30
 local LIGHTNING_COLOR = Color3.fromRGB(170, 220, 255)
 
 type Context = RoundService.RoundContext

@@ -202,7 +202,8 @@ function TowerItems._bomb(self: any, player: Player, root: BasePart)
 			return
 		end
 		local broken = self:blast(position, TowerRound.BOMB_RADIUS, BOMB_COLOR)
-		local hit = self:shockwave(position, TowerRound.BOMB_PUSH_RADIUS, TowerRound.BOMB_PUSH_SPEED, nil)
+		-- Quien la lanza no sale volando con su propia bomba.
+		local hit = self:shockwave(position, TowerRound.BOMB_PUSH_RADIUS, TowerRound.BOMB_PUSH_SPEED, player)
 		for _, other in hit do
 			if other ~= player then
 				self._deps.notify(other, `¡La bomba de {player.DisplayName} te ha alcanzado!`)
