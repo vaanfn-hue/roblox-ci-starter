@@ -1342,8 +1342,9 @@ local function pond(parent: Instance, center: Vector3, radius: number)
 	-- Orilla de arena, hueco y agua.
 	local shore = CFrame.new(center.X, GROUND_Y + 2, center.Z)
 	terrain:FillCylinder(shore, GROUND_DEPTH - 2, radius + 3, Enum.Material.Sand)
-	terrain:FillCylinder(CFrame.new(center.X, ZONE_SURFACE - 1, center.Z), 6, radius, Enum.Material.Air)
-	terrain:FillCylinder(CFrame.new(center.X, ZONE_SURFACE - 3, center.Z), 3, radius, Enum.Material.Water)
+	-- El terreno va en celdas de 4 studs: el agua ocupa la celda entera de -4 a 0 (si no, se queda en aire).
+	terrain:FillCylinder(CFrame.new(center.X, GROUND_TOP + 2, center.Z), 4, radius, Enum.Material.Air)
+	terrain:FillCylinder(CFrame.new(center.X, GROUND_TOP - 2, center.Z), 4, radius, Enum.Material.Water)
 	-- Nenúfares y juncos.
 	for i = 1, 5 do
 		local angle = i / 5 * math.pi * 2 + rng:NextNumber(0, 0.8)
@@ -1351,7 +1352,7 @@ local function pond(parent: Instance, center: Vector3, radius: number)
 		local x, z = center.X + math.cos(angle) * distance, center.Z + math.sin(angle) * distance
 		disc(
 			parent,
-			Vector3.new(x, ZONE_SURFACE - 2.4, z),
+			Vector3.new(x, GROUND_TOP - 0.3, z),
 			rng:NextNumber(0.8, 1.3),
 			0.1,
 			{ Name = "LilyPad", Material = Enum.Material.SmoothPlastic, Color = Color3.fromRGB(70, 160, 70) }
