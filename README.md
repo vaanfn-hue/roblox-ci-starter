@@ -168,7 +168,9 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
 | `LavaService` | servidor | la pieza de lava de cada ronda y quién la toca |
 | `TowerItems` | servidor | los objetos y su validación (celdas, alcance, tiempo entre usos, escudo) |
 | `RewardService` | servidor | paga como mucho **un** premio por jugador y ronda |
-| `PlayerDataService` | servidor | cambios de monedas y leaderstats sobre `PlayerStore` (no es otro guardado) |
+| `PlayerDataService` | servidor | cambios de monedas, progreso y leaderstats sobre `PlayerStore` (no es otro guardado) |
+| `WinsLeaderboard` | servidor | ranking global de victorias (OrderedDataStore `TowerWins`) |
+| `Progression` | compartido | estadísticas, rachas y recompensa diaria (lógica pura, con tests) |
 | `DifficultyManager` | compartido | niveles de dificultad (lógica pura, con tests) |
 | `RoundResults` | compartido | clasificación de la ronda (lógica pura, con tests) |
 | `Signal` | compartido | eventos para engancharse sin tocar la ronda |
@@ -213,6 +215,21 @@ bajo el marcador) y nunca sale el mismo dos veces seguidas:
 - **Añadir un evento:** una entrada en `ChaosEvents.EVENTS` y una función con el mismo id en
   `HANDLERS` de `ChaosEngine`. Si falta la función, el servidor avisa al arrancar.
 - `ChaosEngine.eventStarted` avisa de cada evento (para sonidos, analíticas o logros).
+### Progresión y retención
+
+- **Estadísticas guardadas** (`src/shared/Progression.luau`, con tests): rondas, victorias, récord de
+  tiempo y rachas de victorias. Se ven en el cartel del lobby y en el panel de resultados.
+- **Racha de victorias:** cada victoria seguida sube el premio de ganar un 25 % (x1.25, x1.5… hasta
+  x2). La racha se pone a 0 al empezar cada ronda y solo vuelve al ganar, así que salir del juego a
+  mitad de ronda no sirve para protegerla.
+- **Recompensa diaria** (día UTC), al entrar o al cambiar de día mientras juegas. Días seguidos suben la
+  racha hasta 7 (1, 1.5, 2, 3, 4, 5 y 10 minutos de tus ingresos, mínimo 50 monedas); un día sin entrar
+  la reinicia.
+- **Ranking global de victorias:** columna **Wins** en la lista de jugadores (pestaña "Here") y un
+  OrderedDataStore `TowerWins` con claves `User_{UserId}` para las pestañas **Friends** y **Global**.
+  Para que Roblox las enseñe hay que registrarlo una vez: Creator Hub → tu experiencia →
+  **Leaderboards** → crear con el data store ordenado `TowerWins` → activarlo.
+- Guardado: `SaveData` v4 añade el bloque `progress` (los datos v3 se migran solos).
 ### Probarlo en Studio
 
 1. Pulsa ▶ Play y camina hasta la plataforma morada (a la izquierda del spawn); pulsa **F**.
