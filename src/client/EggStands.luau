@@ -70,20 +70,31 @@ local function stand(folder: Folder, egg: Pets.Egg, spot: Vector3, onOpen: (stri
 	})
 	model.PrimaryPart = base
 
-	-- Cartel con el nombre y el precio inicial.
-	local sign = Instance.new("BillboardGui")
-	sign.Name = "Sign"
-	sign.Size = UDim2.fromOffset(240, 60)
-	sign.StudsOffsetWorldSpace = Vector3.new(0, PEDESTAL_TOP + EGG_HEIGHT + HOVER + 2.4, 0)
-	sign.MaxDistance = 90
-	sign.LightInfluence = 0
-	sign.Adornee = base
-	sign.Parent = base
-	local title = Theme.title(sign, { Size = UDim2.fromScale(1, 0.6), Text = egg.name }, 30)
+	-- Cartel con el nombre y el precio inicial, sobre el huevo (mismo estilo que los carteles de zona).
+	local signPoint = Instance.new("Attachment")
+	signPoint.Name = "SignPoint"
+	signPoint.Parent = base
+	signPoint.WorldPosition = spot + Vector3.new(0, PEDESTAL_TOP + EGG_HEIGHT + HOVER + 4, 0)
+	local sign = Theme.new("BillboardGui", {
+		Name = "Sign",
+		Size = UDim2.fromOffset(230, 70),
+		MaxDistance = 90,
+		LightInfluence = 0,
+		Adornee = signPoint,
+	}, signPoint)
+	local frame = Theme.panel(sign, { Name = "Frame", Size = UDim2.fromScale(1, 1) })
+	local border = frame:FindFirstChildOfClass("UIStroke") :: UIStroke
+	border.Color = glow
+	border.Thickness = 2
+	local title = Theme.title(frame, {
+		Position = UDim2.fromOffset(8, 6),
+		Size = UDim2.new(1, -16, 0, 32),
+		Text = `{Theme.eggIcon[egg.id] or "🥚"} {egg.name}`,
+	}, 30)
 	Theme.gradient(title, Color3.new(1, 1, 1), glow)
-	Theme.label(sign, {
-		Position = UDim2.fromScale(0, 0.6),
-		Size = UDim2.fromScale(1, 0.4),
+	Theme.label(frame, {
+		Position = UDim2.fromOffset(8, 40),
+		Size = UDim2.new(1, -16, 0, 22),
 		TextColor3 = Theme.colors.yellow,
 		Text = `desde 💰 {Format.number(egg.price)}`,
 	}, 20)
@@ -96,6 +107,8 @@ local function stand(folder: Folder, egg: Pets.Egg, spot: Vector3, onOpen: (stri
 		end
 	end
 	PetModels.decorateEgg(eggModel, egg.id)
+	local center = spot + Vector3.new(0, PEDESTAL_TOP + 0.5 + EGG_HEIGHT / 2 + HOVER, 0)
+	eggModel:PivotTo(CFrame.new(center))
 	eggModel.Parent = model
 
 	local prompt = Instance.new("ProximityPrompt")
@@ -110,7 +123,7 @@ local function stand(folder: Folder, egg: Pets.Egg, spot: Vector3, onOpen: (stri
 	end)
 
 	model.Parent = folder
-	return eggModel, spot + Vector3.new(0, PEDESTAL_TOP + 0.5 + EGG_HEIGHT / 2 + HOVER, 0)
+	return eggModel, center
 end
 
 function EggStands.start(onOpen: (eggId: string) -> ())

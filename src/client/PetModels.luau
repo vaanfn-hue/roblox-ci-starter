@@ -529,7 +529,7 @@ type EggLook = { shell: Color3, spots: Color3, band: Color3, glow: Color3, mater
 
 local EGG_LOOKS: { [string]: EggLook } = {
 	basico = {
-		shell = Color3.fromRGB(250, 240, 215),
+		shell = Color3.fromRGB(236, 222, 196),
 		spots = Color3.fromRGB(90, 180, 255),
 		band = Color3.fromRGB(255, 200, 90),
 		glow = Color3.fromRGB(120, 200, 255),
@@ -624,12 +624,12 @@ function PetModels.decorateEgg(model: Model, eggId: string)
 		return
 	end
 	local glow = PetModels.eggGlow(eggId)
-	light(shell, glow, 14, 1.6)
+	light(shell, glow, 8, 0.5)
 	emitter(shell, {
 		Name = "EggSparkles",
 		Color = ColorSequence.new(WHITE, glow),
-		Size = NumberSequence.new(0.35, 0),
-		Rate = 10,
+		Size = NumberSequence.new(0.25, 0),
+		Rate = 5,
 		Lifetime = NumberRange.new(0.8, 1.6),
 		Speed = NumberRange.new(0.5, 2),
 		SpreadAngle = Vector2.new(180, 180),

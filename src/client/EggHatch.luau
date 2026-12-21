@@ -21,6 +21,7 @@ local EggHatch = {}
 
 local EGG_HEIGHT = 3.2
 local RAY_COUNT = 14
+local PET_SIZE = 3.6 -- tamaño de la mascota en la presentación (studs, lado más largo)
 
 local playing = false
 
@@ -97,7 +98,7 @@ function EggHatch.play(eggId: string, kind: Pets.Kind, onDone: (() -> ())?)
 		AutoButtonColor = false,
 		ZIndex = 1,
 	}, gui) :: TextButton
-	Theme.tween(backdrop, 0.3, { BackgroundTransparency = 0.25 })
+	Theme.tween(backdrop, 0.3, { BackgroundTransparency = 0.12 })
 
 	local rays = sunburst(backdrop, eggGlow, false)
 	for _, ray in rays:GetChildren() do
@@ -139,6 +140,7 @@ function EggHatch.play(eggId: string, kind: Pets.Kind, onDone: (() -> ())?)
 	local wobble = 0 -- amplitud del temblor en grados
 	local pet: Model? = nil
 	local petScale = 0
+	local petFit = 1 -- escala para que cualquier mascota quepa igual en el encuadre
 	local started = os.clock()
 	local spin = 0
 	local connection = RunService.PreRender:Connect(function(dt)
@@ -152,7 +154,7 @@ function EggHatch.play(eggId: string, kind: Pets.Kind, onDone: (() -> ())?)
 			spin += dt * 1.4
 			petScale = math.min(1, petScale + dt * 3)
 			local eased = 1 - (1 - petScale) ^ 3
-			pet:ScaleTo(math.max(0.05, eased * 1.6))
+			pet:ScaleTo(math.max(0.05, eased * petFit))
 			pet:PivotTo(CFrame.new(0, 0.1 + math.sin(t * 2.4) * 0.1, 0) * CFrame.Angles(0, math.pi + spin, 0))
 		end
 	end)
@@ -195,7 +197,7 @@ function EggHatch.play(eggId: string, kind: Pets.Kind, onDone: (() -> ())?)
 
 		-- ¡Estalla!
 		Sfx.play("glass")
-		Effects.flash(if special then color else Color3.new(1, 1, 1), if special then 0.9 else 0.7, 0.45)
+		pcall(Effects.flash, if special then color else Color3.new(1, 1, 1), if special then 0.9 else 0.7, 0.45)
 		local shards: { { part: BasePart, velocity: Vector3, spin: Vector3 } } = {}
 		for _, child in egg:GetChildren() do
 			if child:IsA("BasePart") then
@@ -234,6 +236,8 @@ function EggHatch.play(eggId: string, kind: Pets.Kind, onDone: (() -> ())?)
 		-- La mascota.
 		local model = PetModels.pet(kind.id)
 		if model then
+			local extents = model:GetExtentsSize()
+			petFit = PET_SIZE / math.max(extents.X, extents.Y, extents.Z)
 			model.Parent = viewport
 			pet = model
 		end
@@ -244,13 +248,14 @@ function EggHatch.play(eggId: string, kind: Pets.Kind, onDone: (() -> ())?)
 		rays = sunburst(backdrop, color, mythic)
 		Sfx.play(if special then "legendary" else "pickup")
 		if special then
-			Effects.shake(if mythic then 1.2 else 0.7, 0.6)
-			Effects.confetti()
+			-- Efectos extra: si alguno falla, la presentación sigue igual.
+			pcall(Effects.shake, if mythic then 1.2 else 0.7, 0.6)
+			pcall(Effects.confetti)
 		end
 
 		local banner = Theme.label(backdrop, {
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5, 0.08),
+			Position = UDim2.fromScale(0.5, 0.17),
 			Size = UDim2.fromOffset(520, 34),
 			TextColor3 = Theme.colors.yellow,
 			Text = if mythic
@@ -261,7 +266,7 @@ function EggHatch.play(eggId: string, kind: Pets.Kind, onDone: (() -> ())?)
 		}, 30)
 		local name = Theme.title(backdrop, {
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5, 0.72),
+			Position = UDim2.fromScale(0.5, 0.68),
 			Size = UDim2.fromOffset(620, 64),
 			Text = string.upper(kind.name),
 			ZIndex = 5,
@@ -269,7 +274,7 @@ function EggHatch.play(eggId: string, kind: Pets.Kind, onDone: (() -> ())?)
 		Theme.gradient(name, Color3.new(1, 1, 1), color)
 		local pill = Theme.label(backdrop, {
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5, 0.82),
+			Position = UDim2.fromScale(0.5, 0.77),
 			Size = UDim2.fromOffset(300, 34),
 			BackgroundTransparency = 0.1,
 			BackgroundColor3 = color:Lerp(Theme.colors.dark, 0.35),
