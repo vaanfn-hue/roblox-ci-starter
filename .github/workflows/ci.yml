@@ -20,7 +20,22 @@ jobs:
         uses: CompeyDev/setup-rokit@v0.2.2
 
       - name: Formato (StyLua)
-        run: stylua --check src tests sim
+        # Si falla, las diferencias de cada archivo salen como anotación en el resumen de la ejecución.
+        shell: bash
+        run: |
+          status=0
+          stylua --check --output-format=unified src tests sim > "$RUNNER_TEMP/stylua.diff" || status=$?
+          if [ "$status" -ne 0 ]; then
+            cat "$RUNNER_TEMP/stylua.diff"
+            cd "$RUNNER_TEMP"
+            awk '/^--- /{n++} {print > ("chunk_" n ".txt")}' stylua.diff
+            for chunk in chunk_*.txt; do
+              file=$(head -1 "$chunk" | sed -E 's/^--- ([^[:space:]]*).*/\1/')
+              body=$(sed -e 's/%/%25/g' "$chunk" | awk '{printf "%s%%0A", $0}')
+              echo "::error file=$file,title=Formato (StyLua)::$body"
+            done
+          fi
+          exit "$status"
 
       - name: Lint (Selene)
         # Cada aviso sale también como anotación en GitHub (en el resumen de la ejecución).
