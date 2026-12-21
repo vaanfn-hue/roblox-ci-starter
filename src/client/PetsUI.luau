@@ -165,16 +165,16 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		end
 		for order, entry in Pets.odds(selectedEgg) do
 			local chip = Theme.label(odds, {
-			LayoutOrder = order,
-			Size = UDim2.new(0.2, -5, 1, 0),
-			BackgroundTransparency = 0.25,
-			BackgroundColor3 = rarityColor(entry.kind):Lerp(Theme.colors.dark, 0.45),
-			TextColor3 = rarityColor(entry.kind):Lerp(Color3.new(1, 1, 1), 0.45),
-			Text = `{Theme.petIcon[entry.kind.id] or "❔"} {percentText(entry.percent)} · {bonusText(
-				entry.kind.bonus
-			)}`,
-			ZIndex = 9,
-		}, 15)
+				LayoutOrder = order,
+				Size = UDim2.new(0.2, -5, 1, 0),
+				BackgroundTransparency = 0.25,
+				BackgroundColor3 = rarityColor(entry.kind):Lerp(Theme.colors.dark, 0.45),
+				TextColor3 = rarityColor(entry.kind):Lerp(Color3.new(1, 1, 1), 0.45),
+				Text = `{Theme.petIcon[entry.kind.id] or "❔"} {percentText(entry.percent)} · {bonusText(
+					entry.kind.bonus
+				)}`,
+				ZIndex = 9,
+			}, 15)
 			Theme.corner(chip, 8)
 		end
 	end
@@ -361,7 +361,10 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 				else `🔒 {egg.name}`
 			Theme.setAccent(
 				tab,
-				if egg.id == selectedEgg then Theme.colors.blue elseif open then Theme.colors.panelLight else Theme.colors.disabled
+				if egg.id == selectedEgg
+					then Theme.colors.blue
+					elseif open then Theme.colors.panelLight
+					else Theme.colors.disabled
 			)
 		end
 		local egg = Pets.egg(selectedEgg) :: Pets.Egg

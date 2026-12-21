@@ -348,7 +348,10 @@ function PetModels.pet(kindId: string): Model?
 			"Tail",
 			Enum.PartType.Ball,
 			if look.tail == "fluffy" then Vector3.new(0.34, 0.34, 0.6) else Vector3.new(0.14, 0.14, 0.55),
-			if look.tail == "flame" then glow elseif look.tail == "fluffy" then look.belly or look.accent else look.body,
+			if look.tail == "flame"
+				then glow
+				elseif look.tail == "fluffy" then look.belly or look.accent
+				else look.body,
 			CFrame.new(0, -0.1, 0.55) * CFrame.Angles(math.rad(-30), 0, 0)
 		)
 		if look.tail == "flame" then
@@ -359,7 +362,15 @@ function PetModels.pet(kindId: string): Model?
 	-- Detalles de cada una.
 	local extra = look.extra
 	if extra == "moon" then
-		neon(add("Moon", Enum.PartType.Cylinder, Vector3.new(0.04, 0.2, 0.2), look.accent, CFrame.new(0, 0.32, -0.38) * CFrame.Angles(0, math.rad(90), 0)))
+		neon(
+			add(
+				"Moon",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.04, 0.2, 0.2),
+				look.accent,
+				CFrame.new(0, 0.32, -0.38) * CFrame.Angles(0, math.rad(90), 0)
+			)
+		)
 	elseif extra == "leaves" then
 		for i = 0, 2 do
 			local angle = math.rad(-40 + i * 40)
@@ -368,7 +379,8 @@ function PetModels.pet(kindId: string): Model?
 				Enum.PartType.Ball,
 				Vector3.new(0.22, 0.06, 0.14),
 				Color3.fromRGB(90, 190, 80):Lerp(look.accent, i / 2),
-				CFrame.new(math.sin(angle) * 0.28, 0.42, math.cos(angle) * 0.1 + 0.05) * CFrame.Angles(0, angle, math.rad(20))
+				CFrame.new(math.sin(angle) * 0.28, 0.42, math.cos(angle) * 0.1 + 0.05)
+					* CFrame.Angles(0, angle, math.rad(20))
 			)
 		end
 	elseif extra == "crown" then
@@ -383,28 +395,41 @@ function PetModels.pet(kindId: string): Model?
 			)
 			leaf.Material = Enum.Material.LeafyGrass
 		end
-		neon(add("Blossom", Enum.PartType.Ball, Vector3.one * 0.16, Color3.fromRGB(255, 160, 220), CFrame.new(0.12, 0.66, -0.1)))
+		neon(
+			add(
+				"Blossom",
+				Enum.PartType.Ball,
+				Vector3.one * 0.16,
+				Color3.fromRGB(255, 160, 220),
+				CFrame.new(0.12, 0.66, -0.1)
+			)
+		)
 	elseif extra == "lava" then
 		-- Vetas de lava por el cuerpo.
 		for i = 0, 4 do
 			local angle = math.rad(i * 72 + 20)
-			neon(add(
-				"LavaVein",
-				Enum.PartType.Block,
-				Vector3.new(0.05, 0.42, 0.05),
-				look.accent,
-				CFrame.new(math.cos(angle) * 0.47, 0, math.sin(angle) * 0.47) * CFrame.Angles(0, -angle, math.rad(20))
-			))
+			neon(
+				add(
+					"LavaVein",
+					Enum.PartType.Block,
+					Vector3.new(0.05, 0.42, 0.05),
+					look.accent,
+					CFrame.new(math.cos(angle) * 0.47, 0, math.sin(angle) * 0.47)
+						* CFrame.Angles(0, -angle, math.rad(20))
+				)
+			)
 		end
 	elseif extra == "crest" then
 		for i = 0, 2 do
-			neon(add(
-				"Crest",
-				Enum.PartType.Wedge,
-				Vector3.new(0.08, 0.3 - i * 0.06, 0.18),
-				look.accent:Lerp(glow, i / 2),
-				CFrame.new(0, 0.52 - i * 0.05, 0.02 + i * 0.12) * CFrame.Angles(math.rad(-20 - i * 10), 0, 0)
-			))
+			neon(
+				add(
+					"Crest",
+					Enum.PartType.Wedge,
+					Vector3.new(0.08, 0.3 - i * 0.06, 0.18),
+					look.accent:Lerp(glow, i / 2),
+					CFrame.new(0, 0.52 - i * 0.05, 0.02 + i * 0.12) * CFrame.Angles(math.rad(-20 - i * 10), 0, 0)
+				)
+			)
 		end
 	elseif extra == "heads" then
 		-- Dos cabezas más pequeñas a los lados.
@@ -412,7 +437,15 @@ function PetModels.pet(kindId: string): Model?
 			local head = CFrame.new(side * 0.52, 0.42, -0.12)
 			add("Head", Enum.PartType.Ball, Vector3.one * 0.42, look.body, head).Material = look.material
 				or Enum.Material.SmoothPlastic
-			neon(add("HeadEye", Enum.PartType.Ball, Vector3.one * 0.09, look.eyes or WHITE, head * CFrame.new(side * 0.04, 0.05, -0.18)))
+			neon(
+				add(
+					"HeadEye",
+					Enum.PartType.Ball,
+					Vector3.one * 0.09,
+					look.eyes or WHITE,
+					head * CFrame.new(side * 0.04, 0.05, -0.18)
+				)
+			)
 		end
 	end
 
@@ -435,13 +468,16 @@ function PetModels.pet(kindId: string): Model?
 		local segments = 12
 		for i = 0, segments - 1 do
 			local angle = i / segments * math.pi * 2
-			neon(add(
-				"Halo",
-				Enum.PartType.Block,
-				Vector3.new(0.18, 0.05, 0.07),
-				haloColor,
-				CFrame.new(math.cos(angle) * 0.3, 0.85, math.sin(angle) * 0.3) * CFrame.Angles(0, -angle + math.pi / 2, 0)
-			))
+			neon(
+				add(
+					"Halo",
+					Enum.PartType.Block,
+					Vector3.new(0.18, 0.05, 0.07),
+					haloColor,
+					CFrame.new(math.cos(angle) * 0.3, 0.85, math.sin(angle) * 0.3)
+						* CFrame.Angles(0, -angle + math.pi / 2, 0)
+				)
+			)
 		end
 	end
 	if tier >= 6 then
@@ -451,13 +487,16 @@ function PetModels.pet(kindId: string): Model?
 		shield.Transparency = 0.1
 		for i = 0, 2 do
 			local angle = i / 3 * math.pi * 2
-			local gem = neon(add(
-				"Gem",
-				Enum.PartType.Block,
-				Vector3.one * 0.16,
-				if i == 1 then Color3.fromRGB(120, 220, 255) else glow,
-				CFrame.new(math.cos(angle) * 0.9, 0.2, math.sin(angle) * 0.9) * CFrame.Angles(math.rad(45), 0, math.rad(45))
-			))
+			local gem = neon(
+				add(
+					"Gem",
+					Enum.PartType.Block,
+					Vector3.one * 0.16,
+					if i == 1 then Color3.fromRGB(120, 220, 255) else glow,
+					CFrame.new(math.cos(angle) * 0.9, 0.2, math.sin(angle) * 0.9)
+						* CFrame.Angles(math.rad(45), 0, math.rad(45))
+				)
+			)
 			gem.Name = "OrbitGem"
 		end
 		emitter(body, {
@@ -553,14 +592,26 @@ function PetModels.egg(eggId: string, height: number): Model
 		end
 	end
 	-- Banda alrededor (anillo de neón en el ecuador).
-	local band = newPart(model, "Band", Enum.PartType.Cylinder, Vector3.new(0.08 * height, w * 1.02, w * 1.02), look.band)
+	local band = newPart(
+		model,
+		"Band",
+		Enum.PartType.Cylinder,
+		Vector3.new(0.08 * height, w * 1.02, w * 1.02),
+		look.band
+	)
 	band.CFrame = CFrame.new(0, -0.05 * height, 0) * CFrame.Angles(0, 0, math.rad(90))
 	band.Material = if eggId == "bosque" then Enum.Material.Wood else Enum.Material.Neon
 	-- Detalles del Bosque: hojas en la punta.
 	if eggId == "bosque" then
 		for i = 0, 3 do
 			local angle = i * math.pi / 2
-			local leaf = newPart(model, "Leaf", Enum.PartType.Ball, Vector3.new(0.4, 0.08, 0.2) * w, Color3.fromRGB(70, 160, 60))
+			local leaf = newPart(
+				model,
+				"Leaf",
+				Enum.PartType.Ball,
+				Vector3.new(0.4, 0.08, 0.2) * w,
+				Color3.fromRGB(70, 160, 60)
+			)
 			leaf.CFrame = CFrame.new(math.cos(angle) * 0.12 * w, height * 0.48, math.sin(angle) * 0.12 * w)
 				* CFrame.Angles(0, -angle, math.rad(25))
 			leaf.Material = Enum.Material.LeafyGrass

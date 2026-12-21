@@ -253,7 +253,10 @@ function EggHatch.play(eggId: string, kind: Pets.Kind, onDone: (() -> ())?)
 			Position = UDim2.fromScale(0.5, 0.08),
 			Size = UDim2.fromOffset(520, 34),
 			TextColor3 = Theme.colors.yellow,
-			Text = if mythic then "✨ ¡MASCOTA MÍTICA! ✨" elseif special then "✨ ¡LEGENDARIA! ✨" else "¡NUEVA MASCOTA!",
+			Text = if mythic
+				then "✨ ¡MASCOTA MÍTICA! ✨"
+				elseif special then "✨ ¡LEGENDARIA! ✨"
+				else "¡NUEVA MASCOTA!",
 			ZIndex = 5,
 		}, 30)
 		local name = Theme.title(backdrop, {
