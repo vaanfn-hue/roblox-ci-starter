@@ -25,7 +25,8 @@ local SocialService = {}
 
 local CHECK_SECONDS = 2
 local BOARD_REFRESH_SECONDS = 60
-local BOARD_POSITION = CFrame.new(28, 7, -30) * CFrame.Angles(0, math.rad(-40), 0)
+-- Al norte de la plaza, al final del puente dorado, mirando al spawn.
+local BOARD_POSITION = CFrame.new(0, 7, -42) * CFrame.Angles(0, math.pi, 0)
 
 export type Options = {
 	notify: (player: Player, message: string) -> (),

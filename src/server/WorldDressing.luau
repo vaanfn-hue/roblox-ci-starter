@@ -2,8 +2,8 @@
 -- WorldDressing: ambiente y decoración de Torres del Caos, construidos al arrancar el servidor.
 --   · Iluminación: atardecer cálido, sombras, atmósfera con profundidad, nubes, viento y bloom.
 --   · Isla flotante: el hub y las zonas flotan sobre un mar de lava con roca escalonada debajo.
---   · Hub: plaza central con anillo de neón, caminos, farolas, rocas volcánicas, cristales y
---     la "Torre del Caos" (el monumento que da identidad al juego) junto a la entrada del minijuego.
+--   · Hub: plaza volcánica con foso de lava, puentes y calzada con braseros, caldera, volcanes y
+--     montañas de terreno, y la "Torre del Caos" (el monumento del juego) junto al minijuego.
 --   · Arena: anillo de pilares en ruinas con braseros y rocas flotantes alrededor de las torres.
 -- Solo decora: nada de esto cambia la jugabilidad (no tapa caminos ni la zona de construcción).
 -- Es idempotente: si ya existe la carpeta Decor, la rehace. Los movimientos (girar, flotar) y las
@@ -32,6 +32,7 @@ local PALETTE = {
 	blue = Color3.fromRGB(40, 190, 255),
 	purple = Color3.fromRGB(168, 84, 255),
 	grass = Color3.fromRGB(88, 176, 70),
+	green = Color3.fromRGB(70, 220, 110),
 }
 
 local rng = Random.new(SEED)
@@ -182,8 +183,8 @@ local function setLighting()
 	local atmosphere = effect("Atmosphere", "ChaosAtmosphere") :: Atmosphere
 	atmosphere.Density = 0.3
 	atmosphere.Offset = 0.2
-	atmosphere.Color = Color3.fromRGB(255, 186, 150)
-	atmosphere.Decay = Color3.fromRGB(150, 70, 140)
+	atmosphere.Color = Color3.fromRGB(255, 168, 128)
+	atmosphere.Decay = Color3.fromRGB(140, 58, 104)
 	atmosphere.Glare = 0.5
 	atmosphere.Haze = 1.4
 
@@ -213,7 +214,7 @@ local function setLighting()
 	local clouds = Workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
 	clouds.Cover = 0.55
 	clouds.Density = 0.55
-	clouds.Color = Color3.fromRGB(255, 226, 210)
+	clouds.Color = Color3.fromRGB(255, 206, 186)
 	clouds.Parent = Workspace.Terrain
 	Workspace.GlobalWind = Vector3.new(10, 0, 5)
 end
@@ -320,34 +321,37 @@ local function lavaSea(parent: Instance)
 	end
 end
 
--- ===== Hub =====
+-- ===== Hub: plaza volcánica =====
+-- El hub es una plaza de piedra sobre basalto agrietado, rodeada de volcanes y montañas (abierta solo
+-- al este, hacia las zonas). Todo sale de la plaza en cuatro ejes, cada uno con su color pintado en el
+-- suelo de la plaza para que se vea adónde lleva:
+--   oeste (morado) → entrada del minijuego y Torre del Caos · este (verde) → calzada a las zonas
+--   norte (dorado) → tablón del ranking semanal (SocialService) · sur (naranja) → la caldera de lava
 
--- ¿Se puede poner algo en (x, z) sin estorbar? Plaza, caminos, entrada del minijuego, torre y bordes.
-local function freeSpot(x: number, z: number): boolean
-	if math.abs(x) > 236 or math.abs(z) > 236 then
-		return false
-	end
-	if math.sqrt(x * x + z * z) < 30 then
-		return false -- plaza
-	end
-	if math.abs(z) < 16 and x > -120 and x < 260 then
-		return false -- caminos
-	end
-	if math.sqrt((x + 40) ^ 2 + z ^ 2) < 26 or math.sqrt((x + 100) ^ 2 + z ^ 2) < 34 then
-		return false -- entrada del minijuego y Torre del Caos
-	end
-	return true
-end
+local PLAZA_RADIUS = 20
+local MOAT_RADIUS = 25
+local GROUND_TOP = 0 -- cara de arriba del Baseplate
+
+type Axis = { dir: Vector3, color: Color3, reach: number }
+
+-- reach: hasta dónde llega el puente que sale de la plaza (el este sigue como calzada).
+local AXES: { Axis } = {
+	{ dir = Vector3.new(-1, 0, 0), color = PALETTE.purple, reach = 31 },
+	{ dir = Vector3.new(0, 0, -1), color = PALETTE.yellow, reach = 36 },
+	{ dir = Vector3.new(0, 0, 1), color = PALETTE.orange, reach = 37 },
+	{ dir = Vector3.new(1, 0, 0), color = PALETTE.green, reach = 0 },
+}
 
 -- ===== Suelo de terreno =====
--- El suelo plano de piezas (Baseplate y el del Bosque) se ve de plástico. Debajo se rellena terreno de
--- hierba con hierba 3D que se mueve con el viento (Terrain.Decoration, activado en el place); la pieza
--- se vuelve invisible pero sigue ahí con su colisión, así que el juego se juega exactamente igual.
+-- El suelo plano de piezas (Baseplate y el del Bosque) se ve de plástico. Debajo se rellena terreno:
+-- basalto con grietas de lava en el hub y hierba en el Bosque. La pieza se vuelve invisible pero sigue
+-- ahí con su colisión, así que el juego se juega exactamente igual.
 local GROUND_DEPTH = 8
 -- Roblox dibuja la superficie del terreno 2 studs por encima del bloque rellenado (medido en Studio).
--- Con 2.5 de margen la hierba queda medio stud por debajo del suelo de piezas: así la plaza, los caminos
--- y los anillos (piezas finas a ras de suelo) se ven por encima, y la hierba 3D tapa el hueco.
+-- Con 2.5 de margen el terreno queda medio stud por debajo del suelo de piezas: así la plaza, la calzada
+-- y los anillos (piezas finas a ras de suelo) se ven por encima.
 local GROUND_DROP = 2.5
+local GROUND_Y = GROUND_TOP - GROUND_DROP - GROUND_DEPTH / 2 -- centro de la capa de terreno
 
 local function terrainUnder(floor: BasePart?, material: Enum.Material)
 	if floor == nil or not floor:IsA("BasePart") then
@@ -365,19 +369,124 @@ end
 
 local function terrainGround()
 	local terrain = Workspace.Terrain
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(96, 158, 62))
+	terrain:SetMaterialColor(Enum.Material.Basalt, Color3.fromRGB(54, 44, 58))
+	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(84, 70, 82))
+	terrain:SetMaterialColor(Enum.Material.CrackedLava, Color3.fromRGB(255, 108, 36))
 	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(66, 132, 58))
-	terrainUnder(Workspace:FindFirstChild("Baseplate") :: BasePart?, Enum.Material.Grass)
+	terrainUnder(Workspace:FindFirstChild("Baseplate") :: BasePart?, Enum.Material.Basalt)
 	local zones = Workspace:FindFirstChild("Zones")
 	local bosque = zones and zones:FindFirstChild("Bosque")
 	terrainUnder(bosque and bosque:FindFirstChild("Floor") :: BasePart?, Enum.Material.LeafyGrass)
 end
 
+-- Grieta de lava serpenteante en el suelo: tramos de terreno de lava a ras del basalto.
+local function lavaCrack(start: Vector3, heading: number, segments: number)
+	local position = Vector3.new(start.X, GROUND_Y, start.Z)
+	for _ = 1, segments do
+		heading += rng:NextNumber(-0.45, 0.45)
+		local length = rng:NextNumber(10, 18)
+		local direction = Vector3.new(math.cos(heading), 0, math.sin(heading))
+		local middle = position + direction * (length / 2)
+		Workspace.Terrain:FillBlock(
+			CFrame.lookAt(middle, middle + direction),
+			Vector3.new(rng:NextNumber(3, 5), GROUND_DEPTH, length + 3),
+			Enum.Material.CrackedLava
+		)
+		position += direction * length
+		if math.abs(position.X) > 236 or math.abs(position.Z) > 236 then
+			return
+		end
+	end
+end
+
+-- Montaña: varias bolas de terreno de basalto y roca solapadas.
+local function mountain(center: Vector3, size: number)
+	for _ = 1, rng:NextInteger(3, 5) do
+		local offset = Vector3.new(
+			rng:NextNumber(-0.6, 0.6) * size,
+			rng:NextNumber(-0.45, 0.25) * size,
+			rng:NextNumber(-0.6, 0.6) * size
+		)
+		Workspace.Terrain:FillBall(
+			center + offset,
+			size * rng:NextNumber(0.55, 1),
+			if rng:NextNumber() < 0.65 then Enum.Material.Basalt else Enum.Material.Rock
+		)
+	end
+end
+
+-- Volcán de fondo: cono de terreno con cráter de lava, coladas por la ladera, humo y ascuas.
+local function backdropVolcano(parent: Instance, base: Vector3, radius: number, height: number)
+	local terrain = Workspace.Terrain
+	local steps = 10
+	local stepHeight = height / steps
+	for i = 0, steps - 1 do
+		terrain:FillCylinder(
+			CFrame.new(base + Vector3.new(0, i * stepHeight + stepHeight / 2 - 6, 0)),
+			stepHeight + 2,
+			radius * (1 - (i / steps) * 0.82),
+			Enum.Material.Basalt
+		)
+	end
+	local top = base + Vector3.new(0, height - 6, 0)
+	local craterRadius = radius * 0.18 + 2
+	terrain:FillCylinder(CFrame.new(top), 4, craterRadius, Enum.Material.CrackedLava)
+	-- Coladas de lava por la ladera (sobre la superficie del cono).
+	for _ = 1, 3 do
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local from = top + outward * (radius * 0.26)
+		local to = base + outward * (radius * 0.98) + Vector3.new(0, -2, 0)
+		terrain:FillBlock(
+			CFrame.lookAt((from + to) / 2, to),
+			Vector3.new(4, 4, (to - from).Magnitude),
+			Enum.Material.CrackedLava
+		)
+	end
+	local vent = prop(parent, {
+		Name = "VolcanoVent",
+		Transparency = 1,
+		Size = Vector3.new(craterRadius * 1.4, 1, craterRadius * 1.4),
+		Position = top + Vector3.new(0, 3, 0),
+	})
+	CollectionService:AddTag(vent, "ChaosAmbientFx")
+	emitter(vent, {
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(120, 92, 92), Color3.fromRGB(46, 36, 44)),
+		Size = NumberSequence.new(8, 26),
+		Transparency = NumberSequence.new(0.35, 1),
+		Rate = 6,
+		Lifetime = NumberRange.new(6, 9),
+		Speed = NumberRange.new(8, 14),
+		SpreadAngle = Vector2.new(12, 12),
+		Acceleration = Vector3.new(4, 1, 2),
+		EmissionDirection = Enum.NormalId.Top,
+	})
+	emitter(vent, {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(PALETTE.yellow, PALETTE.lava),
+		LightEmission = 1,
+		Size = NumberSequence.new(0.9, 0),
+		Rate = 16,
+		Lifetime = NumberRange.new(2, 3.5),
+		Speed = NumberRange.new(16, 28),
+		SpreadAngle = Vector2.new(25, 25),
+		Acceleration = Vector3.new(0, -14, 0),
+		EmissionDirection = Enum.NormalId.Top,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = PALETTE.lava
+	light.Range = 60
+	light.Brightness = 3
+	light.Shadows = false
+	light.Parent = vent
+end
+
 local function dressExisting()
 	local baseplate = Workspace:FindFirstChild("Baseplate")
 	if baseplate and baseplate:IsA("BasePart") then
-		baseplate.Color = PALETTE.grass
-		baseplate.Material = Enum.Material.Grass
+		baseplate.Color = PALETTE.rockDark
+		baseplate.Material = Enum.Material.Basalt
 	end
 	local spawnLocation = Workspace:FindFirstChildOfClass("SpawnLocation")
 	if spawnLocation then
@@ -396,83 +505,315 @@ local function dressExisting()
 	end
 end
 
-local function plaza(parent: Instance)
-	ring(parent, Vector3.new(0, 0.15, 0), 22, 1.4, PALETTE.blue, PALETTE.rock)
-	disc(parent, Vector3.new(0, 0.22, 0), 20.6, 0.3, { Material = Enum.Material.Slate, Color = PALETTE.rock })
-	ring(parent, Vector3.new(0, 0.3, 0), 9.5, 0.8, PALETTE.orange, PALETTE.rockLight)
-	-- Obeliscos en las diagonales.
-	for i = 0, 3 do
-		local angle = math.rad(45 + i * 90)
-		local base = Vector3.new(math.cos(angle) * 26, 0, math.sin(angle) * 26)
-		part(parent, {
-			Name = "Obelisk",
-			Material = Enum.Material.Basalt,
-			Color = PALETTE.rockDark,
-			Size = Vector3.new(2.4, 12, 2.4),
-			CFrame = CFrame.new(base + Vector3.new(0, 6, 0)) * CFrame.Angles(0, angle, 0),
-		})
-		local tip = prop(parent, {
-			Name = "ObeliskTip",
-			Material = Enum.Material.Neon,
-			Color = if i % 2 == 0 then PALETTE.orange else PALETTE.blue,
-			Size = Vector3.new(1.6, 1.6, 1.6),
-			CFrame = CFrame.new(base + Vector3.new(0, 13.4, 0)) * CFrame.Angles(math.rad(45), 0, math.rad(45)),
-		})
-		tip:SetAttribute("SpinSpeed", 60)
-		CollectionService:AddTag(tip, "ChaosSpin")
-		local light = Instance.new("PointLight")
-		light.Color = tip.Color
-		light.Range = 14
-		light.Brightness = 1.2
-		light.Parent = tip
-	end
+local function embers(parent: BasePart, rate: number, direction: Enum.NormalId)
+	emitter(parent, {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(PALETTE.yellow, PALETTE.lava),
+		LightEmission = 1,
+		Size = NumberSequence.new(0.4, 0),
+		Rate = rate,
+		Lifetime = NumberRange.new(1.5, 3),
+		Speed = NumberRange.new(2, 5),
+		SpreadAngle = Vector2.new(25, 25),
+		EmissionDirection = direction,
+	})
 end
 
-local function path(parent: Instance, fromX: number, toX: number, width: number)
-	local length = toX - fromX
-	local centerX = (fromX + toX) / 2
+-- Brasero sobre un poste de basalto.
+local function firePost(parent: Instance, base: Vector3, height: number, size: number)
 	part(parent, {
-		Name = "Path",
-		Material = Enum.Material.Pavement,
-		Color = PALETTE.path,
-		Size = Vector3.new(length, 0.3, width),
-		Position = Vector3.new(centerX, 0.15, 0),
+		Name = "BrazierPost",
+		Material = Enum.Material.Basalt,
+		Color = PALETTE.rockDark,
+		Size = Vector3.new(size * 0.4, height, size * 0.4),
+		Position = base + Vector3.new(0, height / 2, 0),
+	})
+	part(parent, {
+		Name = "BrazierBowl",
+		Material = Enum.Material.Basalt,
+		Color = PALETTE.rock,
+		Size = Vector3.new(size, size * 0.35, size),
+		Position = base + Vector3.new(0, height + size * 0.17, 0),
+	})
+	local coals = prop(parent, {
+		Name = "BrazierCoals",
+		Material = Enum.Material.Neon,
+		Color = PALETTE.orange,
+		Size = Vector3.new(size * 0.8, size * 0.15, size * 0.8),
+		Position = base + Vector3.new(0, height + size * 0.38, 0),
+		CastShadow = false,
+	})
+	fire(coals, size * 1.2)
+end
+
+-- Plaza central: piedra un poco elevada, foso de lava alrededor, rayas de color hacia cada destino
+-- y una tarima de basalto bajo el spawn.
+local function plaza(parent: Instance)
+	disc(parent, Vector3.new(0, 0.1, 0), MOAT_RADIUS + 1.2, 0.3, {
+		Name = "MoatRim",
+		Material = Enum.Material.Basalt,
+		Color = PALETTE.rockDark,
+	})
+	local moat = disc(parent, Vector3.new(0, 0.16, 0), MOAT_RADIUS, 0.3, {
+		Name = "LavaMoat",
+		Material = Enum.Material.Neon,
+		Color = PALETTE.lava,
+	})
+	disc(parent, Vector3.new(0, 0.2, 0), MOAT_RADIUS - 0.3, 0.3, {
+		Name = "MoatCrust",
+		Material = Enum.Material.CrackedLava,
+		Color = Color3.fromRGB(255, 130, 60),
+		Transparency = 0.45,
+	})
+	embers(moat, 12, Enum.NormalId.Right) -- el disco está tumbado: su eje X apunta arriba
+
+	disc(parent, Vector3.new(0, 0.3, 0), PLAZA_RADIUS, 0.6, {
+		Name = "Plaza",
+		Material = Enum.Material.Slate,
+		Color = Color3.fromRGB(78, 66, 82),
+	})
+	disc(parent, Vector3.new(0, 0.62, 0), PLAZA_RADIUS - 1.4, 0.3, {
+		Name = "PlazaRing",
+		Material = Enum.Material.Neon,
+		Color = PALETTE.orange,
+	})
+	disc(parent, Vector3.new(0, 0.65, 0), PLAZA_RADIUS - 2, 0.32, {
+		Name = "PlazaTiles",
+		Material = Enum.Material.Cobblestone,
+		Color = Color3.fromRGB(110, 96, 112),
+	})
+	-- Rayas: de colores en los cuatro ejes, finas en las diagonales.
+	local inner, outer = 9.5, PLAZA_RADIUS - 2
+	for i = 0, 7 do
+		local angle = i * math.pi / 4
+		local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local axisColor: Color3? = nil
+		for _, axis in AXES do
+			if axis.dir:Dot(direction) > 0.99 then
+				axisColor = axis.color
+			end
+		end
+		local middle = direction * ((inner + outer) / 2) + Vector3.new(0, 0.86, 0)
+		prop(parent, {
+			Name = "PlazaStripe",
+			Material = Enum.Material.Neon,
+			Color = axisColor or PALETTE.orange,
+			Transparency = if axisColor then 0 else 0.35,
+			Size = Vector3.new(if axisColor then 1 else 0.4, 0.1, outer - inner),
+			CFrame = CFrame.lookAt(middle, middle + direction),
+			CastShadow = false,
+		})
+	end
+	disc(parent, Vector3.new(0, 0.7, 0), 9.5, 0.3, {
+		Name = "DaisRing",
+		Material = Enum.Material.Neon,
+		Color = PALETTE.orange,
+	})
+	disc(parent, Vector3.new(0, 0.74, 0), 8.8, 0.32, {
+		Name = "Dais",
+		Material = Enum.Material.Basalt,
+		Color = PALETTE.rockDark,
+	})
+end
+
+-- Puente de piedra sobre el foso, con una línea del color de su destino.
+local function bridge(parent: Instance, axis: Axis)
+	local from, to = PLAZA_RADIUS - 1, axis.reach
+	local length = to - from
+	local middle = axis.dir * ((from + to) / 2)
+	local frame = CFrame.lookAt(middle, middle + axis.dir)
+	part(parent, {
+		Name = "Bridge",
+		Material = Enum.Material.Slate,
+		Color = Color3.fromRGB(78, 66, 82),
+		Size = Vector3.new(10, 0.6, length),
+		CFrame = frame + Vector3.new(0, 0.3, 0),
+	})
+	prop(parent, {
+		Name = "BridgeLine",
+		Material = Enum.Material.Neon,
+		Color = axis.color,
+		Size = Vector3.new(1, 0.1, length),
+		CFrame = frame + Vector3.new(0, 0.62, 0),
 		CastShadow = false,
 	})
 	for _, side in { -1, 1 } do
-		part(parent, {
-			Name = "PathEdge",
+		prop(parent, {
+			Name = "BridgeCurb",
 			Material = Enum.Material.Basalt,
-			Color = PALETTE.pathEdge,
-			Size = Vector3.new(length, 0.5, 1),
-			Position = Vector3.new(centerX, 0.25, side * (width / 2 + 0.5)),
+			Color = PALETTE.rockDark,
+			Size = Vector3.new(0.8, 0.9, length),
+			CFrame = frame * CFrame.new(side * 5.4, 0.45, 0),
+		})
+		local post = frame * CFrame.new(side * 5.4, 0, -length / 2 + 0.6)
+		part(parent, {
+			Name = "BridgePost",
+			Material = Enum.Material.Basalt,
+			Color = PALETTE.rock,
+			Size = Vector3.new(1.4, 4, 1.4),
+			CFrame = post + Vector3.new(0, 2, 0),
+		})
+		prop(parent, {
+			Name = "BridgeGem",
+			Material = Enum.Material.Neon,
+			Color = axis.color,
+			Size = Vector3.new(1, 1, 1),
+			CFrame = (post + Vector3.new(0, 4.7, 0)) * CFrame.Angles(math.rad(45), 0, math.rad(45)),
 			CastShadow = false,
 		})
 	end
 end
 
-local function lamp(parent: Instance, position: Vector3, color: Color3)
+-- Calzada hacia las zonas: piedra con bordes de neón, canales de lava a los lados y braseros.
+local function causeway(parent: Instance, fromX: number, toX: number)
+	local length = toX - fromX
+	local centerX = (fromX + toX) / 2
 	part(parent, {
-		Name = "LampPost",
+		Name = "Causeway",
+		Material = Enum.Material.Slate,
+		Color = Color3.fromRGB(78, 66, 82),
+		Size = Vector3.new(length, 0.6, 12),
+		Position = Vector3.new(centerX, 0.3, 0),
+	})
+	for _, side in { -1, 1 } do
+		prop(parent, {
+			Name = "CausewayEdge",
+			Material = Enum.Material.Neon,
+			Color = PALETTE.green,
+			Transparency = 0.2,
+			Size = Vector3.new(length, 0.1, 0.4),
+			Position = Vector3.new(centerX, 0.62, side * 5.4),
+			CastShadow = false,
+		})
+		prop(parent, {
+			Name = "CausewayCurb",
+			Material = Enum.Material.Basalt,
+			Color = PALETTE.rockDark,
+			Size = Vector3.new(length, 1, 1),
+			Position = Vector3.new(centerX, 0.5, side * 6.5),
+		})
+		-- Canal de lava en tramos (cada tramo puede tener su explosión ambiental).
+		local segments = 4
+		local segmentLength = length / segments
+		for s = 1, segments do
+			local x = fromX + (s - 0.5) * segmentLength
+			local channel = prop(parent, {
+				Name = "LavaChannel",
+				Material = Enum.Material.Neon,
+				Color = PALETTE.lava,
+				Size = Vector3.new(segmentLength, 0.3, 3),
+				Position = Vector3.new(x, 0.12, side * 9.5),
+				CastShadow = false,
+			})
+			prop(parent, {
+				Name = "LavaChannelCrust",
+				Material = Enum.Material.CrackedLava,
+				Color = Color3.fromRGB(255, 130, 60),
+				Transparency = 0.45,
+				Size = Vector3.new(segmentLength, 0.3, 2.8),
+				Position = Vector3.new(x, 0.16, side * 9.5),
+				CastShadow = false,
+			})
+			embers(channel, 4, Enum.NormalId.Top)
+			CollectionService:AddTag(channel, "ChaosAmbientFx")
+		end
+		for x = 40, toX - 15, 40 do
+			firePost(parent, Vector3.new(x, 0, side * 12.5), 5, 2.4)
+		end
+	end
+end
+
+-- Monumento de las diagonales: columna de basalto con bandas de neón y un gran brasero arriba.
+local function monument(parent: Instance, base: Vector3, color: Color3)
+	part(parent, {
+		Name = "MonumentBase",
 		Material = Enum.Material.Basalt,
 		Color = PALETTE.rockDark,
-		Size = Vector3.new(0.8, 9, 0.8),
-		Position = position + Vector3.new(0, 4.5, 0),
+		Size = Vector3.new(6, 2, 6),
+		Position = base + Vector3.new(0, 1, 0),
 	})
-	local bulb = prop(parent, {
-		Name = "LampBulb",
-		Shape = Enum.PartType.Ball,
+	part(parent, {
+		Name = "Monument",
+		Material = Enum.Material.Basalt,
+		Color = PALETTE.rock,
+		Size = Vector3.new(3.4, 15, 3.4),
+		Position = base + Vector3.new(0, 9.5, 0),
+	})
+	for _, y in { 6, 13 } do
+		prop(parent, {
+			Name = "MonumentBand",
+			Material = Enum.Material.Neon,
+			Color = color,
+			Size = Vector3.new(3.8, 0.5, 3.8),
+			Position = base + Vector3.new(0, y, 0),
+			CastShadow = false,
+		})
+	end
+	firePost(parent, base + Vector3.new(0, 17, 0), 0.4, 5)
+end
+
+-- Caldera al sur: charca de lava rodeada de rocas, con un surtidor de ascuas y humo de calor.
+local function caldera(parent: Instance, center: Vector3)
+	disc(parent, center + Vector3.new(0, 0.1, 0), 10.5, 0.3, {
+		Name = "CalderaRim",
+		Material = Enum.Material.Basalt,
+		Color = PALETTE.rockDark,
+	})
+	local pool = disc(parent, center + Vector3.new(0, 0.18, 0), 9, 0.3, {
+		Name = "CalderaLava",
 		Material = Enum.Material.Neon,
-		Color = color,
-		Size = Vector3.new(1.8, 1.8, 1.8),
-		Position = position + Vector3.new(0, 9.6, 0),
-		CastShadow = false,
+		Color = PALETTE.lava,
+	})
+	disc(parent, center + Vector3.new(0, 0.22, 0), 8.7, 0.3, {
+		Name = "CalderaCrust",
+		Material = Enum.Material.CrackedLava,
+		Color = Color3.fromRGB(255, 130, 60),
+		Transparency = 0.4,
+	})
+	CollectionService:AddTag(pool, "ChaosAmbientFx")
+	emitter(pool, {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(PALETTE.yellow, PALETTE.lava),
+		LightEmission = 1,
+		Size = NumberSequence.new(0.7, 0),
+		Rate = 28,
+		Lifetime = NumberRange.new(1.5, 2.5),
+		Speed = NumberRange.new(20, 30),
+		SpreadAngle = Vector2.new(14, 14),
+		Acceleration = Vector3.new(0, -30, 0),
+		EmissionDirection = Enum.NormalId.Right, -- disco tumbado: su eje X apunta arriba
+	})
+	emitter(pool, {
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(150, 96, 80), Color3.fromRGB(60, 44, 50)),
+		Size = NumberSequence.new(4, 12),
+		Transparency = NumberSequence.new(0.6, 1),
+		Rate = 4,
+		Lifetime = NumberRange.new(3, 5),
+		Speed = NumberRange.new(4, 8),
+		SpreadAngle = Vector2.new(20, 20),
+		EmissionDirection = Enum.NormalId.Right,
 	})
 	local light = Instance.new("PointLight")
-	light.Color = color
-	light.Range = 16
-	light.Brightness = 1.3
-	light.Parent = bulb
+	light.Color = PALETTE.lava
+	light.Range = 32
+	light.Brightness = 2.5
+	light.Shadows = false
+	light.Parent = pool
+	-- Rocas alrededor, con un hueco hacia la plaza (norte) para verla al llegar.
+	for i = 0, 11 do
+		if i ~= 9 then
+			local angle = math.rad(i * 30)
+			local s = rng:NextNumber(4, 7)
+			rock(
+				parent,
+				center + Vector3.new(math.cos(angle) * 11.5, s * 0.3, math.sin(angle) * 11.5),
+				Vector3.new(s * 1.2, s, s)
+			)
+		end
+	end
+	crystal(parent, center + Vector3.new(-8, 0, 13), PALETTE.purple, 1.4)
+	crystal(parent, center + Vector3.new(9, 0, 12), PALETTE.blue, 1.2)
 end
 
 -- La Torre del Caos: espiral de bloques de basalto con vetas de neón, un cristal flotante que gira
@@ -638,79 +979,98 @@ end
 
 local function hub(parent: Instance)
 	plaza(parent)
-	path(parent, -33, -22, 8)
-	path(parent, 22, 255, 10)
-	for x = 30, 240, 30 do
-		lamp(parent, Vector3.new(x, 0, 9), if (x / 30) % 2 == 0 then PALETTE.yellow else PALETTE.blue)
-		lamp(parent, Vector3.new(x, 0, -9), if (x / 30) % 2 == 0 then PALETTE.blue else PALETTE.yellow)
+	for _, axis in AXES do
+		if axis.reach > 0 then
+			bridge(parent, axis)
+		end
 	end
+	causeway(parent, PLAZA_RADIUS - 1, 255)
+	for i = 0, 3 do
+		local angle = math.rad(45 + i * 90)
+		monument(
+			parent,
+			Vector3.new(math.cos(angle) * 33, 0, math.sin(angle) * 33),
+			if i % 2 == 0 then PALETTE.orange else PALETTE.purple
+		)
+	end
+	caldera(parent, Vector3.new(0, 0, 49))
 	lobbyGate(parent, Vector3.new(-40, 0, 0))
 	chaosSpire(parent, Vector3.new(-100, 0, 0))
 
-	-- Rocas volcánicas, cristales y grietas de lava repartidos sin estorbar.
-	local placed = 0
-	local tries = 0
-	while placed < 70 and tries < 800 do
-		tries += 1
-		local x, z = rng:NextNumber(-236, 236), rng:NextNumber(-236, 236)
-		if freeSpot(x, z) then
-			placed += 1
-			local roll = rng:NextNumber()
-			if roll < 0.55 then
-				local s = rng:NextNumber(2.5, 9)
-				rock(parent, Vector3.new(x, s * 0.3, z), Vector3.new(s * rng:NextNumber(0.8, 1.4), s, s))
-			elseif roll < 0.85 then
-				crystal(
-					parent,
-					Vector3.new(x, 0, z),
-					if rng:NextNumber() < 0.5 then PALETTE.blue else PALETTE.purple,
-					rng:NextNumber(0.8, 1.6)
-				)
-			else
-				local vent = disc(parent, Vector3.new(x, 0.12, z), rng:NextNumber(1.5, 3), 0.25, {
-					Name = "LavaCrack",
-					Material = Enum.Material.Neon,
-					Color = PALETTE.lava,
-				})
-				CollectionService:AddTag(vent, "ChaosAmbientFx")
-			end
+	-- Volcanes de fondo a los lados de la Torre del Caos y montañas que cierran el hub
+	-- (abierto al este, hacia las zonas).
+	backdropVolcano(parent, Vector3.new(-176, 0, -156), 58, 96)
+	backdropVolcano(parent, Vector3.new(-176, 0, 156), 50, 80)
+	local edge = 222
+	for t = -edge, edge, 32 do
+		mountain(Vector3.new(t, 0, -edge), rng:NextNumber(18, 30))
+		mountain(Vector3.new(t, 0, edge), rng:NextNumber(18, 30))
+		mountain(Vector3.new(-edge, 0, t), rng:NextNumber(18, 30))
+		if math.abs(t) >= 120 then
+			mountain(Vector3.new(edge, 0, t), rng:NextNumber(18, 30))
 		end
 	end
 
-	-- Borde de roca alrededor del hub (deja abierto el paso a las zonas, al este).
-	for _, edge in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
-		for t = -240, 240, 24 do
-			local x = if edge[1] ~= 0 then edge[1] * 253 else t
-			local z = if edge[2] ~= 0 then edge[2] * 253 else t
-			if not (edge[1] == 1 and math.abs(z) < 110) then
-				local h = rng:NextNumber(2, 6)
-				part(parent, {
-					Name = "Rim",
-					Material = Enum.Material.Basalt,
-					Color = if rng:NextNumber() < 0.5 then PALETTE.rock else PALETTE.rockDark,
-					Size = Vector3.new(if edge[1] ~= 0 then 6 else 25, h, if edge[2] ~= 0 then 6 else 25),
-					Position = Vector3.new(x, h / 2, z),
-				})
+	-- Grietas de lava que salen de la plaza hacia las montañas, entre los ejes.
+	for _, degrees in { 25, 58, 122, 152, 208, 238, 302, 332 } do
+		local angle = math.rad(degrees + rng:NextNumber(-6, 6))
+		lavaCrack(Vector3.new(math.cos(angle) * 46, 0, math.sin(angle) * 46), angle, rng:NextInteger(7, 11))
+	end
+
+	-- Grupos de rocas y cristales al pie de las montañas (no en la entrada de las zonas, al este).
+	for i = 0, 13 do
+		local angle = math.rad(i * (360 / 14) + rng:NextNumber(-8, 8))
+		local degrees = math.deg(angle) % 360
+		if degrees > 40 and degrees < 320 then
+			local radius = rng:NextNumber(150, 180)
+			local x = math.clamp(math.cos(angle) * radius, -196, 196)
+			local z = math.clamp(math.sin(angle) * radius, -196, 196)
+			for _ = 1, 3 do
+				local s = rng:NextNumber(3, 8)
+				local offset = Vector3.new(rng:NextNumber(-8, 8), s * 0.3, rng:NextNumber(-8, 8))
+				rock(parent, Vector3.new(x, 0, z) + offset, Vector3.new(s * rng:NextNumber(0.9, 1.4), s, s))
 			end
+			crystal(
+				parent,
+				Vector3.new(x + rng:NextNumber(-6, 6), 0, z + rng:NextNumber(-6, 6)),
+				if i % 2 == 0 then PALETTE.blue else PALETTE.purple,
+				rng:NextNumber(1, 1.8)
+			)
 		end
 	end
 
-	-- Partículas flotando sobre el hub.
+	-- Ascuas que suben del suelo y ceniza que cae sobre todo el hub.
 	local motes = prop(
 		parent,
 		{ Name = "Motes", Transparency = 1, Size = Vector3.new(480, 1, 480), Position = Vector3.new(0, 3, 0) }
 	)
 	emitter(motes, {
 		Texture = "rbxasset://textures/particles/sparkles_main.dds",
-		Color = ColorSequence.new(PALETTE.yellow, PALETTE.blue),
+		Color = ColorSequence.new(PALETTE.yellow, PALETTE.lava),
 		LightEmission = 1,
 		Size = NumberSequence.new(0.35, 0),
 		Rate = 40,
 		Lifetime = NumberRange.new(6, 10),
 		Speed = NumberRange.new(0.5, 2),
 		SpreadAngle = Vector2.new(60, 60),
-		Acceleration = Vector3.new(0, 0.6, 0),
+		Acceleration = Vector3.new(0.6, 0.8, 0.3),
 		EmissionDirection = Enum.NormalId.Top,
+	})
+	local ash = prop(
+		parent,
+		{ Name = "Ash", Transparency = 1, Size = Vector3.new(480, 1, 480), Position = Vector3.new(0, 70, 0) }
+	)
+	emitter(ash, {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(Color3.fromRGB(190, 180, 186), Color3.fromRGB(110, 100, 108)),
+		Transparency = NumberSequence.new(0.3, 1),
+		Size = NumberSequence.new(0.3, 0.2),
+		Rate = 30,
+		Lifetime = NumberRange.new(12, 18),
+		Speed = NumberRange.new(2, 4),
+		SpreadAngle = Vector2.new(30, 30),
+		RotSpeed = NumberRange.new(-40, 40),
+		EmissionDirection = Enum.NormalId.Bottom,
 	})
 end
 
