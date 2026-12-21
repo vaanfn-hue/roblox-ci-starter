@@ -371,9 +371,7 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 			local short = (string.gsub(egg.name, "^Huevo ", ""))
 			short = (string.gsub(short, "^del? ", ""))
 			short = (string.gsub(short, "^la ", ""))
-			tab.Text = if open
-				then `{icon} {short} · {Format.number(Pets.eggPrice(s, egg.id))}`
-				else `🔒 {short}`
+			tab.Text = if open then `{icon} {short} · {Format.number(Pets.eggPrice(s, egg.id))}` else `🔒 {short}`
 			Theme.setAccent(
 				tab,
 				if egg.id == selectedEgg
