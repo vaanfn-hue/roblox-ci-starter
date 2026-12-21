@@ -324,9 +324,6 @@ function TowerRound.cellKey(x: number, y: number, z: number): string
 	return `{x},{y},{z}`
 end
 
--- ===== Lava, final de la ronda y premios =====
-
-
 -- ===== El Núcleo: el premio del centro =====
 -- Una losa de NUCLEUS_CELLS x NUCLEUS_CELLS bloques flota en el centro de la arena, un bloque más alta que
 -- la cima de las torres: se llega haciendo un puente y saltando. Mientras estás encima, cada
@@ -398,6 +395,8 @@ function TowerRound.buildCells(
 	end
 	return {}
 end
+
+-- ===== Lava, final de la ronda y premios =====
 
 -- La lava empieza al pie de las torres y como mucho llega al límite de construcción.
 function TowerRound.lavaStart(): number

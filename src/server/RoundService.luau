@@ -256,7 +256,6 @@ local function buildNucleus(r: Round)
 	end
 end
 
-
 local function hubCFrame(): CFrame
 	local spawnLocation = Workspace:FindFirstChildOfClass("SpawnLocation")
 	local base = if spawnLocation then spawnLocation.Position else Vector3.zero
