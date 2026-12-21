@@ -15,6 +15,7 @@ local PlayerStore = require(script.PlayerStore)
 local RateLimit = require(script.RateLimit)
 local RewardService = require(script.RewardService)
 local RoundService = require(script.RoundService)
+local TutorialService = require(script.TutorialService)
 local WorldDressing = require(script.WorldDressing)
 
 -- Ambiente y decoración (solo visual).
@@ -81,6 +82,7 @@ PlayerStore.start({
 		refreshPetMultiplier(player, pets)
 		refreshZones(player, zones)
 		PlayerDataService.loadProgress(player)
+		TutorialService.load(player)
 		checkDaily(player)
 	end,
 })
@@ -324,6 +326,12 @@ ChaosEngine.start({
 	notify = function(player: Player, message: string)
 		notifyRemote:FireClient(player, message)
 	end,
+})
+
+-- Tutorial de los primeros minutos: objetivos paso a paso con premio.
+TutorialService.start({
+	completedRemote = ReplicatedStorage.Remotes.TutorialStep :: RemoteEvent,
+	skipRemote = ReplicatedStorage.Remotes.TutorialSkip :: RemoteEvent,
 })
 
 print("[Server] listo")

@@ -19,7 +19,8 @@ export type Daily = {
 	streak: number, -- días seguidos (1-7)
 }
 
-export type Progress = { tower: TowerStats, daily: Daily }
+-- tutorial: paso del tutorial (ver Tutorial). nil = aún sin decidir (datos de antes del tutorial).
+export type Progress = { tower: TowerStats, daily: Daily, tutorial: number? }
 
 -- Lo que se cuenta al jugador al acabar una ronda.
 export type Summary = {
@@ -42,6 +43,7 @@ function Progression.default(): Progress
 	return {
 		tower = { rounds = 0, wins = 0, bestSeconds = 0, streak = 0, bestStreak = 0 },
 		daily = { lastDay = -1, streak = 0 },
+		tutorial = nil,
 	}
 end
 
@@ -93,6 +95,13 @@ function Progression.sanitize(raw: any): (Progress, boolean)
 	local streak, badStreak = count(daily.streak, #Progression.DAILY_SECONDS)
 	result.daily.streak = streak
 	repaired = repaired or badStreak
+
+	local tutorial = raw.tutorial
+	if type(tutorial) == "number" and tutorial == tutorial and tutorial >= 1 and tutorial < 1000 then
+		result.tutorial = math.floor(tutorial)
+	elseif tutorial ~= nil then
+		repaired = true
+	end
 	return result, repaired
 end
 

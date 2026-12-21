@@ -15,6 +15,7 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 local PetsUI = require(script.PetsUI)
 local PetWorld = require(script.PetWorld)
 local RoundResultsUI = require(script.RoundResultsUI)
+local TutorialUI = require(script.TutorialUI)
 local Sfx = require(script.Sfx)
 local Theme = require(script.Theme)
 local TowerClient = require(script.TowerClient)
@@ -365,6 +366,9 @@ ZonesClient.start(gui)
 TowerClient.start(gui)
 Announcer.start(gui)
 RoundResultsUI.start(gui)
+
+-- Tutorial de los primeros minutos (el paso lo decide el servidor).
+TutorialUI.start(gui)
 
 local petsPanel = PetsUI.mount(gui, {
 	coins = coinsValue,

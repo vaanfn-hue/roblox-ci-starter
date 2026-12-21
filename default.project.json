@@ -442,6 +442,12 @@
         },
         "RoundResults": {
           "$className": "RemoteEvent"
+        },
+        "TutorialStep": {
+          "$className": "RemoteEvent"
+        },
+        "TutorialSkip": {
+          "$className": "RemoteEvent"
         }
       },
       "TowerGame": {

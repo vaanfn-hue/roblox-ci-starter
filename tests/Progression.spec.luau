@@ -145,4 +145,17 @@ describe("Progression: datos guardados", function()
 	end)
 end)
 
+describe("Progression: paso del tutorial", function()
+	it("se conserva si es válido, se repara si no, y falta en los datos antiguos", function()
+		local old = Progression.sanitize({ tower = {}, daily = {} })
+		expect(old.tutorial).toBeNil()
+		local kept, repaired = Progression.sanitize({ tutorial = 3 })
+		expect(kept.tutorial).toBe(3)
+		expect(repaired).toBe(false)
+		local bad, badRepaired = Progression.sanitize({ tutorial = "x" })
+		expect(bad.tutorial).toBeNil()
+		expect(badRepaired).toBe(true)
+	end)
+end)
+
 return {}
