@@ -2116,6 +2116,47 @@ local function volcanoZone(parent: Instance)
 	})
 end
 
+-- Laderas a los lados y al fondo de las zonas. Las zonas son islas de 200 de ancho con muros invisibles:
+-- mirando a los lados se veía el vacío. Dos filas de montañas de terreno (verdes en el Bosque, de
+-- basalto en el Volcán) las cierran como un valle. La de dentro empieza justo en el muro (z = ±100).
+local function zoneSides()
+	local terrain = Workspace.Terrain
+	local function ridgeBall(center: Vector3, radius: number, x: number)
+		local forest = x < 456
+		local material = if forest
+			then (if rng:NextNumber() < 0.6 then Enum.Material.LeafyGrass else Enum.Material.Rock)
+			else (if rng:NextNumber() < 0.6 then Enum.Material.Basalt else Enum.Material.Slate)
+		terrain:FillBall(center, radius, material)
+	end
+	for _, side in { -1, 1 } do
+		for x = 250, 690, 22 do
+			-- Fila de dentro: lomas que nacen en el muro.
+			local r = rng:NextNumber(20, 30)
+			local inner = Vector3.new(
+				x + rng:NextNumber(-6, 6),
+				rng:NextNumber(-0.2, 0.25) * r,
+				side * (100 + r * 0.9)
+			)
+			ridgeBall(inner, r, x)
+			-- Fila de fuera: montañas más altas que tapan el horizonte.
+			local big = rng:NextNumber(30, 44)
+			local outer = Vector3.new(
+				x + rng:NextNumber(-8, 8),
+				rng:NextNumber(0.1, 0.45) * big,
+				side * (130 + big * 0.8)
+			)
+			ridgeBall(outer, big, x)
+		end
+	end
+	-- Fondo del Volcán (más allá de x = 656).
+	for z = -150, 150, 22 do
+		local r = rng:NextNumber(22, 32)
+		ridgeBall(Vector3.new(656 + r * 0.9, rng:NextNumber(-0.1, 0.3) * r, z + rng:NextNumber(-6, 6)), r, 600)
+		local big = rng:NextNumber(32, 44)
+		ridgeBall(Vector3.new(690 + big * 0.8, rng:NextNumber(0.1, 0.45) * big, z), big, 600)
+	end
+end
+
 -- ===== El volcán de la arena =====
 -- Torres del Caos se juega dentro del cráter de un volcán, lejos del hub: paredes de roca de terreno que
 -- suben en cono alrededor de la arena (tapan el horizonte y la lobby), un lago de lava al fondo, coladas
@@ -2266,6 +2307,7 @@ function WorldDressing.build()
 	zoneGates(folder("ZoneGates"))
 	forestZone(folder("Forest"))
 	volcanoZone(folder("VolcanoZone"))
+	zoneSides()
 	arenaVolcano(folder("Arena"))
 
 	decor.Parent = Workspace

@@ -218,6 +218,45 @@ function Effects.floatText(center: Vector2, text: string, color: Color3)
 	end)
 end
 
+-- Iconos que salen de un punto, se abren en abanico y vuelan hasta otro (monedas que entran en el marcador,
+-- el trofeo al ganar). onArrive se llama cada vez que llega uno.
+function Effects.flyIcons(image: string, from: Vector2, to: Vector2, count: number, onArrive: (() -> ())?)
+	for i = 1, count do
+		local angle = math.random() * math.pi * 2
+		local spread = from + Vector2.new(math.cos(angle), math.sin(angle)) * (40 + math.random() * 80)
+		local icon = Theme.icon(pops, image, 20, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(from.X, from.Y),
+			Rotation = math.random(-35, 35),
+			ZIndex = 16,
+		})
+		Theme.tween(
+			icon,
+			0.28,
+			{ Position = UDim2.fromOffset(spread.X, spread.Y), Size = UDim2.fromOffset(46, 46) },
+			Enum.EasingStyle.Back
+		)
+		task.delay(0.32 + i * 0.05, function()
+			Theme.tween(icon, 0.42, {
+				Position = UDim2.fromOffset(to.X, to.Y),
+				Size = UDim2.fromOffset(26, 26),
+				Rotation = 0,
+			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			task.delay(0.42, function()
+				icon:Destroy()
+				if onArrive then
+					onArrive()
+				end
+			end)
+		end)
+	end
+end
+
+-- Centro de la pantalla en las mismas coordenadas que centerOf.
+function Effects.screenCenter(): Vector2
+	return pops.AbsoluteSize / 2
+end
+
 function Effects.centerOf(object: GuiObject): Vector2
 	return object.AbsolutePosition + object.AbsoluteSize / 2
 end

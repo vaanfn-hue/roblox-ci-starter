@@ -78,6 +78,17 @@ Theme.petIcon = {
 -- Icono de cada huevo.
 Theme.eggIcon = { basico = "🥚", hielo = "❄️", bosque = "🌲", volcan = "🌋", tormenta = "⚡" }
 
+-- Iconos dibujados para el juego (subidos a Roblox). Theme.badge y Theme.icon los aceptan en lugar de un emoji.
+Theme.icons = {
+	coin = "rbxassetid://111556266205220",
+	trophy = "rbxassetid://134454038328100",
+	rebirth = "rbxassetid://91966442114930",
+	paw = "rbxassetid://87808264730469",
+	upgrade = "rbxassetid://89065427574612",
+	medal = "rbxassetid://101058727956094",
+	cart = "rbxassetid://100976063451548",
+}
+
 -- ===== Construcción =====
 
 function Theme.new(className: string, props: { [string]: any }, parent: Instance?): any
@@ -315,6 +326,20 @@ function Theme.badge(parent: Instance, glyph: string, color: Color3, size: numbe
 	shine.Position = UDim2.fromScale(0.5, 0.07)
 	shine.Size = UDim2.fromScale(0.62, 0.36)
 	Theme.gradient(badge, color:Lerp(Color3.new(1, 1, 1), 0.35), color:Lerp(Color3.new(0, 0, 0), 0.35), 45)
+	if string.sub(glyph, 1, 13) == "rbxassetid://" then
+		-- Icono dibujado (Theme.icons) en vez de emoji.
+		Theme.new("ImageLabel", {
+			Name = "Glyph",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(0.8, 0.8),
+			BackgroundTransparency = 1,
+			Image = glyph,
+			ScaleType = Enum.ScaleType.Fit,
+			ZIndex = badge.ZIndex + 1,
+		}, badge)
+		return badge
+	end
 	Theme.label(badge, {
 		Name = "Glyph",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -325,6 +350,21 @@ function Theme.badge(parent: Instance, glyph: string, color: Color3, size: numbe
 		ZIndex = badge.ZIndex + 1,
 	}, 60)
 	return badge
+end
+
+-- Icono dibujado suelto (sin círculo detrás), p. ej. la moneda que sobresale del marcador.
+function Theme.icon(parent: Instance, image: string, size: number, props: { [string]: any }?): ImageLabel
+	local defaults: { [string]: any } = {
+		Name = "Icon",
+		Size = UDim2.fromOffset(size, size),
+		BackgroundTransparency = 1,
+		Image = image,
+		ScaleType = Enum.ScaleType.Fit,
+	}
+	for key, value in props or {} do
+		defaults[key] = value
+	end
+	return Theme.new("ImageLabel", defaults, parent) :: ImageLabel
 end
 
 -- Destello que cruza el botón cada pocos segundos. Devuelve una función para encenderlo o apagarlo.

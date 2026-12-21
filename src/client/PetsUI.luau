@@ -85,7 +85,7 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 	border.Thickness = 2
 	Theme.padding(panel, 14)
 
-	Theme.badge(panel, "🐾", Theme.colors.blue, 40, { ZIndex = 9 })
+	Theme.badge(panel, Theme.icons.paw, Theme.colors.blue, 40, { ZIndex = 9 })
 	local header = Theme.title(panel, {
 		Name = "Header",
 		Position = UDim2.fromOffset(50, 0),

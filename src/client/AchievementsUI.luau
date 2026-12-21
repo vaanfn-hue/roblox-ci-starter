@@ -35,7 +35,12 @@ function AchievementsUI.start(gui: ScreenGui, hud: Frame, setTitleRemote: Remote
 		Name = "Achievements",
 		LayoutOrder = 9,
 		Size = UDim2.fromOffset(52, 58),
-		Text = "🏅",
+		Text = "",
+	})
+	Theme.icon(open, Theme.icons.medal, 42, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		ZIndex = open.ZIndex + 1,
 	})
 
 	local rows = math.ceil(#Social.ACHIEVEMENTS / COLUMNS)
@@ -51,7 +56,7 @@ function AchievementsUI.start(gui: ScreenGui, hud: Frame, setTitleRemote: Remote
 	border.Color = Theme.colors.purple
 	border.Transparency = 0.15
 	Theme.padding(panel, 14)
-	Theme.badge(panel, "🏅", Theme.colors.purple, 40, { ZIndex = 9 })
+	Theme.badge(panel, Theme.icons.medal, Theme.colors.purple, 40, { ZIndex = 9 })
 	Theme.title(panel, {
 		Position = UDim2.fromOffset(50, 0),
 		Size = UDim2.new(1, -110, 0, 40),

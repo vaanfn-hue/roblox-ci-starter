@@ -65,12 +65,18 @@ Theme.new("UIListLayout", {
 	SortOrder = Enum.SortOrder.LayoutOrder,
 }, hud)
 
-local function pill(name: string, order: number, width: number, glyph: string, color: Color3): (Frame, TextLabel)
+local function pill(
+	name: string,
+	order: number,
+	width: number,
+	image: string,
+	color: Color3
+): (Frame, TextLabel, ImageLabel)
 	local frame = Theme.panel(hud, { Name = name, LayoutOrder = order, Size = UDim2.fromOffset(width, 58) })
-	-- La insignia sobresale por la izquierda, como una moneda pegada al marcador.
-	Theme.badge(frame, glyph, color, 58, {
+	-- El icono sobresale por la izquierda, como una moneda pegada al marcador.
+	local icon = Theme.icon(frame, image, 68, {
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, -10, 0.5, 0),
+		Position = UDim2.new(0, -18, 0.5, 0),
 		ZIndex = 2,
 	})
 	local value = Theme.title(frame, {
@@ -81,10 +87,10 @@ local function pill(name: string, order: number, width: number, glyph: string, c
 		Text = "0",
 	}, 34)
 	Theme.gradient(value, Color3.new(1, 1, 1), color:Lerp(Color3.new(1, 1, 1), 0.45))
-	return frame, value
+	return frame, value, icon
 end
 
-local coinsPill, coinsText = pill("Coins", 1, 270, "💰", Theme.colors.gold)
+local coinsPill, coinsText, coinIcon = pill("Coins", 1, 270, Theme.icons.coin, Theme.colors.gold)
 local incomeText = Theme.label(coinsPill, {
 	Name = "Income",
 	Position = UDim2.fromOffset(56, 37),
@@ -92,8 +98,8 @@ local incomeText = Theme.label(coinsPill, {
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextColor3 = Theme.colors.green,
 }, 15)
-local winsPill, winsText = pill("Wins", 2, 140, "🏆", Theme.colors.yellow)
-local rebirthPill, rebirthText = pill("Rebirths", 3, 140, "♻️", COLOR_REBIRTH)
+local winsPill, winsText, winsIcon = pill("Wins", 2, 140, Theme.icons.trophy, Theme.colors.yellow)
+local rebirthPill, rebirthText, rebirthIcon = pill("Rebirths", 3, 140, Theme.icons.rebirth, COLOR_REBIRTH)
 
 -- ----- Barra de acciones de abajo -----
 
@@ -150,11 +156,11 @@ local function makeActionButton(name: string, order: number, width: number, glyp
 	return { button = button, badge = badge, title = title, detail = detail, hint = hint, accent = accent }
 end
 
-local petsButton = makeActionButton("PetsButton", 1, 104, "🐾", COLOR_PETS)
+local petsButton = makeActionButton("PetsButton", 1, 104, Theme.icons.paw, COLOR_PETS)
 petsButton.title.Text = "Mascotas"
 petsButton.detail.Text = "x1"
-local upgrade = makeActionButton("BuyUpgradeButton", 2, 320, "⬆️", COLOR_UPGRADE)
-local rebirth = makeActionButton("RebirthButton", 3, 236, "♻️", COLOR_REBIRTH)
+local upgrade = makeActionButton("BuyUpgradeButton", 2, 320, Theme.icons.upgrade, COLOR_UPGRADE)
+local rebirth = makeActionButton("RebirthButton", 3, 236, Theme.icons.rebirth, COLOR_REBIRTH)
 
 -- Barra de progreso hacia el rebirth, abajo dentro del botón.
 local progressTrack = Theme.new("Frame", {
@@ -331,16 +337,28 @@ coinTween.Changed:Connect(function(value)
 end)
 coinsText.Text = Format.number(shownCoins)
 
+local lastCoinBump = 0
 coinsValue.Changed:Connect(function(value)
 	local delta = value - lastCoins
 	lastCoins = value
 	Theme.tween(coinTween, 0.4, { Value = value })
 	local center = Effects.centerOf(coinsPill)
 	if delta > math.max(incomePerSecond() * 3, 5) then
+		-- Premio grande: una lluvia de monedas vuela desde el centro hasta el marcador.
+		local count = math.clamp(math.floor(delta / math.max(incomePerSecond(), 1) / 4), 5, 14)
+		Effects.flyIcons(Theme.icons.coin, Effects.screenCenter(), Effects.centerOf(coinIcon), count, function()
+			Theme.pop(coinIcon, 0.18)
+			Sfx.play("coins")
+		end)
 		Effects.floatText(center + Vector2.new(0, 34), `+{Format.number(delta)}`, Theme.colors.yellow)
-		Effects.burstUI(center, Theme.colors.gold, 8)
-		Theme.pop(coinsPill, 0.12)
-		Sfx.play("coins")
+		task.delay(0.9, function()
+			Effects.burstUI(center, Theme.colors.gold, 10)
+			Theme.pop(coinsPill, 0.12)
+		end)
+	elseif delta > 0 and os.clock() - lastCoinBump > 0.9 then
+		-- Ingreso normal de cada segundo: la moneda da un pequeño salto.
+		lastCoinBump = os.clock()
+		Theme.pop(coinIcon, 0.07)
 	elseif delta < 0 then
 		Effects.floatText(center + Vector2.new(0, 34), `-{Format.number(-delta)}`, Theme.colors.red)
 	end
@@ -351,9 +369,25 @@ local function refreshWins()
 	local wins = player:GetAttribute("TowerWins")
 	winsText.Text = tostring(if type(wins) == "number" then wins else 0)
 end
+local lastWins = player:GetAttribute("TowerWins")
 player:GetAttributeChangedSignal("TowerWins"):Connect(function()
-	refreshWins()
-	Theme.pop(winsPill, 0.2)
+	local wins = player:GetAttribute("TowerWins")
+	if type(wins) == "number" and type(lastWins) == "number" and wins > lastWins then
+		-- Victoria nueva: trofeos que vuelan al marcador, que brilla y salta.
+		Effects.flyIcons(Theme.icons.trophy, Effects.screenCenter(), Effects.centerOf(winsIcon), 6, function()
+			Theme.pop(winsIcon, 0.25)
+		end)
+		task.delay(0.9, function()
+			refreshWins()
+			Theme.pop(winsPill, 0.2)
+			Effects.burstUI(Effects.centerOf(winsPill), Theme.colors.yellow, 12)
+			Effects.floatText(Effects.centerOf(winsPill) + Vector2.new(0, 34), "+1 victoria", Theme.colors.yellow)
+			Sfx.play("pickup")
+		end)
+	else
+		refreshWins()
+	end
+	lastWins = wins
 end)
 refreshWins()
 
@@ -374,6 +408,9 @@ rebirthsValue.Changed:Connect(function(value)
 		Effects.flash(COLOR_REBIRTH, 0.55, 1)
 		Effects.bigText("¡REBIRTH!", Theme.colors.purple, `Ingresos {multiplierText(value)} para siempre`)
 		Effects.confetti()
+		Effects.flyIcons(Theme.icons.rebirth, Effects.screenCenter(), Effects.centerOf(rebirthIcon), 8, function()
+			Theme.pop(rebirthIcon, 0.2)
+		end)
 		Theme.pop(rebirthPill, 0.25)
 		Sfx.play("legendary")
 	end
