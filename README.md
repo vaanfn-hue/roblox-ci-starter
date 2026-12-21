@@ -238,6 +238,30 @@ bajo el marcador) y nunca sale el mismo dos veces seguidas:
 4. Al caer o al acabar el tiempo vuelves al hub y ves el panel de resultados.
 5. Para probar empujones y el "último en pie" hacen falta 2 jugadores:
    *Test → Clients and Servers* con 2 clientes.
+## Identidad visual
+
+Estilo propio de Torres del Caos: un hub volcánico que flota sobre un mar de lava, con
+roca oscura de base y acentos vivos (naranja/rojo = peligro, amarillo = premio,
+azul eléctrico = interfaz, morado = caos y rarezas altas). Todo con geometría nativa,
+materiales de Roblox y partículas: no hay modelos ni imágenes subidas.
+
+| Módulo | Dónde | Qué hace |
+|---|---|---|
+| `WorldDressing` | servidor | Iluminación (atardecer, sombras, atmósfera, nubes, viento, bloom), isla flotante con roca escalonada, mar de lava, plaza, caminos, farolas, la Torre del Caos, arcos de las zonas y ruinas con braseros alrededor de la arena. Se construye al arrancar en `workspace.Decor` (no se ve en modo edición). |
+| `Theme` | cliente | Paleta, fuentes y piezas de interfaz (paneles, botones, iconos, teclas). Una sola `UIScale` adapta todo a móvil, tablet y PC. |
+| `Effects` | cliente | Lava animada, viñeta de peligro, meteoritos, viento, temblores, explosiones ambientales, textos grandes y confeti. |
+| `Announcer` | cliente | Aviso "¡EVENTO INMINENTE!" con icono, color por rareza, cuenta atrás y sonido; presentación especial para eventos legendarios. |
+| `Sfx` | cliente | Sonidos con la Audio API, usando sonidos incluidos en Roblox. |
+
+El servidor marca la decoración con etiquetas y cada cliente la anima (sin tráfico de red):
+`ChaosSpin` (gira, atributo `SpinSpeed`), `ChaosBob` (flota) y `ChaosAmbientFx`
+(explosiones ambientales de vez en cuando, solo cerca del jugador).
+
+Para añadir decoración, hazlo en `WorldDressing` sin tapar la plaza, los caminos ni la
+entrada del minijuego (`freeSpot`). La rareza y el icono de cada evento están en `ChaosEvents`.
+
+Mejora opcional que solo puedes hacer tú: en Studio, *Lighting → Technology = Future*
+para luces y sombras más realistas (no se puede cambiar desde un script).
 ## Simulador de economía
 
 Simula miles de jugadores durante 30 días usando el `Economy.luau` **real** del juego, así que
