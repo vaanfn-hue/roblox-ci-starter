@@ -82,12 +82,14 @@ local function iconModel(itemId: string): Model
 			block.Material = Enum.Material.Slate
 		end
 	elseif itemId == "empujon" then
-		-- Flecha de neón.
-		local shaft = piece(model, Enum.PartType.Block, Vector3.new(1.4, 0.55, 0.55), color, CFrame.new(-0.4, 0, 0))
+		-- Flecha de neón: palo y punta en forma de V.
+		local shaft = piece(model, Enum.PartType.Block, Vector3.new(1.7, 0.4, 0.4), color, CFrame.new(-0.25, 0, 0))
 		shaft.Material = Enum.Material.Neon
-		local tipFrame = CFrame.new(0.75, 0, 0) * CFrame.Angles(0, math.rad(90), math.rad(-90))
-		local tip = piece(model, Enum.PartType.Wedge, Vector3.new(0.55, 1.4, 1), color, tipFrame)
-		tip.Material = Enum.Material.Neon
+		for _, side in { 1, -1 } do
+			local headFrame = CFrame.new(0.45, side * 0.32, 0) * CFrame.Angles(0, 0, math.rad(-side * 45))
+			local head = piece(model, Enum.PartType.Block, Vector3.new(1, 0.4, 0.4), color, headFrame)
+			head.Material = Enum.Material.Neon
+		end
 	elseif itemId == "plataforma" then
 		-- Losa de 3x3 baldosas.
 		for x = -1, 1 do
@@ -123,13 +125,17 @@ local function iconModel(itemId: string): Model
 			step.Material = Enum.Material.Slate
 		end
 	elseif itemId == "bomba" then
-		-- Bomba negra con mecha encendida.
-		local dark = Color3.fromRGB(30, 28, 36)
-		local body = piece(model, Enum.PartType.Ball, Vector3.one * 1.5, dark, CFrame.new(0, -0.2, 0))
-		body.Material = Enum.Material.Metal
-		local fuseFrame = CFrame.new(0, 0.65, 0) * CFrame.Angles(0, 0, math.rad(90))
-		piece(model, Enum.PartType.Cylinder, Vector3.new(0.4, 0.35, 0.35), Color3.fromRGB(90, 90, 100), fuseFrame)
-		local spark = piece(model, Enum.PartType.Ball, Vector3.one * 0.35, color, CFrame.new(0.15, 0.95, 0))
+		-- Bomba con brillo metálico y mecha encendida.
+		local metal = Color3.fromRGB(70, 66, 86)
+		local body = piece(model, Enum.PartType.Ball, Vector3.one * 1.7, metal, CFrame.new(0, -0.2, 0))
+		body.Material = Enum.Material.SmoothPlastic
+		local white = Color3.new(1, 1, 1)
+		local shine = piece(model, Enum.PartType.Ball, Vector3.one * 0.4, white, CFrame.new(-0.35, 0.2, 0.6))
+		shine.Material = Enum.Material.Neon
+		shine.Transparency = 0.4
+		local fuseFrame = CFrame.new(0, 0.75, 0) * CFrame.Angles(0, 0, math.rad(90))
+		piece(model, Enum.PartType.Cylinder, Vector3.new(0.4, 0.35, 0.35), Color3.fromRGB(150, 150, 160), fuseFrame)
+		local spark = piece(model, Enum.PartType.Ball, Vector3.one * 0.45, color, CFrame.new(0.15, 1.05, 0))
 		spark.Material = Enum.Material.Neon
 	else
 		piece(model, Enum.PartType.Ball, Vector3.one * 1.4, color, CFrame.new())
@@ -151,8 +157,10 @@ local function makeIcon(parent: GuiObject, itemId: string): ViewportFrame
 	}, parent) :: ViewportFrame
 	local model = iconModel(itemId)
 	-- Inclinado hacia la cámara para que se vea la parte de arriba (la plataforma, más: es plana).
+	-- El escudo y la flecha se ven mejor de frente, sin girar.
 	local tilt = if itemId == "plataforma" then 50 else 20
-	model:PivotTo(CFrame.Angles(math.rad(tilt), math.rad(35), 0))
+	local turn = if itemId == "escudo" or itemId == "empujon" then 0 else 35
+	model:PivotTo(CFrame.Angles(math.rad(tilt), math.rad(turn), 0))
 	model.Parent = viewport
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 30
