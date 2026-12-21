@@ -1,7 +1,10 @@
 --!strict
 -- PetModels: los modelos 3D de las mascotas y de los huevos, hechos con piezas, materiales y luces.
 -- Los usan las mascotas que te siguen (PetWorld), los huevos del mapa (EggStands), la animación de
--- abrir huevos (EggHatch) y las tarjetas del panel. Cuanto más rara la mascota, más efectos lleva:
+-- abrir huevos (EggHatch) y las tarjetas del panel.
+-- Estilo "chibi": cabeza grande, cuerpo pequeño, ojos grandes con brillo y mejillas sonrosadas. Cada
+-- especie tiene su forma (plan): cuadrúpedo, pájaro, dragón, lagartija, rana, mariposa, árbol o roca.
+-- Cuanto más rara la mascota, más efectos lleva:
 --   Rara: brillo · Épica: aura · Legendaria: halo dorado · Mítica: escudo de energía y gemas en órbita.
 -- Los modelos se construyen alrededor del origen, mirando hacia -Z (como los personajes).
 
@@ -11,58 +14,77 @@ local Pets = require(ReplicatedStorage.Shared.Pets)
 
 local PetModels = {}
 
+type Plan = "quad" | "bird" | "dragon" | "lizard" | "frog" | "bug" | "tree" | "rock"
+
 type Look = {
+	plan: Plan,
 	size: number,
 	body: Color3,
 	accent: Color3,
 	belly: Color3?,
-	material: Enum.Material?, -- del cuerpo (por defecto plástico liso)
-	ears: string?, -- "pointy" | "round" | "long" | "antlers" | "frog"
+	material: Enum.Material?, -- del cuerpo (por defecto plástico liso con un poco de brillo)
+	ears: string?, -- "pointy" | "long" | "antlers"
 	horns: boolean?,
 	wings: string?, -- "feather" | "dragon" | "butterfly" | "flame"
 	tail: string?, -- "fluffy" | "thin" | "flame"
-	eyes: Color3?, -- ojos brillantes de un color (en vez de blancos con pupila)
-	extra: string?, -- "moon" | "leaves" | "lava" | "crest" | "heads" | "crown"
+	eyes: Color3?, -- ojos brillantes de un color (en vez de negros con brillo)
+	extra: string?, -- "moon" | "leaves" | "lava" | "crest" | "heads" | "crown" | "owl"
 	glow: Color3?, -- color de luz y efectos
 }
 
 local WHITE = Color3.new(1, 1, 1)
-local BLACK = Color3.fromRGB(16, 12, 18)
+local BLACK = Color3.fromRGB(22, 16, 26)
+local BLUSH = Color3.fromRGB(255, 130, 160)
+local INNER_EAR = Color3.fromRGB(255, 175, 190)
 
 local LOOKS: { [string]: Look } = {
 	-- Huevo Básico
-	perro = { size = 1.3, body = Color3.fromRGB(176, 128, 82), accent = Color3.fromRGB(110, 75, 45), ears = "long" },
-	gato = {
+	perro = {
+		plan = "quad",
 		size = 1.3,
-		body = Color3.fromRGB(240, 165, 80),
-		accent = Color3.fromRGB(255, 235, 200),
+		body = Color3.fromRGB(196, 140, 90),
+		accent = Color3.fromRGB(250, 232, 205),
+		belly = Color3.fromRGB(250, 232, 205),
+		ears = "long",
+		tail = "thin",
+	},
+	gato = {
+		plan = "quad",
+		size = 1.3,
+		body = Color3.fromRGB(245, 160, 70),
+		accent = Color3.fromRGB(255, 240, 215),
+		belly = Color3.fromRGB(255, 240, 215),
 		ears = "pointy",
 		tail = "thin",
 	},
 	zorro = {
-		size = 1.5,
-		body = Color3.fromRGB(230, 105, 40),
-		accent = Color3.fromRGB(250, 245, 240),
-		belly = Color3.fromRGB(250, 245, 240),
+		plan = "quad",
+		size = 1.45,
+		body = Color3.fromRGB(240, 110, 40),
+		accent = Color3.fromRGB(255, 248, 240),
+		belly = Color3.fromRGB(255, 248, 240),
 		ears = "pointy",
 		tail = "fluffy",
 		glow = Color3.fromRGB(255, 150, 60),
 	},
 	buho = {
-		size = 1.6,
-		body = Color3.fromRGB(135, 90, 170),
-		accent = Color3.fromRGB(230, 200, 120),
-		belly = Color3.fromRGB(200, 170, 220),
+		plan = "bird",
+		size = 1.5,
+		body = Color3.fromRGB(140, 95, 180),
+		accent = Color3.fromRGB(255, 200, 90),
+		belly = Color3.fromRGB(215, 190, 235),
 		ears = "pointy",
 		wings = "feather",
-		eyes = Color3.fromRGB(255, 220, 90),
+		eyes = Color3.fromRGB(255, 215, 80),
+		extra = "owl",
 		glow = Color3.fromRGB(190, 120, 255),
 	},
 	dragon = {
-		size = 2,
-		body = Color3.fromRGB(60, 170, 95),
-		accent = Color3.fromRGB(255, 200, 60),
-		belly = Color3.fromRGB(240, 220, 140),
+		plan = "dragon",
+		size = 1.8,
+		body = Color3.fromRGB(70, 190, 110),
+		accent = Color3.fromRGB(255, 205, 70),
+		belly = Color3.fromRGB(250, 230, 150),
 		horns = true,
 		wings = "dragon",
 		tail = "thin",
@@ -70,44 +92,48 @@ local LOOKS: { [string]: Look } = {
 	},
 	-- Huevo del Bosque
 	ciervo = {
+		plan = "quad",
 		size = 1.5,
-		body = Color3.fromRGB(150, 110, 70),
-		accent = Color3.fromRGB(110, 170, 70),
-		belly = Color3.fromRGB(235, 215, 180),
+		body = Color3.fromRGB(175, 120, 75),
+		accent = Color3.fromRGB(250, 235, 210),
+		belly = Color3.fromRGB(250, 235, 210),
 		ears = "antlers",
 		extra = "leaves",
+		tail = "fluffy",
 	},
 	rana = {
-		size = 1.5,
-		body = Color3.fromRGB(40, 200, 110),
-		accent = Color3.fromRGB(250, 220, 90),
-		belly = Color3.fromRGB(200, 255, 190),
-		material = Enum.Material.Glass,
-		ears = "frog",
+		plan = "frog",
+		size = 1.45,
+		body = Color3.fromRGB(70, 215, 120),
+		accent = Color3.fromRGB(255, 225, 90),
+		belly = Color3.fromRGB(215, 255, 200),
 	},
 	lobo = {
-		size = 1.8,
-		body = Color3.fromRGB(70, 80, 120),
-		accent = Color3.fromRGB(170, 210, 255),
-		belly = Color3.fromRGB(190, 200, 230),
+		plan = "quad",
+		size = 1.7,
+		body = Color3.fromRGB(80, 92, 140),
+		accent = Color3.fromRGB(200, 215, 245),
+		belly = Color3.fromRGB(200, 215, 245),
 		ears = "pointy",
 		tail = "fluffy",
-		eyes = Color3.fromRGB(120, 220, 255),
+		eyes = Color3.fromRGB(120, 225, 255),
 		extra = "moon",
 		glow = Color3.fromRGB(120, 200, 255),
 	},
 	mariposa = {
+		plan = "bug",
 		size = 1.6,
-		body = Color3.fromRGB(70, 40, 110),
+		body = Color3.fromRGB(80, 50, 120),
 		accent = Color3.fromRGB(255, 120, 220),
 		wings = "butterfly",
-		eyes = Color3.fromRGB(255, 160, 240),
+		eyes = Color3.fromRGB(255, 170, 240),
 		glow = Color3.fromRGB(220, 120, 255),
 	},
 	ent = {
-		size = 2.2,
-		body = Color3.fromRGB(110, 76, 48),
-		accent = Color3.fromRGB(90, 200, 90),
+		plan = "tree",
+		size = 2,
+		body = Color3.fromRGB(125, 86, 54),
+		accent = Color3.fromRGB(95, 205, 95),
 		material = Enum.Material.Wood,
 		eyes = Color3.fromRGB(170, 255, 120),
 		extra = "crown",
@@ -115,54 +141,59 @@ local LOOKS: { [string]: Look } = {
 	},
 	-- Huevo de Lava
 	salamandra = {
+		plan = "lizard",
 		size = 1.5,
-		body = Color3.fromRGB(230, 70, 40),
-		accent = Color3.fromRGB(255, 200, 40),
-		belly = Color3.fromRGB(255, 170, 90),
+		body = Color3.fromRGB(240, 80, 45),
+		accent = Color3.fromRGB(255, 210, 50),
+		belly = Color3.fromRGB(255, 185, 110),
 		tail = "thin",
 		extra = "lava",
 	},
 	golem = {
-		size = 1.9,
-		body = Color3.fromRGB(60, 46, 46),
-		accent = Color3.fromRGB(255, 110, 30),
+		plan = "rock",
+		size = 1.8,
+		body = Color3.fromRGB(70, 56, 58),
+		accent = Color3.fromRGB(255, 120, 30),
 		material = Enum.Material.Basalt,
-		eyes = Color3.fromRGB(255, 160, 40),
+		eyes = Color3.fromRGB(255, 170, 40),
 		extra = "lava",
 	},
 	fenix = {
-		size = 1.8,
-		body = Color3.fromRGB(255, 110, 30),
-		accent = Color3.fromRGB(255, 220, 70),
-		belly = Color3.fromRGB(255, 200, 90),
+		plan = "bird",
+		size = 1.7,
+		body = Color3.fromRGB(255, 115, 35),
+		accent = Color3.fromRGB(255, 225, 80),
+		belly = Color3.fromRGB(255, 210, 110),
 		wings = "flame",
 		tail = "flame",
-		eyes = Color3.fromRGB(255, 250, 200),
+		eyes = Color3.fromRGB(255, 250, 210),
 		extra = "crest",
 		glow = Color3.fromRGB(255, 140, 40),
 	},
 	hidra = {
-		size = 2.1,
-		body = Color3.fromRGB(120, 30, 40),
-		accent = Color3.fromRGB(255, 130, 40),
-		belly = Color3.fromRGB(255, 170, 90),
-		material = Enum.Material.Slate,
+		plan = "dragon",
+		size = 2,
+		body = Color3.fromRGB(140, 35, 50),
+		accent = Color3.fromRGB(255, 140, 45),
+		belly = Color3.fromRGB(255, 180, 100),
 		horns = true,
 		wings = "dragon",
 		tail = "flame",
-		eyes = Color3.fromRGB(255, 210, 60),
+		eyes = Color3.fromRGB(255, 215, 60),
 		extra = "heads",
 		glow = Color3.fromRGB(255, 100, 40),
 	},
 	titan = {
-		size = 2.6,
-		body = Color3.fromRGB(30, 20, 34),
-		accent = Color3.fromRGB(255, 70, 160),
+		plan = "dragon",
+		size = 2.4,
+		body = Color3.fromRGB(40, 28, 46),
+		accent = Color3.fromRGB(255, 70, 170),
+		belly = Color3.fromRGB(90, 50, 100),
 		material = Enum.Material.Basalt,
 		horns = true,
 		wings = "dragon",
 		tail = "flame",
-		eyes = Color3.fromRGB(255, 90, 200),
+		eyes = Color3.fromRGB(255, 100, 210),
 		extra = "lava",
 		glow = Color3.fromRGB(255, 70, 180),
 	},
@@ -188,6 +219,15 @@ local function newPart(model: Model, name: string, shape: Enum.PartType, size: V
 	return p
 end
 
+-- Elipsoide: un bloque con malla de esfera (las piezas "Ball" siempre son esferas perfectas).
+local function ellipsoidPart(model: Model, name: string, size: Vector3, color: Color3): Part
+	local p = newPart(model, name, Enum.PartType.Block, size, color)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+
 local function emitter(parent: BasePart, props: { [string]: any }): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")
 	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
@@ -210,6 +250,83 @@ end
 
 -- ===== Mascotas =====
 
+-- Medidas de cabeza y cuerpo de cada plan (en unidades del tamaño de la mascota).
+type Shape = {
+	head: Vector3, -- centro de la cabeza
+	headSize: Vector3,
+	body: Vector3, -- centro del cuerpo
+	bodySize: Vector3,
+	eyeY: number,
+	eyeX: number,
+}
+
+local SHAPES: { [Plan]: Shape } = {
+	quad = {
+		head = Vector3.new(0, 0.3, -0.06),
+		headSize = Vector3.new(1, 0.86, 0.86),
+		body = Vector3.new(0, -0.3, 0.14),
+		bodySize = Vector3.new(0.74, 0.62, 0.8),
+		eyeY = 0.04,
+		eyeX = 0.2,
+	},
+	bird = {
+		head = Vector3.new(0, 0.26, 0),
+		headSize = Vector3.new(1.02, 0.92, 0.9),
+		body = Vector3.new(0, -0.32, 0.06),
+		bodySize = Vector3.new(0.82, 0.66, 0.72),
+		eyeY = 0.06,
+		eyeX = 0.22,
+	},
+	dragon = {
+		head = Vector3.new(0, 0.32, -0.12),
+		headSize = Vector3.new(0.94, 0.82, 0.86),
+		body = Vector3.new(0, -0.28, 0.18),
+		bodySize = Vector3.new(0.8, 0.7, 0.92),
+		eyeY = 0.1,
+		eyeX = 0.2,
+	},
+	lizard = {
+		head = Vector3.new(0, 0.14, -0.32),
+		headSize = Vector3.new(0.9, 0.7, 0.8),
+		body = Vector3.new(0, -0.2, 0.26),
+		bodySize = Vector3.new(0.7, 0.5, 1),
+		eyeY = 0.08,
+		eyeX = 0.2,
+	},
+	frog = {
+		head = Vector3.new(0, 0.06, -0.04),
+		headSize = Vector3.new(1.2, 0.8, 0.98),
+		body = Vector3.new(0, -0.3, 0.16),
+		bodySize = Vector3.new(0.86, 0.5, 0.7),
+		eyeY = 0.3,
+		eyeX = 0.3,
+	},
+	bug = {
+		head = Vector3.new(0, 0.22, -0.32),
+		headSize = Vector3.new(0.62, 0.6, 0.6),
+		body = Vector3.new(0, -0.04, 0.18),
+		bodySize = Vector3.new(0.36, 0.36, 0.86),
+		eyeY = 0.04,
+		eyeX = 0.13,
+	},
+	tree = {
+		head = Vector3.new(0, 0.3, 0),
+		headSize = Vector3.new(0.96, 0.84, 0.86),
+		body = Vector3.new(0, -0.36, 0.02),
+		bodySize = Vector3.new(0.62, 0.6, 0.62),
+		eyeY = 0.02,
+		eyeX = 0.2,
+	},
+	rock = {
+		head = Vector3.new(0, 0.34, -0.02),
+		headSize = Vector3.new(0.82, 0.66, 0.72),
+		body = Vector3.new(0, -0.32, 0.04),
+		bodySize = Vector3.new(1.02, 0.72, 0.76),
+		eyeY = 0.04,
+		eyeX = 0.19,
+	},
+}
+
 function PetModels.pet(kindId: string): Model?
 	local look = LOOKS[kindId]
 	local kind = Pets.kind(kindId)
@@ -217,231 +334,591 @@ function PetModels.pet(kindId: string): Model?
 		return nil
 	end
 	local tier = Pets.rarityTier(kind)
-	local s = look.size
+	local shape = SHAPES[look.plan]
+	local s = look.size * 0.8
 	local glow = look.glow or look.accent
+	local plan = look.plan
 	local model = Instance.new("Model")
 	model.Name = kindId
 
-	local body = newPart(model, "Body", Enum.PartType.Ball, Vector3.one * s, look.body)
-	body.Material = look.material or Enum.Material.SmoothPlastic
-	if body.Material == Enum.Material.Glass then
-		body.Transparency = 0.15
-		body.Reflectance = 0.15
-	end
-	model.PrimaryPart = body
-
-	local function add(name: string, shape: Enum.PartType, size: Vector3, color: Color3, cf: CFrame): Part
-		local p = newPart(model, name, shape, size * s, color)
+	-- Coloca una pieza: las posiciones van en unidades de la mascota (se multiplican por `s`).
+	local function place(p: Part, cf: CFrame): Part
 		p.CFrame = CFrame.new(cf.Position * s) * cf.Rotation
 		return p
+	end
+	local function blob(name: string, size: Vector3, color: Color3, cf: CFrame): Part
+		return place(ellipsoidPart(model, name, size * s, color), cf)
+	end
+	local function piece(name: string, kindOf: Enum.PartType, size: Vector3, color: Color3, cf: CFrame): Part
+		return place(newPart(model, name, kindOf, size * s, color), cf)
 	end
 	local function neon(p: Part): Part
 		p.Material = Enum.Material.Neon
 		return p
 	end
-
-	-- Barriga.
-	if look.belly then
-		add("Belly", Enum.PartType.Ball, Vector3.new(0.7, 0.62, 0.4), look.belly, CFrame.new(0, -0.14, -0.24))
+	local function skin(p: Part): Part
+		p.Material = look.material or Enum.Material.SmoothPlastic
+		if p.Material == Enum.Material.SmoothPlastic then
+			p.Reflectance = 0.04
+		end
+		return p
+	end
+	-- Triángulo plano (dos cuñas espalda con espalda) con la punta hacia +Y de `cf`.
+	local function triangle(name: string, cf: CFrame, width: number, height: number, thick: number, color: Color3)
+		local half = width / 2
+		local size = Vector3.new(thick, height, half)
+		local left = piece(name, Enum.PartType.Wedge, size, color, cf * CFrame.new(-half / 2, 0, 0))
+		left.CFrame = left.CFrame * CFrame.Angles(0, math.rad(90), 0)
+		local right = piece(name, Enum.PartType.Wedge, size, color, cf * CFrame.new(half / 2, 0, 0))
+		right.CFrame = right.CFrame * CFrame.Angles(0, math.rad(-90), 0)
+		return left, right
 	end
 
-	-- Ojos: blancos con pupila y brillo, o brillantes de un color (las más raras).
+	-- Punto de la superficie de la cabeza (x, y desde su centro), mirando hacia fuera, `out` por delante.
+	local headRadius = shape.headSize / 2
+	local function onHead(x: number, y: number, out: number): CFrame
+		local k = 1 - (x / headRadius.X) ^ 2 - (y / headRadius.Y) ^ 2
+		local z = -headRadius.Z * math.sqrt(math.max(k, 0.05))
+		local point = shape.head + Vector3.new(x, y, z)
+		local normal = Vector3.new(x / headRadius.X ^ 2, y / headRadius.Y ^ 2, z / headRadius.Z ^ 2).Unit
+		if plan == "rock" then
+			-- La cabeza del golem es un bloque: la cara es plana.
+			point = shape.head + Vector3.new(x, y, -headRadius.Z)
+			normal = Vector3.new(0, 0, -1)
+		end
+		return CFrame.lookAt(point + normal * out, point + normal * (out + 1))
+	end
+
+	-- ===== Cabeza y cuerpo =====
+	local body: Part, head: Part
+	if plan == "rock" then
+		body = skin(piece("Body", Enum.PartType.Block, shape.bodySize, look.body, CFrame.new(shape.body)))
+		head = skin(piece("Head", Enum.PartType.Block, shape.headSize, look.body, CFrame.new(shape.head)))
+	elseif plan == "tree" then
+		body = skin(
+			piece(
+				"Body",
+				Enum.PartType.Cylinder,
+				Vector3.new(shape.bodySize.Y, shape.bodySize.X, shape.bodySize.X),
+				look.body,
+				CFrame.new(shape.body) * CFrame.Angles(0, 0, math.rad(90))
+			)
+		)
+		head = skin(blob("Head", shape.headSize, look.body, CFrame.new(shape.head)))
+	else
+		body = skin(blob("Body", shape.bodySize, look.body, CFrame.new(shape.body)))
+		head = skin(blob("Head", shape.headSize, look.body, CFrame.new(shape.head)))
+	end
+	model.PrimaryPart = body
+	local top = shape.head.Y + headRadius.Y
+
+	if look.belly then
+		local bodyFront = shape.body.Z - shape.bodySize.Z / 2
+		blob(
+			"Belly",
+			Vector3.new(shape.bodySize.X * 0.66, shape.bodySize.Y * 0.7, 0.2),
+			look.belly,
+			CFrame.new(0, shape.body.Y - 0.02, bodyFront + 0.1)
+		)
+	end
+
+	-- ===== Cara =====
+	local eyeSize = if plan == "bird" then Vector3.new(0.2, 0.24, 0.08) else Vector3.new(0.17, 0.22, 0.08)
 	for _, side in { -1, 1 } do
-		if look.eyes then
-			neon(add("Eye", Enum.PartType.Ball, Vector3.one * 0.24, look.eyes, CFrame.new(side * 0.2, 0.14, -0.42)))
+		local x = side * shape.eyeX
+		if plan == "frog" then
+			-- Ojos saltones encima de la cabeza.
+			local bulb = CFrame.new(shape.head + Vector3.new(x, headRadius.Y * 0.75, -0.18))
+			blob("EyeBulb", Vector3.one * 0.34, look.body, bulb)
+			blob("Sclera", Vector3.new(0.26, 0.26, 0.12), WHITE, bulb * CFrame.new(0, 0.02, -0.14))
+			blob("Pupil", Vector3.new(0.15, 0.18, 0.08), BLACK, bulb * CFrame.new(0, 0.02, -0.19))
+			neon(blob("Shine", Vector3.one * 0.06, WHITE, bulb * CFrame.new(-0.03, 0.07, -0.23)))
 		else
-			add("Eye", Enum.PartType.Ball, Vector3.one * 0.28, WHITE, CFrame.new(side * 0.2, 0.12, -0.4))
-			add("Pupil", Enum.PartType.Ball, Vector3.one * 0.16, BLACK, CFrame.new(side * 0.2, 0.12, -0.5))
-			neon(add("Shine", Enum.PartType.Ball, Vector3.one * 0.06, WHITE, CFrame.new(side * 0.17, 0.17, -0.57)))
+			local at = onHead(x, shape.eyeY, 0)
+			if look.extra == "owl" then
+				-- Disco de la cara del búho alrededor de cada ojo.
+				blob("FaceDisc", Vector3.new(0.36, 0.38, 0.06), look.belly or WHITE, onHead(x, shape.eyeY, -0.01))
+			end
+			if look.eyes then
+				local eye = neon(blob("Eye", eyeSize * 1.05, look.eyes, at))
+				eye.Transparency = 0.05
+				local pupil = Vector3.new(eyeSize.X * 0.45, eyeSize.Y * 0.62, 0.06)
+				blob("Pupil", pupil, BLACK, at * CFrame.new(0, 0, -0.03))
+			elseif plan == "rock" then
+				neon(piece("Eye", Enum.PartType.Block, Vector3.new(0.2, 0.09, 0.04), glow, at))
+			else
+				blob("Eye", eyeSize, BLACK, at)
+			end
+			if plan ~= "rock" then
+				local shine = at * CFrame.new(-side * 0.03, 0.05, -0.04)
+				neon(blob("Shine", Vector3.one * 0.065, WHITE, shine))
+				neon(blob("Shine", Vector3.one * 0.032, WHITE, at * CFrame.new(side * 0.035, -0.05, -0.04)))
+			end
+		end
+		-- Mejillas sonrosadas (menos en la roca y el árbol).
+		if plan ~= "rock" and plan ~= "tree" then
+			local cheekY = if plan == "frog" then -0.02 else shape.eyeY - 0.14
+			local cheek = blob(
+				"Cheek",
+				Vector3.new(0.15, 0.08, 0.03),
+				BLUSH,
+				onHead(side * (shape.eyeX + 0.11), cheekY, 0)
+			)
+			cheek.Transparency = 0.2
 		end
 	end
-	-- Hocico.
-	add("Snout", Enum.PartType.Ball, Vector3.new(0.3, 0.22, 0.3), look.accent, CFrame.new(0, -0.08, -0.46))
-	-- Patitas.
-	for _, side in { -1, 1 } do
-		add("Foot", Enum.PartType.Ball, Vector3.new(0.26, 0.18, 0.3), look.body, CFrame.new(side * 0.24, -0.48, -0.08))
+
+	-- Hocico, pico o boca según el plan.
+	if plan == "quad" then
+		local muzzle = onHead(0, -0.12, -0.02)
+		blob("Muzzle", Vector3.new(0.36, 0.24, 0.18), look.accent, muzzle)
+		blob("Nose", Vector3.new(0.12, 0.08, 0.06), BLACK, muzzle * CFrame.new(0, 0.05, -0.09))
+		neon(blob("NoseShine", Vector3.one * 0.03, WHITE, muzzle * CFrame.new(-0.02, 0.07, -0.12)))
+	elseif plan == "bird" then
+		local beak = onHead(0, -0.08, 0.02)
+		blob("Beak", Vector3.new(0.14, 0.12, 0.2), look.accent, beak)
+	elseif plan == "dragon" or plan == "lizard" then
+		local snout = onHead(0, -0.14, -0.06)
+		skin(blob("Snout", Vector3.new(0.46, 0.28, 0.34), look.body, snout))
+		for _, side in { -1, 1 } do
+			blob("Nostril", Vector3.new(0.05, 0.04, 0.03), BLACK, snout * CFrame.new(side * 0.08, 0.04, -0.17))
+		end
+		blob("Smile", Vector3.new(0.22, 0.03, 0.03), BLACK, snout * CFrame.new(0, -0.07, -0.15))
+	elseif plan == "frog" then
+		blob("Smile", Vector3.new(0.5, 0.04, 0.04), BLACK, onHead(0, -0.12, 0))
+	elseif plan == "bug" or plan == "tree" then
+		blob("Smile", Vector3.new(0.12, 0.03, 0.03), BLACK, onHead(0, -0.13, 0))
 	end
 
-	-- Orejas.
+	-- ===== Patas =====
+	local feetY = shape.body.Y - shape.bodySize.Y / 2 + 0.03
+	local bodyFront = shape.body.Z - shape.bodySize.Z / 2
+	local bodyBack = shape.body.Z + shape.bodySize.Z / 2
+	if plan == "quad" or plan == "dragon" or plan == "lizard" then
+		local spread = shape.bodySize.X / 2 - 0.08
+		for _, side in { -1, 1 } do
+			for _, z in { bodyFront + 0.16, bodyBack - 0.18 } do
+				local pawCf = CFrame.new(side * spread, feetY, z)
+				local paw = skin(blob("Paw", Vector3.new(0.22, 0.16, 0.26), look.body, pawCf))
+				paw.Color = look.body:Lerp(BLACK, 0.12)
+				if plan ~= "quad" then
+					for c = -1, 1 do
+						blob(
+							"Claw",
+							Vector3.new(0.04, 0.04, 0.06),
+							WHITE,
+							CFrame.new(side * spread + c * 0.06, feetY - 0.02, z - 0.13)
+						)
+					end
+				end
+			end
+		end
+	elseif plan == "bird" then
+		for _, side in { -1, 1 } do
+			blob("Foot", Vector3.new(0.2, 0.08, 0.22), look.accent, CFrame.new(side * 0.16, feetY - 0.02, -0.02))
+		end
+	elseif plan == "frog" then
+		for _, side in { -1, 1 } do
+			local front = CFrame.new(side * 0.36, feetY, bodyFront + 0.12)
+			local back = CFrame.new(side * 0.4, feetY + 0.12, bodyBack - 0.2)
+			skin(blob("Foot", Vector3.new(0.34, 0.12, 0.36), look.body, front))
+			skin(blob("Leg", Vector3.new(0.3, 0.3, 0.42), look.body, back))
+		end
+	elseif plan == "tree" then
+		for i = 0, 3 do
+			local angle = math.rad(45 + i * 90)
+			local root = piece(
+				"Root",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.42, 0.13, 0.13),
+				look.body:Lerp(BLACK, 0.2),
+				CFrame.new(math.cos(angle) * 0.3, feetY + 0.02, math.sin(angle) * 0.3)
+					* CFrame.Angles(0, -angle, math.rad(-25))
+			)
+			root.Material = Enum.Material.Wood
+		end
+		-- Brazos de rama.
+		for _, side in { -1, 1 } do
+			local arm = piece(
+				"Branch",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.42, 0.12, 0.12),
+				look.body,
+				CFrame.new(side * 0.42, shape.body.Y + 0.05, 0) * CFrame.Angles(0, 0, math.rad(side * 30))
+			)
+			arm.Material = Enum.Material.Wood
+			neon(blob("Bud", Vector3.one * 0.12, look.accent, CFrame.new(side * 0.6, shape.body.Y + 0.17, 0)))
+		end
+	elseif plan == "rock" then
+		for _, side in { -1, 1 } do
+			skin(
+				piece(
+					"Arm",
+					Enum.PartType.Block,
+					Vector3.new(0.3, 0.66, 0.36),
+					look.body,
+					CFrame.new(side * 0.66, shape.body.Y - 0.06, -0.02) * CFrame.Angles(0, 0, math.rad(side * 8))
+				)
+			)
+			skin(
+				piece(
+					"Fist",
+					Enum.PartType.Block,
+					Vector3.new(0.36, 0.3, 0.4),
+					look.body:Lerp(BLACK, 0.15),
+					CFrame.new(side * 0.7, shape.body.Y - 0.42, -0.04)
+				)
+			)
+			skin(
+				piece(
+					"Leg",
+					Enum.PartType.Block,
+					Vector3.new(0.34, 0.24, 0.38),
+					look.body:Lerp(BLACK, 0.15),
+					CFrame.new(side * 0.26, feetY - 0.06, 0.04)
+				)
+			)
+			-- Roca en el hombro.
+			skin(
+				piece(
+					"Boulder",
+					Enum.PartType.Block,
+					Vector3.new(0.26, 0.2, 0.26),
+					look.body:Lerp(WHITE, 0.08),
+					CFrame.new(side * 0.6, shape.body.Y + 0.38, 0.04)
+						* CFrame.Angles(math.rad(20), math.rad(35), math.rad(side * 15))
+				)
+			)
+		end
+	end
+
+	-- ===== Orejas, cuernos y antenas =====
 	local ears = look.ears
 	for _, side in { -1, 1 } do
 		if ears == "pointy" then
-			add(
-				"Ear",
-				Enum.PartType.Wedge,
-				Vector3.new(0.14, 0.38, 0.24),
-				look.body:Lerp(BLACK, 0.2),
-				CFrame.new(side * 0.26, 0.52, 0) * CFrame.Angles(0, math.rad(90), math.rad(side * 15))
-			)
+			local base = CFrame.new(shape.head + Vector3.new(side * 0.27, headRadius.Y * 0.78, 0.04))
+				* CFrame.Angles(0, 0, math.rad(-side * 16))
+			local height = if plan == "bird" then 0.26 else 0.36
+			triangle("Ear", base * CFrame.new(0, height / 2, 0), 0.3, height, 0.1, look.body:Lerp(BLACK, 0.08))
+			if plan ~= "bird" then
+				triangle(
+					"InnerEar",
+					base * CFrame.new(0, height / 2 - 0.04, -0.05),
+					0.18,
+					height * 0.7,
+					0.04,
+					INNER_EAR
+				)
+			end
 		elseif ears == "long" then
-			add(
-				"Ear",
-				Enum.PartType.Block,
-				Vector3.new(0.16, 0.42, 0.12),
-				look.accent,
-				CFrame.new(side * 0.42, 0.1, 0) * CFrame.Angles(0, 0, math.rad(side * 25))
+			skin(
+				blob(
+					"Ear",
+					Vector3.new(0.2, 0.46, 0.12),
+					look.body:Lerp(BLACK, 0.22),
+					CFrame.new(shape.head + Vector3.new(side * 0.48, 0.02, 0.02))
+						* CFrame.Angles(0, 0, math.rad(side * 18))
+				)
 			)
-		elseif ears == "round" then
-			add("Ear", Enum.PartType.Ball, Vector3.one * 0.26, look.body, CFrame.new(side * 0.3, 0.46, 0))
-		elseif ears == "frog" then
-			-- Ojos saltones de rana encima de la cabeza.
-			add("FrogEye", Enum.PartType.Ball, Vector3.one * 0.3, look.body, CFrame.new(side * 0.22, 0.46, -0.16))
-			add("FrogPupil", Enum.PartType.Ball, Vector3.one * 0.16, BLACK, CFrame.new(side * 0.22, 0.5, -0.3))
 		elseif ears == "antlers" then
-			local base = CFrame.new(side * 0.2, 0.5, 0.02) * CFrame.Angles(0, 0, math.rad(side * -20))
-			add("Antler", Enum.PartType.Block, Vector3.new(0.08, 0.5, 0.08), look.accent, base * CFrame.new(0, 0.2, 0))
-			add(
+			local base = CFrame.new(shape.head + Vector3.new(side * 0.2, headRadius.Y * 0.85, 0.04))
+				* CFrame.Angles(0, 0, math.rad(side * -22))
+			local antlerColor = Color3.fromRGB(235, 215, 175)
+			piece(
 				"Antler",
-				Enum.PartType.Block,
-				Vector3.new(0.07, 0.28, 0.07),
-				look.accent,
-				base * CFrame.new(side * 0.1, 0.35, 0) * CFrame.Angles(0, 0, math.rad(side * -50))
+				Enum.PartType.Cylinder,
+				Vector3.new(0.46, 0.07, 0.07),
+				antlerColor,
+				base * CFrame.new(0, 0.22, 0) * CFrame.Angles(0, 0, math.rad(90))
+			)
+			for i, height in { 0.16, 0.32 } do
+				piece(
+					"Tine",
+					Enum.PartType.Cylinder,
+					Vector3.new(0.22 - i * 0.03, 0.055, 0.055),
+					antlerColor,
+					base * CFrame.new(side * 0.08, height + 0.06, 0) * CFrame.Angles(0, 0, math.rad(90 + side * -50))
+				)
+			end
+			skin(
+				blob(
+					"Ear",
+					Vector3.new(0.26, 0.14, 0.1),
+					look.body,
+					CFrame.new(shape.head + Vector3.new(side * 0.46, 0.16, 0.02))
+						* CFrame.Angles(0, 0, math.rad(side * -25))
+				)
 			)
 		end
-	end
-	if look.horns then
-		for _, side in { -1, 1 } do
-			local horn = add(
+		if look.horns then
+			local horn = shape.head + Vector3.new(side * 0.2, headRadius.Y * 0.8, 0.12)
+			local hornColor = look.accent:Lerp(WHITE, 0.3)
+			triangle(
 				"Horn",
-				Enum.PartType.Wedge,
-				Vector3.new(0.12, 0.42, 0.2),
-				look.accent,
-				CFrame.new(side * 0.2, 0.56, 0.06) * CFrame.Angles(math.rad(-20), math.rad(90), math.rad(side * 10))
+				CFrame.new(horn) * CFrame.Angles(math.rad(-30), 0, math.rad(-side * 12)) * CFrame.new(0, 0.18, 0),
+				0.16,
+				0.4,
+				0.14,
+				hornColor
 			)
-			horn.Material = Enum.Material.Foil
+		end
+		if plan == "bug" then
+			local stalk = CFrame.new(shape.head + Vector3.new(side * 0.12, headRadius.Y * 0.8, 0))
+				* CFrame.Angles(math.rad(-20), 0, math.rad(-side * 20))
+			piece(
+				"Antenna",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.4, 0.03, 0.03),
+				BLACK,
+				stalk * CFrame.new(0, 0.2, 0) * CFrame.Angles(0, 0, math.rad(90))
+			)
+			neon(blob("AntennaTip", Vector3.one * 0.09, look.accent, stalk * CFrame.new(0, 0.41, 0)))
 		end
 	end
 
-	-- Alas.
+	-- ===== Alas =====
 	local wings = look.wings
 	if wings then
 		for _, side in { -1, 1 } do
-			local base = CFrame.new(side * 0.55, 0.15, 0.12) * CFrame.Angles(0, 0, math.rad(side * 28))
 			if wings == "butterfly" then
-				for i, size in { Vector3.new(0.9, 0.05, 0.7), Vector3.new(0.6, 0.05, 0.5) } do
-					local w = add(
-						"Wing",
-						Enum.PartType.Ball,
-						size,
-						if i == 1 then look.accent else Color3.fromRGB(120, 200, 255),
-						base * CFrame.new(side * 0.2, if i == 1 then 0.12 else -0.2, if i == 1 then 0 else 0.2)
-					)
-					w.Material = Enum.Material.Neon
-					w.Transparency = 0.25
+				local base = CFrame.new(side * 0.16, 0.12, 0.3) * CFrame.Angles(0, math.rad(side * 25), 0)
+				local parts = {
+					{ size = Vector3.new(0.85, 0.8, 0.04), offset = Vector3.new(side * 0.42, 0.28, 0) },
+					{ size = Vector3.new(0.6, 0.55, 0.04), offset = Vector3.new(side * 0.32, -0.3, 0.02) },
+				}
+				for i, info in parts do
+					local tilt = side * (if i == 1 then -20 else 25)
+					local wingCf = base * CFrame.new(info.offset) * CFrame.Angles(0, 0, math.rad(tilt))
+					local edge = blob("WingEdge", info.size + Vector3.new(0.08, 0.08, -0.01), look.body, wingCf)
+					edge.CFrame = edge.CFrame * CFrame.new(0, 0, 0.01 * s)
+					local color = if i == 1 then look.accent else Color3.fromRGB(130, 210, 255)
+					local wing = neon(blob("Wing", info.size, color, wingCf))
+					wing.Transparency = 0.12
+					local spotCf = wingCf * CFrame.new(side * 0.1, 0.06, -0.01)
+					neon(blob("WingSpot", Vector3.new(0.18, 0.18, 0.05), WHITE, spotCf))
 				end
+			elseif wings == "dragon" then
+				local root = CFrame.new(side * 0.3, shape.body.Y + 0.24, shape.body.Z + 0.12)
+					* CFrame.Angles(0, math.rad(side * 20), math.rad(-side * 50))
+				local membrane = look.accent:Lerp(look.body, 0.35)
+				triangle("Wing", root * CFrame.new(0, 0.34, 0), 0.62, 0.68, 0.04, membrane)
+				piece(
+					"WingBone",
+					Enum.PartType.Cylinder,
+					Vector3.new(0.72, 0.07, 0.07),
+					look.body:Lerp(BLACK, 0.25),
+					root * CFrame.new(side * 0.08, 0.34, 0) * CFrame.Angles(0, 0, math.rad(90 + side * 24))
+				)
 			else
-				local color = if wings == "feather" then look.accent elseif wings == "flame" then glow else look.accent
-				local w = add("Wing", Enum.PartType.Wedge, Vector3.new(0.08, 0.5, 0.75), color, base)
-				if wings == "flame" then
-					w.Material = Enum.Material.Neon
-					w.Transparency = 0.15
-				elseif wings == "dragon" then
-					w.Material = Enum.Material.Fabric
+				-- Plumas (búho) o llamas (fénix): tres capas que se abren un poco.
+				for i = 1, 3 do
+					local color = if wings == "flame"
+						then glow:Lerp(look.accent, (i - 1) / 2)
+						else look.body:Lerp(look.accent, (i - 1) * 0.15)
+					local feather = blob(
+						"Wing",
+						Vector3.new(0.12, 0.5 - i * 0.08, 0.36 - i * 0.04),
+						color,
+						CFrame.new(side * (0.42 + i * 0.03), shape.body.Y + 0.08 - i * 0.07, shape.body.Z + i * 0.06)
+							* CFrame.Angles(0, 0, math.rad(side * (18 + i * 14)))
+					)
+					if wings == "flame" then
+						neon(feather).Transparency = 0.1
+					else
+						skin(feather)
+						feather.Color = color
+					end
 				end
 			end
 		end
 	end
 
-	-- Cola.
-	if look.tail then
-		local tail = add(
-			"Tail",
-			Enum.PartType.Ball,
-			if look.tail == "fluffy" then Vector3.new(0.34, 0.34, 0.6) else Vector3.new(0.14, 0.14, 0.55),
-			if look.tail == "flame" then glow elseif look.tail == "fluffy" then look.belly or look.accent else look.body,
-			CFrame.new(0, -0.1, 0.55) * CFrame.Angles(math.rad(-30), 0, 0)
-		)
-		if look.tail == "flame" then
-			tail.Material = Enum.Material.Neon
+	-- ===== Cola =====
+	local tail = look.tail
+	if tail == "fluffy" then
+		local base = CFrame.new(0, shape.body.Y + 0.02, bodyBack - 0.02) * CFrame.Angles(math.rad(50), 0, 0)
+		skin(blob("Tail", Vector3.new(0.34, 0.6, 0.34), look.body, base * CFrame.new(0, 0.26, 0)))
+		blob("TailTip", Vector3.new(0.26, 0.24, 0.26), look.belly or WHITE, base * CFrame.new(0, 0.52, 0))
+	elseif tail == "thin" or tail == "flame" then
+		local count = if plan == "quad" then 3 else 5
+		for i = 1, count do
+			local t = i / count
+			local radius = (if plan == "quad" then 0.13 else 0.2) * (1 - t * 0.55)
+			local position = Vector3.new(0, shape.body.Y - 0.08 + t * t * 0.4, bodyBack - 0.06 + t * 0.42)
+			local color = if tail == "flame" then look.body:Lerp(glow, t) else look.body
+			local segment = blob("Tail", Vector3.one * radius * 2, color, CFrame.new(position))
+			if tail == "flame" and i > 1 then
+				neon(segment)
+			else
+				skin(segment)
+				segment.Color = color
+			end
+			if i == count and plan ~= "quad" then
+				if tail == "flame" then
+					emitter(segment, {
+						Name = "TailFire",
+						Texture = "rbxasset://textures/particles/fire_main.dds",
+						Color = ColorSequence.new(glow, look.accent),
+						Size = NumberSequence.new(0.5, 0),
+						Rate = 10,
+						Lifetime = NumberRange.new(0.3, 0.6),
+						Speed = NumberRange.new(0.5, 1.5),
+						Acceleration = Vector3.new(0, 3, 0),
+					})
+				else
+					triangle(
+						"TailTip",
+						CFrame.new(position + Vector3.new(0, 0.04, 0.08)) * CFrame.Angles(math.rad(70), 0, 0),
+						0.26,
+						0.22,
+						0.04,
+						look.accent
+					)
+				end
+			end
 		end
 	end
 
-	-- Detalles de cada una.
-	local extra = look.extra
-	if extra == "moon" then
-		neon(
-			add(
-				"Moon",
-				Enum.PartType.Cylinder,
-				Vector3.new(0.04, 0.2, 0.2),
-				look.accent,
-				CFrame.new(0, 0.32, -0.38) * CFrame.Angles(0, math.rad(90), 0)
-			)
-		)
-	elseif extra == "leaves" then
+	-- Púas en la espalda de los dragones.
+	if plan == "dragon" or plan == "lizard" then
 		for i = 0, 2 do
-			local angle = math.rad(-40 + i * 40)
-			add(
-				"Leaf",
-				Enum.PartType.Ball,
-				Vector3.new(0.22, 0.06, 0.14),
-				Color3.fromRGB(90, 190, 80):Lerp(look.accent, i / 2),
-				CFrame.new(math.sin(angle) * 0.28, 0.42, math.cos(angle) * 0.1 + 0.05)
-					* CFrame.Angles(0, angle, math.rad(20))
+			local z = shape.head.Z + headRadius.Z * 0.6 + i * 0.22
+			local y = if i == 0 then top - 0.12 else shape.body.Y + shape.bodySize.Y / 2 - 0.02 - (i - 1) * 0.06
+			triangle(
+				"Spike",
+				CFrame.new(0, y + 0.08, z) * CFrame.Angles(0, math.rad(90), math.rad(-15)),
+				0.22,
+				0.18,
+				0.06,
+				look.accent
 			)
 		end
+	end
+
+	-- ===== Detalles de cada una =====
+	local extra = look.extra
+	if extra == "moon" then
+		local forehead = onHead(0, 0.26, 0)
+		neon(
+			piece(
+				"Moon",
+				Enum.PartType.Cylinder,
+				Vector3.new(0.03, 0.2, 0.2),
+				look.eyes or look.accent,
+				forehead * CFrame.Angles(0, math.rad(90), 0)
+			)
+		)
+		piece(
+			"MoonShadow",
+			Enum.PartType.Cylinder,
+			Vector3.new(0.03, 0.17, 0.17),
+			look.body,
+			forehead * CFrame.new(0.05, 0.03, -0.01) * CFrame.Angles(0, math.rad(90), 0)
+		)
+	elseif extra == "leaves" then
+		for _, side in { -1, 1 } do
+			for i = 0, 1 do
+				local leaf = blob(
+					"Leaf",
+					Vector3.new(0.18, 0.06, 0.12),
+					Color3.fromRGB(110, 200, 90):Lerp(Color3.fromRGB(255, 170, 60), i * 0.5),
+					CFrame.new(shape.head + Vector3.new(side * (0.36 + i * 0.08), headRadius.Y + 0.34 + i * 0.1, 0.04))
+						* CFrame.Angles(0, 0, math.rad(side * 30))
+				)
+				leaf.Material = Enum.Material.SmoothPlastic
+			end
+		end
 	elseif extra == "crown" then
-		for i = 0, 6 do
-			local angle = i / 7 * math.pi * 2
-			local leaf = add(
+		for i = 0, 7 do
+			local angle = i / 8 * math.pi * 2
+			local leaf = blob(
 				"CrownLeaf",
-				Enum.PartType.Ball,
-				Vector3.new(0.36, 0.2, 0.36),
-				look.accent:Lerp(Color3.fromRGB(40, 140, 60), (i % 2) * 0.5),
-				CFrame.new(math.cos(angle) * 0.3, 0.5 + (i % 2) * 0.08, math.sin(angle) * 0.3)
+				Vector3.new(0.44, 0.3, 0.44),
+				look.accent:Lerp(Color3.fromRGB(40, 140, 60), (i % 3) * 0.3),
+				CFrame.new(math.cos(angle) * 0.32, top + 0.02 + (i % 2) * 0.1, math.sin(angle) * 0.3 + 0.04)
 			)
 			leaf.Material = Enum.Material.LeafyGrass
 		end
-		neon(
-			add(
-				"Blossom",
-				Enum.PartType.Ball,
-				Vector3.one * 0.16,
-				Color3.fromRGB(255, 160, 220),
-				CFrame.new(0.12, 0.66, -0.1)
-			)
-		)
-	elseif extra == "lava" then
-		-- Vetas de lava por el cuerpo.
-		for i = 0, 4 do
-			local angle = math.rad(i * 72 + 20)
+		blob("CrownTop", Vector3.new(0.5, 0.36, 0.5), look.accent, CFrame.new(0, top + 0.2, 0.04)).Material =
+			Enum.Material.LeafyGrass
+		for i = 0, 2 do
+			local angle = i / 3 * math.pi * 2 + 0.4
 			neon(
-				add(
+				blob(
+					"Blossom",
+					Vector3.one * 0.12,
+					Color3.fromRGB(255, 160, 220),
+					CFrame.new(math.cos(angle) * 0.36, top + 0.16, math.sin(angle) * 0.34 - 0.04)
+				)
+			)
+		end
+	elseif extra == "lava" then
+		-- Grietas de lava por cabeza y cuerpo.
+		for i = 0, 5 do
+			local onBody = i >= 3
+			local angle = math.rad(i * 61 + 25)
+			local center = if onBody then shape.body else shape.head
+			local radius = (if onBody then shape.bodySize else shape.headSize) / 2
+			local x = math.cos(angle) * radius.X * 0.98
+			local z = math.sin(angle) * radius.Z * 0.98
+			local position = center + Vector3.new(x, math.sin(i * 1.7) * radius.Y * 0.4, z)
+			if position.Z < center.Z - radius.Z * 0.6 then
+				position += Vector3.new(0, 0, radius.Z * 0.5) -- no tapar la cara
+			end
+			neon(
+				blob(
 					"LavaVein",
-					Enum.PartType.Block,
-					Vector3.new(0.05, 0.42, 0.05),
+					Vector3.new(0.05, 0.3, 0.05),
 					look.accent,
-					CFrame.new(math.cos(angle) * 0.47, 0, math.sin(angle) * 0.47)
-						* CFrame.Angles(0, -angle, math.rad(20))
+					CFrame.lookAt(position, center) * CFrame.Angles(0, 0, math.rad(i * 35))
 				)
 			)
 		end
 	elseif extra == "crest" then
 		for i = 0, 2 do
 			neon(
-				add(
+				blob(
 					"Crest",
-					Enum.PartType.Wedge,
-					Vector3.new(0.08, 0.3 - i * 0.06, 0.18),
+					Vector3.new(0.1, 0.42 - i * 0.08, 0.16),
 					look.accent:Lerp(glow, i / 2),
-					CFrame.new(0, 0.52 - i * 0.05, 0.02 + i * 0.12) * CFrame.Angles(math.rad(-20 - i * 10), 0, 0)
+					CFrame.new(0, top + 0.12 - i * 0.04, shape.head.Z + 0.04 + i * 0.14)
+						* CFrame.Angles(math.rad(-25 - i * 12), 0, 0)
 				)
 			)
 		end
 	elseif extra == "heads" then
-		-- Dos cabezas más pequeñas a los lados.
+		-- Dos cabezas más pequeñas con su cuello, a los lados.
 		for _, side in { -1, 1 } do
-			local head = CFrame.new(side * 0.52, 0.42, -0.12)
-			add("Head", Enum.PartType.Ball, Vector3.one * 0.42, look.body, head).Material = look.material
-				or Enum.Material.SmoothPlastic
-			neon(
-				add(
-					"HeadEye",
-					Enum.PartType.Ball,
-					Vector3.one * 0.09,
-					look.eyes or WHITE,
-					head * CFrame.new(side * 0.04, 0.05, -0.18)
+			for i = 1, 2 do
+				skin(
+					blob(
+						"Neck",
+						Vector3.one * (0.24 - i * 0.02),
+						look.body,
+						CFrame.new(side * (0.32 + i * 0.1), shape.body.Y + 0.24 + i * 0.12, shape.body.Z - 0.08)
+					)
 				)
+			end
+			local sideHead = CFrame.new(side * 0.6, shape.body.Y + 0.6, shape.body.Z - 0.18)
+			skin(blob("SideHead", Vector3.new(0.4, 0.34, 0.42), look.body, sideHead))
+			skin(blob("SideSnout", Vector3.new(0.24, 0.16, 0.2), look.body, sideHead * CFrame.new(0, -0.06, -0.22)))
+			for _, eyeSide in { -1, 1 } do
+				neon(
+					blob(
+						"SideEye",
+						Vector3.new(0.08, 0.1, 0.04),
+						look.eyes or WHITE,
+						sideHead * CFrame.new(eyeSide * 0.09, 0.06, -0.19)
+					)
+				)
+			end
+			triangle(
+				"SideHorn",
+				sideHead * CFrame.new(side * 0.08, 0.2, 0.06) * CFrame.Angles(math.rad(-30), 0, 0),
+				0.1,
+				0.22,
+				0.08,
+				look.accent
 			)
 		end
 	end
@@ -462,16 +939,17 @@ function PetModels.pet(kindId: string): Model?
 	if tier >= 5 then
 		-- Halo: anillo de piezas de neón sobre la cabeza.
 		local haloColor = if tier >= 6 then glow else Color3.fromRGB(255, 220, 90)
-		local segments = 12
+		local haloY = top + (if extra == "crown" or extra == "crest" or look.horns then 0.5 else 0.3)
+		local segments = 14
 		for i = 0, segments - 1 do
 			local angle = i / segments * math.pi * 2
 			neon(
-				add(
+				piece(
 					"Halo",
 					Enum.PartType.Block,
-					Vector3.new(0.18, 0.05, 0.07),
+					Vector3.new(0.16, 0.05, 0.06),
 					haloColor,
-					CFrame.new(math.cos(angle) * 0.3, 0.85, math.sin(angle) * 0.3)
+					CFrame.new(math.cos(angle) * 0.3, haloY, shape.head.Z + math.sin(angle) * 0.3)
 						* CFrame.Angles(0, -angle + math.pi / 2, 0)
 				)
 			)
@@ -479,18 +957,18 @@ function PetModels.pet(kindId: string): Model?
 	end
 	if tier >= 6 then
 		-- Escudo de energía y gemas en órbita.
-		local shield = add("Shield", Enum.PartType.Ball, Vector3.one * 1.35, glow, CFrame.new())
+		local shield = blob("Shield", Vector3.one * 1.9, glow, CFrame.new(0, 0, 0.05))
 		shield.Material = Enum.Material.ForceField
 		shield.Transparency = 0.1
 		for i = 0, 2 do
 			local angle = i / 3 * math.pi * 2
 			local gem = neon(
-				add(
-					"Gem",
+				piece(
+					"OrbitGem",
 					Enum.PartType.Block,
 					Vector3.one * 0.16,
 					if i == 1 then Color3.fromRGB(120, 220, 255) else glow,
-					CFrame.new(math.cos(angle) * 0.9, 0.2, math.sin(angle) * 0.9)
+					CFrame.new(math.cos(angle) * 1.05, 0.1, math.sin(angle) * 1.05)
 						* CFrame.Angles(math.rad(45), 0, math.rad(45))
 				)
 			)
@@ -508,6 +986,10 @@ function PetModels.pet(kindId: string): Model?
 			Acceleration = Vector3.new(0, 4, 0),
 			SpreadAngle = Vector2.new(40, 40),
 		})
+	end
+	if look.material == Enum.Material.Basalt and tier >= 3 then
+		-- Las de piedra brillan un poco por dentro (si no, en sitios oscuros son solo una sombra).
+		light(head, glow, 4, 0.5)
 	end
 
 	-- Estallido al aparecer (PetWorld lo dispara cuando ya está colocada).
