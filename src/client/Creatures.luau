@@ -101,7 +101,8 @@ function Creatures.build(kindId: string): Model?
 		return nil
 	end
 	model.Name = kindId
-	model:ScaleTo(species.size / math.max(body.Size.X, body.Size.Y, body.Size.Z))
+	-- ScaleTo es absoluto y los modelos ya vienen con su propia escala.
+	model:ScaleTo(model:GetScale() * species.size / math.max(body.Size.X, body.Size.Y, body.Size.Z))
 	model:PivotTo(CFrame.new())
 	local kept = 0
 	for _, d in model:GetDescendants() do
