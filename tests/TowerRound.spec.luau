@@ -301,4 +301,71 @@ describe("TowerRound: Arpón y Gancho", function()
 	end)
 end)
 
+describe("TowerRound: modificadores y eliminaciones", function()
+	it("cada modificador es válido y sus objetos existen", function()
+		local seen: { [string]: boolean } = {}
+		for _, modifier in TowerRound.MODIFIERS do
+			expect(seen[modifier.id]).toBe(nil)
+			seen[modifier.id] = true
+			expect(modifier.weight > 0).toBe(true)
+			expect(modifier.itemSpeed > 0 and modifier.itemSpeed <= 1).toBe(true)
+			expect(modifier.reward >= 1 and modifier.reward <= 2).toBe(true)
+			for _, id in modifier.startItems do
+				expect(TowerRound.item(id) ~= nil).toBe(true)
+			end
+			for id, weight in modifier.weights do
+				expect(TowerRound.item(id) ~= nil).toBe(true)
+				expect(weight >= 0).toBe(true)
+			end
+			-- Siempre tiene que poder salir Bloques: sin ellos no se sale de la torre.
+			expect(TowerRound.rollItemWith(modifier.weights, 0).id).toBe("bloques")
+		end
+		expect(TowerRound.modifier("lluvia") ~= nil).toBe(true)
+		expect(TowerRound.modifier("no-existe")).toBe(nil)
+	end)
+
+	it("el modificador sale según su peso y la tirada nunca falla", function()
+		local counts: { [string]: number } = {}
+		for i = 1, 10000 do
+			local id = TowerRound.pickModifier((i - 0.5) / 10000).id
+			counts[id] = (counts[id] or 0) + 1
+		end
+		local total = 0
+		for _, modifier in TowerRound.MODIFIERS do
+			total += modifier.weight
+		end
+		for _, modifier in TowerRound.MODIFIERS do
+			expect(math.abs(counts[modifier.id] / 10000 - modifier.weight / total) < 0.002).toBe(true)
+		end
+		expect(TowerRound.pickModifier(1).id).toBe(TowerRound.MODIFIERS[#TowerRound.MODIFIERS].id)
+	end)
+
+	it("con pesos a 0 un objeto no sale nunca", function()
+		local pelea = TowerRound.modifier("pelea") :: TowerRound.Modifier
+		for i = 1, 2000 do
+			local id = TowerRound.rollItemWith(pelea.weights, (i - 0.5) / 2000).id
+			expect(id ~= "plataforma" and id ~= "escalera" and id ~= "gancho").toBe(true)
+		end
+		-- Sin cambios, igual que rollItem.
+		for i = 1, 200 do
+			local r = (i - 0.5) / 200
+			expect(TowerRound.rollItemWith({}, r).id).toBe(TowerRound.rollItem(r).id)
+		end
+	end)
+
+	it("la eliminación cuenta solo poco después del golpe y el bonus tiene tope", function()
+		expect(TowerRound.creditFor(nil, 10)).toBe(false)
+		expect(TowerRound.creditFor(10, 12)).toBe(true)
+		expect(TowerRound.creditFor(10, 10 + TowerRound.CREDIT_SECONDS)).toBe(true)
+		expect(TowerRound.creditFor(10, 10 + TowerRound.CREDIT_SECONDS + 0.1)).toBe(false)
+		expect(TowerRound.creditFor(10, 9)).toBe(false)
+		expect(TowerRound.killBonus(0)).toBe(1)
+		expect(TowerRound.killBonus(2)).toBe(1.5)
+		expect(TowerRound.killBonus(10)).toBe(1 + TowerRound.KILL_BONUS_MAX)
+		expect(TowerRound.killTitle(1)).toBe("¡Eliminación!")
+		expect(TowerRound.killTitle(2)).toBe("¡Doble eliminación!")
+		expect(TowerRound.killTitle(7)).toBe("¡IMPARABLE!")
+	end)
+end)
+
 return {}

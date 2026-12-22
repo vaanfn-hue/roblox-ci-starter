@@ -82,6 +82,9 @@ type Round = {
 	homes: { [Player]: Vector3 }, -- cima de la torre de cada uno (para la segunda vida)
 	safeUntil: { [Player]: number }, -- tras revivir, un momento sin lava
 	baseMove: { [Player]: BaseMove },
+	modifier: TowerRound.Modifier, -- modificador de esta ronda
+	lastHit: { [Player]: { by: Player, at: number } }, -- último golpe recibido (para las eliminaciones)
+	kills: { [Player]: number },
 }
 
 local TICK = 0.25
@@ -105,6 +108,7 @@ local resultsUntil = 0
 local lastQueueToggle: { [Player]: number } = {}
 local lastArenaId: string? = nil
 local started = false
+local feedCount = 0 -- número del último aviso de eliminación (el cliente lo usa para no repetirlo)
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
@@ -357,9 +361,35 @@ function RoundService.start(options: Options)
 		end
 	end
 
-	-- Multiplicador del premio por el poder "premio".
+	-- Multiplicador del premio: poder "premio", modificador de la ronda y eliminaciones conseguidas.
 	local function rewardBoost(r: Round, player: Player): number
-		return 1 + powersOf(r, player).reward
+		local kills = TowerRound.killBonus(r.kills[player] or 0)
+		return (1 + powersOf(r, player).reward) * r.modifier.reward * kills
+	end
+
+	-- Objeto al azar con los pesos del modificador de la ronda.
+	local function rollFor(r: Round): TowerRound.Item
+		return TowerRound.rollItemWith(r.modifier.weights, rng:NextNumber())
+	end
+
+	-- Si cae poco después de que otro le golpeara, la eliminación es de ese otro: se anuncia a todos.
+	local function creditElimination(r: Round, victim: Player)
+		local hit = r.lastHit[victim]
+		r.lastHit[victim] = nil
+		if hit == nil or not TowerRound.creditFor(hit.at, os.clock()) or r.entries[hit.by] == nil then
+			return
+		end
+		local attacker = hit.by
+		local kills = (r.kills[attacker] or 0) + 1
+		r.kills[attacker] = kills
+		feedCount += 1
+		setState("Feed", `{feedCount}|{attacker.UserId}|{attacker.DisplayName}|{victim.DisplayName}|{kills}`)
+		if r.alive[attacker] then
+			local bonus = math.floor((TowerRound.killBonus(kills) - 1) * 100 + 0.5)
+			local title = TowerRound.killTitle(kills)
+			options.notify(attacker, `💥 {title} Has tirado a {victim.DisplayName} · premio +{bonus} %`)
+		end
+		options.notify(victim, `💥 {attacker.DisplayName} te ha eliminado`)
 	end
 
 	local function eliminate(player: Player, reason: "cayo" | "salio")
@@ -377,6 +407,7 @@ function RoundService.start(options: Options)
 		r.guard:forget(player)
 		restoreMove(r, player)
 		if reason == "cayo" then
+			creditElimination(r, player)
 			player:SetAttribute("InTowerRound", false)
 			player:SetAttribute("NucleusProgress", nil)
 			player:SetAttribute("TowerPowers", nil)
@@ -479,7 +510,7 @@ function RoundService.start(options: Options)
 			id = roundCount,
 			started = #players,
 			startClock = os.clock(),
-			nextItemAt = DifficultyManager.itemSecondsAt(0),
+			nextItemAt = 0, -- se pone al elegir el modificador
 			levelIndex = 1,
 			alive = {},
 			entries = {},
@@ -496,7 +527,12 @@ function RoundService.start(options: Options)
 			homes = {},
 			safeUntil = {},
 			baseMove = {},
+			modifier = TowerRound.pickModifier(rng:NextNumber()),
+			lastHit = {},
+			kills = {},
 		}
+		r.nextItemAt = DifficultyManager.itemSecondsAt(0) * r.modifier.itemSpeed
+		setState("Modifier", r.modifier.id)
 		r.items = TowerItems.new(arena, {
 			isAlive = function(player)
 				return r.alive[player] == true
@@ -507,6 +543,11 @@ function RoundService.start(options: Options)
 			notify = options.notify,
 			knockback = function(player, velocity, seconds)
 				r.guard:push(player, velocity, seconds)
+			end,
+			hit = function(attacker, victim)
+				if r.alive[attacker] and r.alive[victim] then
+					r.lastHit[victim] = { by = attacker, at = os.clock() }
+				end
 			end,
 		})
 
@@ -591,6 +632,13 @@ function RoundService.start(options: Options)
 			r.guard:reset(players[index])
 			-- Para empezar, a todos les tocan bloques: sin ellos no se puede salir de la torre.
 			r.items:give(players[index], TowerRound.item("bloques") :: TowerRound.Item)
+			-- Los del modificador de la ronda.
+			for _, itemId in r.modifier.startItems do
+				local item = TowerRound.item(itemId)
+				if item then
+					r.items:give(players[index], item)
+				end
+			end
 			-- Y los objetos que dan sus mascotas.
 			for _, itemId in powersOf(r, players[index]).startItems do
 				local item = TowerRound.item(itemId)
@@ -603,6 +651,7 @@ function RoundService.start(options: Options)
 		print(`[RoundService] ronda {r.id} empieza con {#players} jugadores en la arena {arenaDef.name}`)
 		for _, player in players do
 			options.notify(player, `🏟️ Arena: {arenaDef.name} · {arenaDef.description}`)
+			options.notify(player, `{r.modifier.emoji} Ronda: {r.modifier.name} · {r.modifier.description}`)
 			local summary = PetPowers.summary(powersOf(r, player))
 			player:SetAttribute("TowerPowers", if summary ~= "" then summary else nil)
 			if summary ~= "" then
@@ -668,7 +717,7 @@ function RoundService.start(options: Options)
 					r.nucleus[player] = seconds
 					player:SetAttribute("NucleusProgress", seconds / TowerRound.NUCLEUS_SECONDS)
 					for _ = 1, earned do
-						r.items:give(player, TowerRound.rollItem(rng:NextNumber()))
+						r.items:give(player, rollFor(r))
 					end
 				elseif r.nucleus[player] then
 					r.nucleus[player] = nil
@@ -688,12 +737,12 @@ function RoundService.start(options: Options)
 		RoundService.roundTicked:fire(r.id, elapsed, levelIndex)
 
 		if elapsed >= r.nextItemAt then
-			r.nextItemAt += DifficultyManager.itemSecondsAt(elapsed)
+			r.nextItemAt += DifficultyManager.itemSecondsAt(elapsed) * r.modifier.itemSpeed
 			for player in r.alive do
-				r.items:give(player, TowerRound.rollItem(rng:NextNumber()))
+				r.items:give(player, rollFor(r))
 				-- Poder "suerte": a veces, un objeto más.
 				if PetPowers.luckyRoll(powersOf(r, player), rng:NextNumber()) then
-					r.items:give(player, TowerRound.rollItem(rng:NextNumber()))
+					r.items:give(player, rollFor(r))
 					options.notify(player, "🍀 ¡Tu mascota te trae un objeto extra!")
 				end
 			end

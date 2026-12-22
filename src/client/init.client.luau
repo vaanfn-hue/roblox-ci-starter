@@ -27,6 +27,7 @@ local Theme = require(script.Theme)
 local TowerClient = require(script.TowerClient)
 local TowerInventory = require(script.TowerInventory)
 local TowerPreview = require(script.TowerPreview)
+local TowerFeel = require(script.TowerFeel)
 local ZonesClient = require(script.ZonesClient)
 
 local player = Players.LocalPlayer
@@ -436,6 +437,7 @@ ZonesClient.start(gui)
 TowerClient.start(gui)
 TowerInventory.start(gui)
 TowerPreview.start()
+TowerFeel.start(gui)
 Announcer.start(gui)
 RoundResultsUI.start(gui)
 

@@ -529,4 +529,164 @@ function TowerRound.reward(incomePerSecond: number, won: boolean): number
 	return math.max(TowerRound.MIN_PLAY, math.floor(income * TowerRound.PLAY_SECONDS))
 end
 
+-- ===== Modificadores de ronda =====
+-- Cada ronda sale uno al azar y cambia las reglas un poco, para que no haya dos rondas iguales.
+--   itemSpeed: multiplica el tiempo entre objetos (0.5 = el doble de objetos)
+--   reward: multiplica el premio
+--   startItems: objetos extra al empezar
+--   weights: pesos de los objetos que cambian (los que no salen, igual que siempre; 0 = no sale)
+export type Modifier = {
+	id: string,
+	name: string,
+	emoji: string,
+	description: string,
+	weight: number,
+	itemSpeed: number,
+	reward: number,
+	startItems: { string },
+	weights: { [string]: number },
+}
+
+TowerRound.MODIFIERS = {
+	{
+		id = "clasica",
+		name = "Clásica",
+		emoji = "🏰",
+		description = "Las reglas de siempre",
+		weight = 30,
+		itemSpeed = 1,
+		reward = 1,
+		startItems = {},
+		weights = {},
+	},
+	{
+		id = "lluvia",
+		name = "Lluvia de objetos",
+		emoji = "🎁",
+		description = "Los objetos llegan el doble de rápido",
+		weight = 15,
+		itemSpeed = 0.5,
+		reward = 1,
+		startItems = {},
+		weights = {},
+	},
+	{
+		id = "pelea",
+		name = "Todos contra todos",
+		emoji = "👊",
+		description = "Solo salen objetos de pelea · premio +25 %",
+		weight = 15,
+		itemSpeed = 0.8,
+		reward = 1.25,
+		startItems = { "empujon" },
+		weights = { plataforma = 0, escalera = 0, gancho = 0, empujon = 30, arpon = 20, bomba = 15 },
+	},
+	{
+		id = "constructores",
+		name = "Constructores",
+		emoji = "🧱",
+		description = "Empiezas con Plataforma y Escalera, y salen más bloques",
+		weight = 15,
+		itemSpeed = 1,
+		reward = 1,
+		startItems = { "plataforma", "escalera" },
+		weights = { bloques = 45, plataforma = 20, escalera = 14 },
+	},
+	{
+		id = "ganchos",
+		name = "Locura de ganchos",
+		emoji = "🪝",
+		description = "Todos empiezan con Arpón y Gancho, y salen muchos más",
+		weight = 12,
+		itemSpeed = 1,
+		reward = 1,
+		startItems = { "arpon", "gancho" },
+		weights = { arpon = 20, gancho = 20 },
+	},
+	{
+		id = "doble",
+		name = "Premio doble",
+		emoji = "💰",
+		description = "El premio de esta ronda vale el doble",
+		weight = 8,
+		itemSpeed = 1,
+		reward = 2,
+		startItems = {},
+		weights = {},
+	},
+} :: { Modifier }
+
+function TowerRound.modifier(id: string): Modifier?
+	for _, modifier in TowerRound.MODIFIERS do
+		if modifier.id == id then
+			return modifier
+		end
+	end
+	return nil
+end
+
+-- Elige el modificador con una tirada r en [0, 1).
+function TowerRound.pickModifier(r: number): Modifier
+	local total = 0
+	for _, modifier in TowerRound.MODIFIERS do
+		total += modifier.weight
+	end
+	local target = math.clamp(r, 0, 0.999999) * total
+	local acc = 0
+	for _, modifier in TowerRound.MODIFIERS do
+		acc += modifier.weight
+		if target < acc then
+			return modifier
+		end
+	end
+	return TowerRound.MODIFIERS[#TowerRound.MODIFIERS]
+end
+
+-- Como rollItem, pero con los pesos cambiados por un modificador.
+function TowerRound.rollItemWith(weights: { [string]: number }, r: number): Item
+	local function weightOf(item: Item): number
+		local custom = weights[item.id]
+		return if custom ~= nil then custom else item.weight
+	end
+	local total = 0
+	for _, item in TowerRound.ITEMS do
+		total += weightOf(item)
+	end
+	local target = math.clamp(r, 0, 0.999999) * total
+	local acc = 0
+	for _, item in TowerRound.ITEMS do
+		acc += weightOf(item)
+		if target < acc then
+			return item
+		end
+	end
+	return TowerRound.ITEMS[1]
+end
+
+-- ===== Eliminaciones =====
+-- Si alguien cae poco después de que otro le empuje, arponee o le alcance su bomba, la eliminación es
+-- de ese otro: sube su premio y se anuncia a todos.
+TowerRound.CREDIT_SECONDS = 6
+TowerRound.KILL_BONUS = 0.25 -- +25 % de premio por eliminación
+TowerRound.KILL_BONUS_MAX = 1 -- hasta +100 %
+
+function TowerRound.creditFor(hitAt: number?, now: number): boolean
+	return hitAt ~= nil and now - hitAt <= TowerRound.CREDIT_SECONDS and now >= hitAt
+end
+
+function TowerRound.killBonus(kills: number): number
+	return 1 + math.min(math.max(kills, 0) * TowerRound.KILL_BONUS, TowerRound.KILL_BONUS_MAX)
+end
+
+function TowerRound.killTitle(kills: number): string
+	if kills >= 4 then
+		return "¡IMPARABLE!"
+	elseif kills == 3 then
+		return "¡Triple eliminación!"
+	elseif kills == 2 then
+		return "¡Doble eliminación!"
+	end
+	return "¡Eliminación!"
+end
+
 return TowerRound

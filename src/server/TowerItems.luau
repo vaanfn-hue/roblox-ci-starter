@@ -21,6 +21,7 @@ export type Dependencies = {
 	alivePlayers: () -> { Player },
 	notify: (player: Player, message: string) -> (),
 	knockback: (player: Player, velocity: Vector3, seconds: number?) -> (), -- empuja (o lanza) y vigila
+	hit: ((attacker: Player, victim: Player) -> ())?, -- quién golpeó a quién (para las eliminaciones)
 }
 
 export type TowerItems = {
@@ -77,6 +78,13 @@ end
 
 function TowerItems.isShielded(self: any, player: Player): boolean
 	return (self._shieldUntil[player] or 0) > os.clock()
+end
+
+function TowerItems._hit(self: any, attacker: Player, victim: Player)
+	local hit = self._deps.hit
+	if hit and attacker ~= victim then
+		hit(attacker, victim)
+	end
 end
 
 function TowerItems._placeBlock(self: any, player: Player, x: number, y: number, z: number): boolean
@@ -216,6 +224,7 @@ function TowerItems._bomb(self: any, player: Player, root: BasePart)
 		local hit = self:shockwave(position, TowerRound.BOMB_PUSH_RADIUS, TowerRound.BOMB_PUSH_SPEED, player)
 		for _, other in hit do
 			if other ~= player then
+				self:_hit(player, other)
 				self._deps.notify(other, `¡La bomba de {player.DisplayName} te ha alcanzado!`)
 			end
 		end
@@ -255,6 +264,7 @@ function TowerItems._push(self: any, player: Player, root: BasePart): boolean
 	end
 	-- El personaje lo mueve su propio cliente; MovementGuard comprueba que lo aplica y, si no, lo hace él.
 	self._deps.knockback(best, look * TowerRound.PUSH_SPEED + Vector3.new(0, TowerRound.PUSH_LIFT, 0))
+	self:_hit(player, best)
 	notify(best, `¡{player.DisplayName} te ha empujado!`)
 	return true
 end
@@ -332,6 +342,7 @@ function TowerItems._harpoon(self: any, player: Player, root: BasePart): boolean
 	local landing = TowerRound.harpoonLanding(pointOf(root.Position), points[index])
 	local v = TowerRound.launchVelocity(points[index], landing, Workspace.Gravity)
 	self._deps.knockback(target, Vector3.new(v.x, v.y, v.z), v.seconds)
+	self:_hit(player, target)
 	notify(target, `🔱 ¡{player.DisplayName} te ha arponeado!`)
 	notify(player, `🔱 Has arponeado a {target.DisplayName}`)
 	return true

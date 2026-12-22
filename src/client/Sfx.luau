@@ -26,6 +26,17 @@ local SOUNDS: { [string]: Def } = {
 	hatch = { asset = "rbxasset://sounds/snap.wav", volume = 0.7 },
 	glass = { asset = "rbxasset://sounds/glassbreak.wav", volume = 0.6 },
 	spring = { asset = "rbxasset://sounds/short spring sound.wav", volume = 0.5 },
+	-- Torres del Caos (TowerFeel)
+	place = { asset = "rbxasset://sounds/Kerplunk.wav", volume = 0.55, speed = 0.9 },
+	harpoon = { asset = "rbxasset://sounds/swordlunge.wav", volume = 0.7 },
+	chain = { asset = "rbxasset://sounds/unsheath.wav", volume = 0.55 },
+	launch = { asset = "rbxasset://sounds/swordslash.wav", volume = 0.7, speed = 0.8 },
+	hit = { asset = "rbxasset://sounds/hit.wav", volume = 0.7 },
+	land = { asset = "rbxasset://sounds/action_jump_land.mp3", volume = 1, speed = 0.6 },
+	shield = { asset = "rbxasset://sounds/electronicpingshort.wav", volume = 0.6, speed = 0.5 },
+	heartbeat = { asset = "rbxasset://sounds/action_jump_land.mp3", volume = 0.8, speed = 0.45 },
+	eliminated = { asset = "rbxasset://sounds/uuhhh.mp3", volume = 0.8 },
+	kill = { asset = "rbxasset://sounds/victory.wav", volume = 0.55, speed = 1.5 },
 }
 
 local MAX_PLAYING = 12
