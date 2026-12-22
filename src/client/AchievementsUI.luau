@@ -37,11 +37,7 @@ function AchievementsUI.start(gui: ScreenGui, hud: Frame, setTitleRemote: Remote
 		Size = UDim2.fromOffset(52, 58),
 		Text = "",
 	})
-	Theme.icon(open, Theme.icons.medal, 42, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		ZIndex = open.ZIndex + 1,
-	})
+	Theme.centerIcon(open, Theme.icons.medal, 42)
 
 	local rows = math.ceil(#Social.ACHIEVEMENTS / COLUMNS)
 	local panel = Theme.panel(gui, {
@@ -64,14 +60,7 @@ function AchievementsUI.start(gui: ScreenGui, hud: Frame, setTitleRemote: Remote
 		Text = "Logros",
 		ZIndex = 9,
 	}, 30)
-	local close = Theme.button(panel, Theme.colors.red, {
-		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromOffset(40, 40),
-		Text = "X",
-		ZIndex = 9,
-	})
+	local close = Theme.closeButton(panel, 40)
 	local summary = Theme.label(panel, {
 		Name = "Summary",
 		Position = UDim2.fromOffset(0, 46),

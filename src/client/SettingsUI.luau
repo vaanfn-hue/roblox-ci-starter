@@ -81,11 +81,7 @@ function SettingsUI.start(gui: ScreenGui, hud: Frame)
 		Size = UDim2.fromOffset(52, 52),
 		Text = "",
 	})
-	Theme.icon(open, Theme.icons.gear, 40, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		ZIndex = open.ZIndex + 1,
-	})
+	Theme.centerIcon(open, Theme.icons.gear, 40)
 
 	local panel = Theme.panel(gui, {
 		Name = "SettingsPanel",
@@ -109,14 +105,7 @@ function SettingsUI.start(gui: ScreenGui, hud: Frame)
 		Text = "Ajustes",
 		ZIndex = 9,
 	}, 30)
-	local close = Theme.button(panel, Theme.colors.red, {
-		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromOffset(40, 40),
-		Text = "X",
-		ZIndex = 9,
-	})
+	local close = Theme.closeButton(panel, 40)
 
 	local list = Theme.new("Frame", {
 		Name = "List",
@@ -157,8 +146,8 @@ function SettingsUI.start(gui: ScreenGui, hud: Frame)
 		})
 	end
 
-	local musicButton = row(1, "🎵", "Música", Theme.colors.purple)
-	local sfxButton = row(2, "🔊", "Sonidos", Theme.colors.green)
+	local musicButton = row(1, Theme.icons.music, "Música", Theme.colors.purple)
+	local sfxButton = row(2, Theme.icons.sound, "Sonidos", Theme.colors.green)
 	local effectsButton = row(3, "✨", "Efectos", Theme.colors.orange)
 
 	local function refresh()

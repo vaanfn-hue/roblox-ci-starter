@@ -240,8 +240,8 @@ function QuestsUI.start(gui: ScreenGui, hud: Frame)
 		Name = "Quests",
 		LayoutOrder = 10,
 		Size = UDim2.fromOffset(52, 58),
-		Text = "📜",
 	})
+	Theme.centerIcon(open, Theme.icons.quests, 42)
 	-- Contador de misiones hechas, como una insignia en la esquina del botón.
 	local pip = Theme.label(open, {
 		Name = "Pip",
@@ -266,7 +266,7 @@ function QuestsUI.start(gui: ScreenGui, hud: Frame)
 	border.Color = Theme.colors.orange
 	border.Transparency = 0.15
 	Theme.padding(panel, 14)
-	Theme.badge(panel, "📜", Theme.colors.orange, 40, { ZIndex = 9 })
+	Theme.badge(panel, Theme.icons.quests, Theme.colors.orange, 40, { ZIndex = 9 })
 	Theme.title(panel, {
 		Position = UDim2.fromOffset(50, 0),
 		Size = UDim2.new(1, -110, 0, 40),
@@ -274,14 +274,7 @@ function QuestsUI.start(gui: ScreenGui, hud: Frame)
 		Text = "Misiones del día",
 		ZIndex = 9,
 	}, 30)
-	local close = Theme.button(panel, Theme.colors.red, {
-		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromOffset(40, 40),
-		Text = "X",
-		ZIndex = 9,
-	})
+	local close = Theme.closeButton(panel, 40)
 	local summary = Theme.label(panel, {
 		Position = UDim2.fromOffset(0, 46),
 		Size = UDim2.new(1, 0, 0, 26),

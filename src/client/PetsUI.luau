@@ -83,14 +83,7 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		ZIndex = 9,
 	}, 30)
 
-	local close = Theme.button(panel, Theme.colors.red, {
-		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromOffset(40, 40),
-		Text = "X", -- la fuente no tiene el símbolo ✕
-		ZIndex = 9,
-	})
+	local close = Theme.closeButton(panel, 40)
 
 	-- Pestañas de huevos: una por huevo, con su icono y su precio.
 	local tabs = Theme.new("Frame", {

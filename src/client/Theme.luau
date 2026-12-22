@@ -89,14 +89,21 @@ Theme.eggIcon = { basico = "🥚", hielo = "❄️", bosque = "🌲", volcan = "
 
 -- Iconos dibujados para el juego (subidos a Roblox). Theme.badge y Theme.icon los aceptan en lugar de un emoji.
 Theme.icons = {
-	coin = "rbxassetid://111556266205220",
-	trophy = "rbxassetid://134454038328100",
-	rebirth = "rbxassetid://91966442114930",
 	paw = "rbxassetid://87808264730469",
-	upgrade = "rbxassetid://89065427574612",
 	medal = "rbxassetid://101058727956094",
-	cart = "rbxassetid://100976063451548",
-	gear = "rbxassetid://133341737091131",
+	-- "Berry Basic UI - 20 Icons - Free Pack", de AlgerDev (Creator Store 96940797507934, uso comercial libre).
+	coin = "rbxassetid://132123388448433",
+	trophy = "rbxassetid://122400187905753",
+	rebirth = "rbxassetid://138533388378565",
+	upgrade = "rbxassetid://113532507482722",
+	shop = "rbxassetid://132000942692847",
+	gear = "rbxassetid://109558273647021",
+	play = "rbxassetid://104915011936755",
+	close = "rbxassetid://93352627659643",
+	gift = "rbxassetid://98765217070709",
+	quests = "rbxassetid://77359789350483",
+	music = "rbxassetid://125047975849256",
+	sound = "rbxassetid://91961227251741",
 }
 
 -- ===== Construcción =====
@@ -381,6 +388,28 @@ function Theme.icon(parent: Instance, image: string, size: number, props: { [str
 		defaults[key] = value
 	end
 	return Theme.new("ImageLabel", defaults, parent) :: ImageLabel
+end
+
+-- Botón rojo de cerrar, en la esquina de arriba a la derecha de un panel.
+function Theme.closeButton(panel: Instance, size: number): TextButton
+	local button = Theme.button(panel, Theme.colors.red, {
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.fromScale(1, 0),
+		Size = UDim2.fromOffset(size, size),
+		ZIndex = 9,
+	})
+	Theme.centerIcon(button, Theme.icons.close, math.round(size * 0.68))
+	return button
+end
+
+-- Icono dibujado en el centro de un botón cuadrado.
+function Theme.centerIcon(button: GuiObject, image: string, size: number): ImageLabel
+	return Theme.icon(button, image, size, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		ZIndex = button.ZIndex + 1,
+	})
 end
 
 -- Destello que cruza el botón cada pocos segundos. Devuelve una función para encenderlo o apagarlo.

@@ -225,14 +225,7 @@ function CoinShopUI.start(gui: ScreenGui): (tab: string) -> ()
 		TextColor3 = Theme.colors.yellow,
 		ZIndex = 10,
 	}, 22)
-	local close = Theme.button(panel, Theme.colors.red, {
-		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromOffset(44, 44),
-		Text = "X",
-		ZIndex = 9,
-	})
+	local close = Theme.closeButton(panel, 44)
 
 	-- Pestañas.
 	local tabBar = Theme.new("Frame", {

@@ -175,8 +175,8 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 		Name = "SeasonPass",
 		LayoutOrder = 8,
 		Size = UDim2.fromOffset(52, 58),
-		Text = "🎟️",
 	})
+	Theme.centerIcon(open, Theme.icons.gift, 42)
 	local pip = Theme.label(open, {
 		Name = "Pip",
 		AnchorPoint = Vector2.new(1, 1),
@@ -201,7 +201,7 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 	border.Color = Theme.colors.gold
 	border.Transparency = 0.15
 	Theme.padding(panel, 16)
-	Theme.badge(panel, "🎟️", Theme.colors.gold, 44, { ZIndex = 9 })
+	Theme.badge(panel, Theme.icons.gift, Theme.colors.gold, 44, { ZIndex = 9 })
 	local title = Theme.title(panel, {
 		Position = UDim2.fromOffset(56, 0),
 		Size = UDim2.new(1, -560, 0, 28),
@@ -231,14 +231,7 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 		Text = "👑 Premium",
 		ZIndex = 9,
 	})
-	local close = Theme.button(panel, Theme.colors.red, {
-		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromOffset(44, 44),
-		Text = "X",
-		ZIndex = 9,
-	})
+	local close = Theme.closeButton(panel, 44)
 
 	-- Nivel y barra de experiencia.
 	local levelText = Theme.title(panel, {

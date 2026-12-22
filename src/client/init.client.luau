@@ -186,7 +186,7 @@ end
 
 local upgrade = makeActionButton("BuyUpgradeButton", 1, Theme.icons.upgrade, COLOR_UPGRADE)
 -- Lo principal del juego, en el centro y más grande que lo demás. El texto lo pone SpectateUI.
-local play = makeActionButton("PlayButton", 2, "⚔️", COLOR_PLAY)
+local play = makeActionButton("PlayButton", 2, Theme.icons.play, COLOR_PLAY)
 local rebirth = makeActionButton("RebirthButton", 3, Theme.icons.rebirth, COLOR_REBIRTH)
 local petsButton = makeActionButton("PetsButton", 4, Theme.icons.paw, COLOR_PETS)
 petsButton.title.Text = "Mascotas"

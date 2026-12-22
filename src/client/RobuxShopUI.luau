@@ -45,11 +45,7 @@ function RobuxShopUI.start(gui: ScreenGui, hud: Frame): (() -> ())?
 		Size = UDim2.fromOffset(52, 52),
 		Text = "",
 	})
-	Theme.icon(open, Theme.icons.cart, 40, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		ZIndex = open.ZIndex + 1,
-	})
+	Theme.centerIcon(open, Theme.icons.shop, 40)
 
 	-- ----- Panel -----
 	local panel = Theme.panel(gui, {
@@ -66,7 +62,7 @@ function RobuxShopUI.start(gui: ScreenGui, hud: Frame): (() -> ())?
 	border.Transparency = 0.2
 	border.Thickness = 2
 	Theme.padding(panel, 14)
-	Theme.badge(panel, Theme.icons.cart, Theme.colors.green, 40, { ZIndex = 9 })
+	Theme.badge(panel, Theme.icons.shop, Theme.colors.green, 40, { ZIndex = 9 })
 	Theme.title(panel, {
 		Position = UDim2.fromOffset(50, 0),
 		Size = UDim2.new(1, -100, 0, 40),
@@ -74,14 +70,7 @@ function RobuxShopUI.start(gui: ScreenGui, hud: Frame): (() -> ())?
 		Text = "Tienda",
 		ZIndex = 9,
 	}, 30)
-	local close = Theme.button(panel, Theme.colors.red, {
-		Name = "Close",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
-		Size = UDim2.fromOffset(40, 40),
-		Text = "X",
-		ZIndex = 9,
-	})
+	local close = Theme.closeButton(panel, 40)
 
 	local list = Theme.new("Frame", {
 		Name = "List",

@@ -246,6 +246,10 @@ function SpectateUI.start(gui: ScreenGui, play: PlayUi): () -> ()
 		Theme.setAccent(playButton, accent)
 		Theme.setAccent(play.button, accent)
 		play.title.Text = if queued then "SALIR" else "JUGAR"
+		local glyph = play.badge:FindFirstChild("Glyph") :: ImageLabel?
+		if glyph then
+			glyph.Image = if queued then Theme.icons.close else Theme.icons.play
+		end
 		local countdown = state:GetAttribute("Countdown")
 		local detail = "Torres del Caos"
 		if queued and phase == "cuenta" and type(countdown) == "number" then
