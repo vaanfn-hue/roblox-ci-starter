@@ -176,6 +176,19 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
   vale lo mismo al principio que al final del juego. Quien se va del juego a mitad de ronda no cobra.
 - Al acabar, quienes han jugado ven un **panel de resultados** (puesto, tiempo aguantado y premio).
 
+### Bots
+
+Con pocos jugadores entran **rivales controlados por el juego** hasta completar 4 participantes (como mucho 3 bots). Con 4 jugadores reales no entra ninguno, y basta 1 jugador en la cola para empezar.
+
+- **Qué hacen** (`src/shared/TowerBots.luau`, lógica pura con tests; `src/server/BotService.luau` los mueve):
+  - suben poniendo bloques bajo sus pies cuando la lava se acerca;
+  - tienden puentes hacia el jugador más cercano y lo empujan si lo tienen a tiro.
+- **Juegan bien pero no perfecto:** reaccionan con retraso, a veces no ponen el bloque a tiempo y tienen bloques limitados (10, y +3 cada vez que se reparten objetos).
+- **Les afecta todo:** Empujón, Arpón, Bomba y rayos. Tirar a un bot cuenta como eliminación (aviso, misión y premio extra).
+- **No cobran ni cuentan para rankings.** Ganar una ronda en la que eras el único jugador real paga el premio de ganador, pero no suma victoria (así el ranking semanal sigue siendo entre personas).
+- **Ajustes:** `TowerBots.TARGET_TOTAL`, `MAX_BOTS`, `BUILD_GAP`, `PUSH_COOLDOWN`… Para quitarlos, `TowerBots.ENABLED = false`.
+- Son del servidor (`SetNetworkOwner(nil)`): ningún cliente puede moverlos.
+
 ### Modificadores de ronda y eliminaciones
 
 Cada ronda sale con un **modificador** al azar (`TowerRound.MODIFIERS`), que se anuncia con un cartel al empezar:

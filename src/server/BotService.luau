@@ -91,6 +91,27 @@ local function buildModel(name: string, color: Color3): Model?
 	humanoid.NameDisplayDistance = 80
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 	humanoid.BreakJointsOnDeath = false
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	-- Cartel propio encima de la cabeza (el juego oculta los nombres por defecto).
+	local head = model:FindFirstChild("Head")
+	if head then
+		local tag = Instance.new("BillboardGui")
+		tag.Name = "BotTag"
+		tag.Size = UDim2.fromOffset(160, 34)
+		tag.StudsOffset = Vector3.new(0, 2.6, 0)
+		tag.MaxDistance = 120
+		tag.AlwaysOnTop = true
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.Text = `🤖 {name}`
+		label.TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35)
+		label.TextStrokeTransparency = 0.2
+		label.Parent = tag
+		tag.Parent = head
+	end
 	return model
 end
 
