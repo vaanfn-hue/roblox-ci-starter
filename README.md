@@ -176,6 +176,25 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
   vale lo mismo al principio que al final del juego. Quien se va del juego a mitad de ronda no cobra.
 - Al acabar, quienes han jugado ven un **panel de resultados** (puesto, tiempo aguantado y premio).
 
+### Modificadores de ronda y eliminaciones
+
+Cada ronda sale con un **modificador** al azar (`TowerRound.MODIFIERS`), que se anuncia con un cartel al empezar:
+
+| Modificador | Prob. | Qué cambia |
+|---|---|---|
+| 🏰 Clásica | 30 % | nada |
+| 🎁 Lluvia de objetos | 15 % | los objetos llegan el doble de rápido |
+| 👊 Pelea | 15 % | empiezas con un Empujón; solo salen objetos de ataque; premio ×1,25 |
+| 🧱 Constructores | 15 % | empiezas con Plataforma y Escalera; más objetos de construir |
+| 🪝 Ganchos | 12 % | empiezas con Arpón y Gancho; salen más |
+| 💰 Premio doble | 8 % | premio ×2 |
+
+**Eliminaciones:** si alguien cae a la lava en los 6 s siguientes a un Empujón, Bomba o Arpón tuyo, la eliminación es tuya. Cada una sube tu premio de la ronda un 25 % (máximo +100 %), sale en el registro de la esquina y en un cartel ("¡Doble eliminación!", "¡IMPARABLE!"). El servidor decide quién golpeó a quién; el premio sigue pagándose una sola vez por ronda.
+
+**Sensación de juego** (`TowerFeel.luau`, solo cliente): los bloques caen rebotando, el arpón y el gancho suenan y dejan polvo, la cámara abre el campo de visión durante un vuelo, aterrizar fuerte sacude la pantalla y, cerca de la lava, suena un latido que se acelera.
+
+**Lava:** la superficie usa dos texturas propias que se repiten y se desplazan (`assets/textures/lava_veins.png` y `lava_glow.png`, generadas con `assets/textures/draw_lava.ps1` y subidas a Roblox). Las usan la lava de la ronda, el lago del cráter y el mar de lava bajo la isla.
+
 ### Arquitectura (Core Survival)
 
 | Módulo | Dónde | Qué hace |

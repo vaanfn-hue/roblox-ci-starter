@@ -90,7 +90,7 @@ function SettingsUI.start(gui: ScreenGui, hud: Frame)
 	local panel = Theme.panel(gui, {
 		Name = "SettingsPanel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.47),
+		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(440, 84 + 3 * (ROW_HEIGHT + 8)),
 		BackgroundTransparency = 0.06,
 		Visible = false,

@@ -73,8 +73,8 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 	local panel = Theme.panel(gui, {
 		Name = "PetsPanel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.47),
-		Size = UDim2.fromOffset(680, 560),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(680, 580),
 		BackgroundTransparency = 0.06,
 		Visible = false,
 		ZIndex = 8,
@@ -204,7 +204,7 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		ZIndex = 9,
 	}, panel) :: ScrollingFrame
 	Theme.new("UIGridLayout", {
-		CellSize = UDim2.fromOffset(118, 132),
+		CellSize = UDim2.fromOffset(118, 150),
 		CellPadding = UDim2.fromOffset(9, 9),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}, list)
@@ -299,8 +299,8 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		-- Su poder en Torres del Caos.
 		Theme.label(card, {
 			Name = "Power",
-			Position = UDim2.fromOffset(4, 88),
-			Size = UDim2.new(1, -8, 0, 30),
+			Position = UDim2.fromOffset(4, 86),
+			Size = UDim2.new(1, -8, 0, 26),
 			TextColor3 = Color3.fromRGB(255, 225, 140),
 			TextWrapped = true,
 			Text = PetPowers.describe(pet.kind),
@@ -371,7 +371,8 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 			local short = (string.gsub(egg.name, "^Huevo ", ""))
 			short = (string.gsub(short, "^del? ", ""))
 			short = (string.gsub(short, "^la ", ""))
-			tab.Text = if open then `{icon} {short} · {Format.number(Pets.eggPrice(s, egg.id))}` else `🔒 {short}`
+			local price = Format.number(Pets.eggPrice(s, egg.id))
+			tab.Text = if open then `{icon} {short}\n{price}` else `🔒 {short}\nbloqueado`
 			Theme.setAccent(
 				tab,
 				if egg.id == selectedEgg

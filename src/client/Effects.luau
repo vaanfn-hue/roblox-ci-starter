@@ -493,7 +493,7 @@ local function flowingLava(part: BasePart, studsPerTile: number)
 		Name = "LavaFlow",
 		Face = Enum.NormalId.Top,
 		LightInfluence = 0,
-		Brightness = 1.4,
+		Brightness = 1.05,
 		SizingMode = Enum.SurfaceGuiSizingMode.FixedSize,
 		CanvasSize = Vector2.new(LAVA_CANVAS, LAVA_CANVAS),
 		ClipsDescendants = true,
@@ -528,7 +528,7 @@ local function updateLavaFlows(t: number)
 		flow.veins.Position = UDim2.fromOffset(-x, -y)
 		local gx, gy = (t * flow.speed * 1.6) % flow.glowTile, (t * flow.speed * 0.8) % flow.glowTile
 		flow.glow.Position = UDim2.fromOffset(gx - flow.glowTile, gy - flow.glowTile)
-		flow.gui.Brightness = 1.3 + math.sin(t * 2.4) * 0.25
+		flow.gui.Brightness = 1.05 + math.sin(t * 2.4) * 0.15
 	end
 end
 
@@ -538,7 +538,7 @@ local function dressLava(lava: BasePart)
 		Transparency = 1,
 		Size = Vector3.new(lava.Size.X, 0.4, lava.Size.Z),
 	})
-	flowingLava(crust, 34)
+	flowingLava(crust, 48)
 	local connection
 	connection = RunService.PreRender:Connect(function()
 		if lava.Parent == nil then
@@ -569,7 +569,7 @@ local function dressMapLava()
 			Size = Vector3.new(lake.Size.Y, 0.4, lake.Size.Z),
 			CFrame = CFrame.new(lake.Position + Vector3.new(0, 0.6, 0)),
 		})
-		flowingLava(square, 34)
+		flowingLava(square, 48)
 	end
 	local sea = decor:FindFirstChild("LavaSea")
 	if sea then
