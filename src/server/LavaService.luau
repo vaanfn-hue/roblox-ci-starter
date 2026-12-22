@@ -23,15 +23,53 @@ export type LavaService = {
 	touches: (self: LavaService, root: BasePart) -> boolean,
 }
 
-function LavaService.new(arena: Folder): LavaService
+-- Aspecto de lo que sube en cada mapa. Las reglas son las mismas en todos.
+type Style = {
+	material: Enum.Material,
+	color: Color3,
+	light: Color3,
+	sparks: ColorSequence,
+	smoke: ColorSequence,
+	smokeRate: number,
+}
+
+local STYLES: { [string]: Style } = {
+	volcan = {
+		material = Enum.Material.Neon,
+		color = Color3.fromRGB(255, 90, 20),
+		light = Color3.fromRGB(255, 120, 40),
+		sparks = ColorSequence.new(Color3.fromRGB(255, 230, 120), Color3.fromRGB(255, 70, 20)),
+		smoke = ColorSequence.new(Color3.fromRGB(90, 60, 55), Color3.fromRGB(40, 30, 35)),
+		smokeRate = style.smokeRate,
+	},
+	glaciar = {
+		material = Enum.Material.Ice,
+		color = Color3.fromRGB(20, 110, 180),
+		light = Color3.fromRGB(80, 200, 255),
+		sparks = ColorSequence.new(Color3.fromRGB(235, 250, 255), Color3.fromRGB(110, 210, 255)),
+		smoke = ColorSequence.new(Color3.fromRGB(225, 242, 255), Color3.fromRGB(170, 210, 235)),
+		smokeRate = 14,
+	},
+	tormenta = {
+		material = Enum.Material.Neon,
+		color = Color3.fromRGB(58, 40, 110),
+		light = Color3.fromRGB(150, 130, 255),
+		sparks = ColorSequence.new(Color3.fromRGB(225, 225, 255), Color3.fromRGB(130, 110, 255)),
+		smoke = ColorSequence.new(Color3.fromRGB(86, 80, 124), Color3.fromRGB(44, 42, 66)),
+		smokeRate = 26,
+	},
+}
+
+function LavaService.new(arena: Folder, mapId: string): LavaService
+	local style = STYLES[mapId] or STYLES.volcan
 	local part = Instance.new("Part")
 	part.Name = "Lava"
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CastShadow = false
-	part.Material = Enum.Material.Neon
-	part.Color = Color3.fromRGB(255, 90, 20)
+	part.Material = style.material
+	part.Color = style.color
 	part.Size = Vector3.new(TowerRound.ARENA_HALF_SIZE * 2 + 60, 2, TowerRound.ARENA_HALF_SIZE * 2 + 60)
 	local start = TowerRound.lavaStart()
 	part.Position = Vector3.new(TowerRound.ARENA_X, start - 1, TowerRound.ARENA_Z)
@@ -39,7 +77,7 @@ function LavaService.new(arena: Folder): LavaService
 	-- cada cliente en Effects). Son partículas de Roblox, sin recursos externos.
 	local light = Instance.new("SurfaceLight")
 	light.Face = Enum.NormalId.Top
-	light.Color = Color3.fromRGB(255, 120, 40)
+	light.Color = style.light
 	light.Brightness = 4
 	light.Range = 30
 	light.Angle = 150
@@ -55,7 +93,7 @@ function LavaService.new(arena: Folder): LavaService
 	end
 	emitter("Embers", {
 		Texture = "rbxasset://textures/particles/sparkles_main.dds",
-		Color = ColorSequence.new(Color3.fromRGB(255, 230, 120), Color3.fromRGB(255, 70, 20)),
+		Color = style.sparks,
 		LightEmission = 1,
 		Size = NumberSequence.new(0.6, 0),
 		Rate = 70,
@@ -66,7 +104,7 @@ function LavaService.new(arena: Folder): LavaService
 	})
 	emitter("Smoke", {
 		Texture = "rbxasset://textures/particles/smoke_main.dds",
-		Color = ColorSequence.new(Color3.fromRGB(90, 60, 55), Color3.fromRGB(40, 30, 35)),
+		Color = style.smoke,
 		Size = NumberSequence.new(6, 16),
 		Transparency = NumberSequence.new(0.6, 1),
 		Rate = 6,
@@ -76,7 +114,7 @@ function LavaService.new(arena: Folder): LavaService
 	})
 	emitter("Bubbles", {
 		Texture = "rbxasset://textures/particles/fire_main.dds",
-		Color = ColorSequence.new(Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 80, 20)),
+		Color = style.sparks,
 		LightEmission = 1,
 		Size = NumberSequence.new(1.6, 0),
 		Rate = 18,

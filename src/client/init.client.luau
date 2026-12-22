@@ -33,6 +33,7 @@ local TowerClient = require(script.TowerClient)
 local TowerInventory = require(script.TowerInventory)
 local TowerPreview = require(script.TowerPreview)
 local SpectateUI = require(script.SpectateUI)
+local TowerMapClient = require(script.TowerMapClient)
 local TowerAim = require(script.TowerAim)
 local TowerFeel = require(script.TowerFeel)
 local TowerHeld = require(script.TowerHeld)
@@ -501,6 +502,8 @@ UiPolish.start(gui)
 Announcer.start(gui)
 RoundResultsUI.start(gui)
 -- Jugar desde cualquier sitio, mirar la ronda y votar el caos cuando ya has caído.
+-- Mapas: votación, luz de cada uno, hielo y viento.
+TowerMapClient.start(gui)
 local togglePlay = SpectateUI.start(gui, play)
 playAction.Pressed:Connect(togglePlay)
 

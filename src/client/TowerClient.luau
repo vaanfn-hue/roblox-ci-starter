@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local MovementRules = require(ReplicatedStorage.Shared.MovementRules)
+local TowerMaps = require(ReplicatedStorage.Shared.TowerMaps)
 local Effects = require(script.Parent.Effects)
 local Sfx = require(script.Parent.Sfx)
 local Theme = require(script.Parent.Theme)
@@ -22,7 +23,7 @@ local MAX_LAUNCH_SECONDS = 3
 -- Color de cada nivel de dificultad (DifficultyManager.LEVELS).
 local LEVEL_COLORS: { [string]: Color3 } = {
 	["Calma"] = Theme.colors.green,
-	["La lava despierta"] = Theme.colors.orange,
+	["El peligro despierta"] = Theme.colors.orange,
 	["Caos"] = Theme.colors.red,
 	["Infierno"] = Theme.colors.purple,
 	["Duelo final"] = Theme.colors.red,
@@ -230,8 +231,11 @@ function TowerClient.start(gui: ScreenGui)
 
 			segments.alive.text.Text = `👥 {alive}`
 			segments.item.text.Text = `🎁 {number(state:GetAttribute("ItemIn"))}s`
+			local map = TowerMaps.get(state:GetAttribute("Map"))
 			local lavaIn = number(state:GetAttribute("LavaIn"))
-			segments.lava.text.Text = if lavaIn > 0 then `🌋 en {lavaIn}s` else "🌋 ¡SUBE!"
+			segments.lava.text.Text = if lavaIn > 0
+				then `{map.hazardIcon} en {lavaIn}s`
+				else `{map.hazardIcon} ¡SUBE!`
 			segments.lava.text.TextColor3 = if lavaIn > 0 then Theme.colors.text else Theme.colors.orange
 			local timeLeft = number(state:GetAttribute("TimeLeft"))
 			segments.time.text.Text = string.format("⏱ %d:%02d", timeLeft // 60, timeLeft % 60)

@@ -10,6 +10,7 @@ local Progression = require(ReplicatedStorage.Shared.Progression)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 local Analytics = require(script.Analytics)
 local ChaosEngine = require(script.ChaosEngine)
+local MapHazards = require(script.MapHazards)
 local PlayerDataService = require(script.PlayerDataService)
 local PlayerStore = require(script.PlayerStore)
 local RateLimit = require(script.RateLimit)
@@ -345,6 +346,13 @@ end)
 
 -- Chaos Engine: eventos caóticos durante la ronda, enganchados a las señales de RoundService.
 ChaosEngine.start({
+	notify = function(player: Player, message: string)
+		notifyRemote:FireClient(player, message)
+	end,
+})
+
+-- Peligros propios de cada mapa de la torre (Glaciar y Tormenta).
+MapHazards.start({
 	notify = function(player: Player, message: string)
 		notifyRemote:FireClient(player, message)
 	end,

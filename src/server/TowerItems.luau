@@ -50,6 +50,8 @@ export type TowerItems = {
 	placeBot: (self: TowerItems, color: Color3, x: number, y: number, z: number) -> boolean,
 	isFree: (self: TowerItems, x: number, y: number, z: number) -> boolean,
 	crumble: (self: TowerItems, fraction: number, rng: Random) -> number,
+	crackAt: (self: TowerItems, x: number, y: number, z: number, color: Color3) -> boolean,
+	gust: (self: TowerItems, velocity: Vector3, botFactor: number) -> (),
 	blast: (self: TowerItems, center: Vector3, radius: number, color: Color3) -> number,
 	shockwave: (self: TowerItems, center: Vector3, radius: number, speed: number, except: Player?) -> { Player },
 }
@@ -233,6 +235,40 @@ function TowerItems._makeBlock(
 	return true
 end
 
+-- Un bloque construido cambia de aspecto (aviso) y desaparece al poco.
+function TowerItems._drop(self: any, block: BasePart, color: Color3, material: Enum.Material)
+	local key = self._blocks[block]
+	self._blocks[block] = nil
+	block.Color = color
+	block.Material = material
+	task.delay(CRUMBLE_SECONDS, function()
+		self._cells[key] = nil
+		self._blockCount -= 1
+		block:Destroy()
+	end)
+end
+
+-- Rompe el bloque construido de una celda (Glaciar). false si ahí no hay ninguno: las torres no se rompen.
+function TowerItems.crackAt(self: any, x: number, y: number, z: number, color: Color3): boolean
+	local wanted = TowerRound.cellKey(x, y, z)
+	for block, key in self._blocks do
+		if key == wanted then
+			self:_drop(block, color, Enum.Material.Ice)
+			return true
+		end
+	end
+	return false
+end
+
+-- Racha de viento (Tormenta): empuja a todos los que no llevan escudo.
+function TowerItems.gust(self: any, velocity: Vector3, botFactor: number)
+	for _, target in self:_targets(nil) do
+		if not self:_shieldedTarget(target) then
+			self:_knock(target, if target.bot then velocity * botFactor else velocity)
+		end
+	end
+end
+
 -- Rompe una fracción de los bloques construidos (nunca las torres): se ponen rojos y caen al poco.
 -- Devuelve cuántos se rompen.
 function TowerItems.crumble(self: any, fraction: number, rng: Random): number
@@ -244,16 +280,7 @@ function TowerItems.crumble(self: any, fraction: number, rng: Random): number
 	for i = 1, count do
 		local j = rng:NextInteger(i, #list)
 		list[i], list[j] = list[j], list[i]
-		local block = list[i]
-		local key = self._blocks[block]
-		self._blocks[block] = nil
-		block.Color = Color3.fromRGB(200, 40, 30)
-		block.Material = Enum.Material.CrackedLava
-		task.delay(CRUMBLE_SECONDS, function()
-			self._cells[key] = nil
-			self._blockCount -= 1
-			block:Destroy()
-		end)
+		self:_drop(list[i], Color3.fromRGB(200, 40, 30), Enum.Material.CrackedLava)
 	end
 	return count
 end

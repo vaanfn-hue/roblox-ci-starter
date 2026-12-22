@@ -63,8 +63,8 @@ ChaosEvents.EVENTS = {
 	},
 	{
 		id = "oleada",
-		name = "Oleada de lava",
-		description = "La lava sube de golpe durante 8 s",
+		name = "Gran oleada",
+		description = "El peligro de abajo sube de golpe durante 8 s",
 		weight = 10,
 		duration = 8,
 		minLevel = 3,

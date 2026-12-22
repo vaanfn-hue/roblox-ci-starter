@@ -17,7 +17,7 @@ export type Level = {
 
 DifficultyManager.LEVELS = {
 	{ name = "Calma", from = 0, lavaStep = 0, lavaStepSeconds = 5, itemSeconds = 10, chaosSeconds = 20 },
-	{ name = "La lava despierta", from = 45, lavaStep = 2, lavaStepSeconds = 5, itemSeconds = 10, chaosSeconds = 18 },
+	{ name = "El peligro despierta", from = 45, lavaStep = 2, lavaStepSeconds = 5, itemSeconds = 10, chaosSeconds = 18 },
 	{ name = "Caos", from = 90, lavaStep = 3, lavaStepSeconds = 5, itemSeconds = 8, chaosSeconds = 14 },
 	{ name = "Infierno", from = 125, lavaStep = 3, lavaStepSeconds = 3, itemSeconds = 7, chaosSeconds = 10 },
 } :: { Level }

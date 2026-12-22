@@ -363,7 +363,7 @@ function SpectateUI.start(gui: ScreenGui, play: PlayUi): () -> ()
 	state:GetAttributeChangedSignal("Duel"):Connect(function()
 		local watching = spectating or player:GetAttribute("InTowerRound") == true
 		if state:GetAttribute("Duel") == true and watching then
-			Effects.bigText("⚔️ DUELO FINAL", Theme.colors.red, "La lava ya no para: solo puede quedar uno")
+			Effects.bigText("⚔️ DUELO FINAL", Theme.colors.red, "El peligro ya no para de subir: solo puede quedar uno")
 			Effects.flash(Theme.colors.red, 0.4, 0.7)
 			Effects.shake(0.6, 0.7)
 			Sfx.play("legendary")

@@ -13,10 +13,12 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local DifficultyManager = require(ReplicatedStorage.Shared.DifficultyManager)
+local GhostVote = require(ReplicatedStorage.Shared.GhostVote)
 local RoundResults = require(ReplicatedStorage.Shared.RoundResults)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local Signal = require(ReplicatedStorage.Shared.Signal)
 local TowerBots = require(ReplicatedStorage.Shared.TowerBots)
+local TowerMaps = require(ReplicatedStorage.Shared.TowerMaps)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 local BotService = require(script.Parent.BotService)
 local LavaService = require(script.Parent.LavaService)
@@ -36,6 +38,7 @@ RoundService.queued = Signal.new() -- (player), al entrar en la cola
 
 -- Lo que reciben los sistemas enganchados (Chaos Engine) para actuar sobre la ronda en marcha.
 export type RoundContext = {
+	map: TowerMaps.Map,
 	arena: Folder,
 	items: TowerItems.TowerItems,
 	lava: LavaService.LavaService,
@@ -78,6 +81,7 @@ type Round = {
 	missing: { [Player]: number }, -- ticks seguidos sin personaje
 	previousStreak: { [Player]: number }, -- racha de victorias al empezar (para el progreso)
 	summaries: { [Player]: Progression.Summary }, -- progreso de cada uno al caer o al acabar
+	map: TowerMaps.Map,
 	arena: Folder,
 	lava: LavaService.LavaService,
 	items: TowerItems.TowerItems,
@@ -118,6 +122,9 @@ local countdownEnd: number? = nil
 local resultsUntil = 0
 local lastQueueToggle: { [Player]: number } = {}
 local lastArenaId: string? = nil
+local mapBallot: GhostVote.Ballot? = nil -- votación del mapa, abierta durante la cuenta atrás
+local nextMap: TowerMaps.Map? = nil -- el elegido, desde que se cierra la votación
+local lastMapId: string? = nil
 local joinQueue: ((player: Player) -> boolean)? = nil -- la rellena start()
 local started = false
 local feedCount = 0 -- número del último aviso de eliminación (el cliente lo usa para no repetirlo)
@@ -302,7 +309,23 @@ local function decorPart(parent: Instance, props: { [string]: any }): Part
 	return part
 end
 
-local function decorateTower(parent: Instance, x: number, z: number, width: number, bottom: number, color: Color3)
+local function rgb(c: TowerMaps.Rgb): Color3
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+
+local function stoneOf(map: TowerMaps.Map): Enum.Material
+	return (Enum.Material :: any)[map.stone]
+end
+
+local function decorateTower(
+	parent: Instance,
+	x: number,
+	z: number,
+	width: number,
+	bottom: number,
+	color: Color3,
+	map: TowerMaps.Map
+)
 	local dim = color:Lerp(Color3.new(0, 0, 0), 0.45) -- que se reconozca sin deslumbrar
 	local half = width / 2
 	local runeTop = TowerRound.TOWER_TOP - 3
@@ -334,7 +357,7 @@ local function decorateTower(parent: Instance, x: number, z: number, width: numb
 			local crackY = runeBottom + rng:NextNumber(0, 6)
 			decorPart(parent, {
 				Material = Enum.Material.Neon,
-				Color = Color3.fromRGB(255, 110, 30),
+				Color = rgb(map.glow),
 				Size = Vector3.new(rng:NextNumber(1.5, 3), 0.25, 0.15),
 				CFrame = face
 					* CFrame.new(rng:NextNumber(-half + 1.5, half - 1.5), crackY, -half - 0.06)
@@ -348,8 +371,8 @@ local function decorateTower(parent: Instance, x: number, z: number, width: numb
 		local angle = (i / 5) * math.pi * 2 + rng:NextNumber(-0.4, 0.4)
 		local size = rng:NextNumber(2.5, 4.5)
 		decorPart(parent, {
-			Material = Enum.Material.Basalt,
-			Color = Color3.fromRGB(48, 38, 46),
+			Material = stoneOf(map),
+			Color = rgb(map.stoneColor):Lerp(Color3.new(0, 0, 0), 0.25),
 			Size = Vector3.new(size, size * 0.8, size * 1.2),
 			CFrame = CFrame.new(x + math.cos(angle) * (half + 0.8), foot + 0.5, z + math.sin(angle) * (half + 0.8))
 				* CFrame.Angles(rng:NextNumber(-0.5, 0.5), rng:NextNumber(0, 6.28), rng:NextNumber(-0.5, 0.5)),
@@ -401,7 +424,16 @@ function RoundService.start(options: Options)
 		end
 	end
 
+	-- Votos de cada mapa, para la pantalla ("" = votación cerrada).
+	local function publishBallot()
+		setState("MapVotes", if mapBallot then table.concat(GhostVote.tally(mapBallot), "|") else "")
+	end
+
 	local function removeFromQueue(player: Player)
+		if mapBallot and mapBallot.votes[player.UserId] then
+			mapBallot.votes[player.UserId] = nil
+			publishBallot()
+		end
 		local index = table.find(queue, player)
 		if index then
 			table.remove(queue, index)
@@ -752,6 +784,11 @@ function RoundService.start(options: Options)
 		local total = #players + botCount
 
 		roundCount += 1
+		local map = nextMap or TowerMaps.random(rng:NextNumber(), lastMapId)
+		nextMap = nil
+		lastMapId = map.id
+		TowerRound.setCenter(map.x, map.z) -- antes de colocar nada
+		setState("Map", map.id)
 		local arena = Instance.new("Folder")
 		arena.Name = "TowerArena"
 		local r: Round = {
@@ -767,7 +804,8 @@ function RoundService.start(options: Options)
 			previousStreak = {},
 			summaries = {},
 			arena = arena,
-			lava = LavaService.new(arena),
+			map = map,
+			lava = LavaService.new(arena, map.id),
 			items = nil :: any,
 			guard = MovementGuard.new({ remote = knockbackRemote, notify = options.notify }),
 			connections = {},
@@ -840,8 +878,8 @@ function RoundService.start(options: Options)
 			local width = TowerRound.CELL * TowerRound.TOWER_CELLS
 			tower.Size = Vector3.new(width, TowerRound.TOWER_HEIGHT, width)
 			tower.Position = Vector3.new(pos.x, bottom + TowerRound.TOWER_HEIGHT / 2, pos.z)
-			tower.Material = Enum.Material.Basalt
-			tower.Color = Color3.fromRGB(62, 50, 74)
+			tower.Material = stoneOf(map)
+			tower.Color = rgb(map.stoneColor)
 			tower.Parent = arena
 			-- Anillo con el color del jugador cerca de la cima: se reconoce cada torre de lejos.
 			local band = Instance.new("Part")
@@ -856,7 +894,7 @@ function RoundService.start(options: Options)
 			band.Size = Vector3.new(width + 0.3, 0.6, width + 0.3)
 			band.Position = Vector3.new(pos.x, TowerRound.TOWER_TOP - 1.2, pos.z)
 			band.Parent = arena
-			decorateTower(arena, pos.x, pos.z, width, bottom, COLORS[(index - 1) % #COLORS + 1])
+			decorateTower(arena, pos.x, pos.z, width, bottom, COLORS[(index - 1) % #COLORS + 1], map)
 			for _, cell in TowerRound.towerCells(pos.x, pos.z) do
 				for y = bottom + TowerRound.CELL / 2, TowerRound.TOWER_TOP, TowerRound.CELL do
 					r.items:occupy(cell.x, y, cell.z)
@@ -965,12 +1003,13 @@ function RoundService.start(options: Options)
 				end
 			end
 		end
-		print(`[RoundService] ronda {r.id} empieza con {#players} jugadores y {#r.botEntries} bots en {arenaDef.name}`)
+		print(`[RoundService] ronda {r.id} empieza con {#players} jugadores y {#r.botEntries} bots en {map.name} ({arenaDef.name})`)
 		for _, player in players do
-			options.notify(player, `🏟️ Arena: {arenaDef.name} · {arenaDef.description}`)
+			options.notify(player, `{map.icon} {map.name}: {map.description} · Arena {arenaDef.name}`)
 			options.notify(player, `{r.modifier.emoji} Ronda: {r.modifier.name} · {r.modifier.description}`)
 		end
 		local context: RoundContext = {
+			map = map,
 			arena = arena,
 			items = r.items,
 			lava = r.lava,
@@ -1005,7 +1044,7 @@ function RoundService.start(options: Options)
 				end
 			end
 		end
-		tellAlive(r, "⚔️ ¡DUELO FINAL! La lava ya no para: solo puede quedar uno")
+		tellAlive(r, `⚔️ ¡DUELO FINAL! {r.map.hazard} ya no para: solo puede quedar uno`)
 		print(`[RoundService] ronda {r.id}: duelo final a los {math.floor(elapsed)} s`)
 	end
 
@@ -1121,8 +1160,20 @@ function RoundService.start(options: Options)
 		if os.clock() < resultsUntil then
 			setState("Phase", "resultados")
 		elseif #queue >= needed then
-			countdownEnd = countdownEnd or os.clock() + TowerRound.COUNTDOWN_SECONDS
+			if countdownEnd == nil then
+				countdownEnd = os.clock() + TowerRound.COUNTDOWN_SECONDS
+				mapBallot = GhostVote.open(TowerMaps.ids())
+				publishBallot()
+			end
 			local left = math.max(0, math.ceil((countdownEnd :: number) - os.clock()))
+			if mapBallot and left <= TowerMaps.VOTE_CLOSES then
+				local winner = GhostVote.winner(mapBallot, rng:NextNumber())
+				local map = if winner then TowerMaps.get(winner) else TowerMaps.random(rng:NextNumber(), lastMapId)
+				nextMap = map
+				mapBallot = nil
+				publishBallot()
+				setState("Map", map.id) -- antes que Countdown: el cartel de la plaza lo lee
+			end
 			setState("Phase", "cuenta")
 			setState("Countdown", left)
 			if left == 0 then
@@ -1131,6 +1182,9 @@ function RoundService.start(options: Options)
 			end
 		else
 			countdownEnd = nil
+			mapBallot = nil
+			nextMap = nil
+			publishBallot()
 			setState("Phase", "espera")
 		end
 		setState("Queued", #queue)
@@ -1176,6 +1230,12 @@ function RoundService.start(options: Options)
 	-- Botón "Jugar" de la pantalla: lo mismo que el aviso del hub, sin tener que ir andando.
 	local queueRemote = remotes:WaitForChild("TowerQueue") :: RemoteEvent
 	queueRemote.OnServerEvent:Connect(toggleQueue)
+	local mapRemote = remotes:WaitForChild("MapVote") :: RemoteEvent
+	mapRemote.OnServerEvent:Connect(function(player: Player, choice: any)
+		if mapBallot and table.find(queue, player) and GhostVote.cast(mapBallot, player.UserId, choice) then
+			publishBallot()
+		end
+	end)
 	useRemote.OnServerEvent:Connect(function(player: Player, aim: unknown)
 		if round and round.alive[player] and round.releaseAt == nil then
 			round.items:use(player, aim)

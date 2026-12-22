@@ -16,6 +16,7 @@ local GhostVote = require(ReplicatedStorage.Shared.GhostVote)
 local Signal = require(ReplicatedStorage.Shared.Signal)
 local StoreAssets = require(ReplicatedStorage.Shared.StoreAssets)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
+local Lightning = require(script.Parent.Lightning)
 local RoundService = require(script.Parent.RoundService)
 
 local ChaosEngine = {}
@@ -29,8 +30,6 @@ local GUST_SPEED = 6 -- studs/s durante el empujón de cada ráfaga (≈1.5 stud
 local SURGE_STUDS = 8
 local CRUMBLE_FRACTION = 1 / 3
 local QUAKE_SHAKE_SECONDS = 1
-local LIGHTNING_PUSH = 30
-local LIGHTNING_COLOR = Color3.fromRGB(170, 220, 255)
 
 type Context = RoundService.RoundContext
 
@@ -309,8 +308,7 @@ local HANDLERS: { [string]: (context: Context, tools: Tools) -> Handle } = {
 	-- rayo ahí: rompe bloques y empuja a quien siga dentro. El que se mueve a tiempo se salva.
 	rayos = function(context, tools)
 		local nextStrike = -math.huge
-		local stopped = false
-		local warnings: { [BasePart]: boolean } = {}
+		local pending: { () -> () } = {}
 		return {
 			tick = function(elapsed)
 				if elapsed < nextStrike then
@@ -321,60 +319,16 @@ local HANDLERS: { [string]: (context: Context, tools: Tools) -> Handle } = {
 				if #alive == 0 then
 					return
 				end
-				local target = alive[tools.rng:NextInteger(1, #alive)]
-				local character = target.Character
-				local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
-				if root == nil then
-					return
+				local options = { arena = context.arena, items = context.items, notify = tools.notify }
+				local cancel = Lightning.strike(options, alive[tools.rng:NextInteger(1, #alive)])
+				if cancel then
+					table.insert(pending, cancel)
 				end
-				local ground = root.Position - Vector3.new(0, 3, 0)
-				local radius = ChaosEvents.LIGHTNING_RADIUS
-				local mark = Instance.new("Part")
-				mark.Name = "LightningWarning"
-				mark.Shape = Enum.PartType.Cylinder
-				mark.Anchored = true
-				mark.CanCollide = false
-				mark.CanQuery = false
-				mark.CanTouch = false
-				mark.Material = Enum.Material.Neon
-				mark.Color = Color3.fromRGB(255, 50, 50)
-				mark.Transparency = 0.35
-				mark.Size = Vector3.new(0.3, radius * 2, radius * 2)
-				mark.CFrame = CFrame.new(ground) * CFrame.Angles(0, 0, math.pi / 2)
-				mark.Parent = context.arena
-				warnings[mark] = true
-				task.delay(ChaosEvents.LIGHTNING_WARNING, function()
-					warnings[mark] = nil
-					mark:Destroy()
-					if stopped or context.arena.Parent == nil then
-						return
-					end
-					local bolt = Instance.new("Part")
-					bolt.Name = "LightningBolt"
-					bolt.Anchored = true
-					bolt.CanCollide = false
-					bolt.CanQuery = false
-					bolt.CanTouch = false
-					bolt.Material = Enum.Material.Neon
-					bolt.Color = LIGHTNING_COLOR
-					bolt.Size = Vector3.new(0.8, 120, 0.8)
-					bolt.Position = ground + Vector3.new(0, 60, 0)
-					bolt.Parent = context.arena
-					task.delay(0.3, function()
-						bolt:Destroy()
-					end)
-					context.items:blast(ground, radius, LIGHTNING_COLOR)
-					for _, hit in context.items:shockwave(ground, radius, LIGHTNING_PUSH, nil) do
-						tools.notify(hit, "⚡ ¡Te ha alcanzado un rayo!")
-					end
-				end)
 			end,
 			stop = function()
-				stopped = true
-				for mark in warnings do
-					mark:Destroy()
+				for _, cancel in pending do
+					cancel()
 				end
-				table.clear(warnings)
 			end,
 		}
 	end,

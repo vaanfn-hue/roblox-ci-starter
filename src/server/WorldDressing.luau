@@ -20,6 +20,7 @@ local Eruption = require(ReplicatedStorage.Shared.Eruption)
 local LobbyLayout = require(ReplicatedStorage.Shared.LobbyLayout)
 local StoreAssets = require(ReplicatedStorage.Shared.StoreAssets)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
+local MapScenery = require(script.Parent.MapScenery)
 
 local WorldDressing = {}
 
@@ -3068,6 +3069,7 @@ function WorldDressing.build()
 	lavaSea(folder("LavaSea"))
 	hub(folder("Hub"))
 	arenaVolcano(folder("Arena"))
+	MapScenery.build(decor)
 
 	decor.Parent = Workspace
 end

@@ -9,12 +9,12 @@ local TowerRound = {}
 -- ===== Ajustes =====
 TowerRound.MIN_PLAYERS = 2
 TowerRound.MAX_PLAYERS = 12
-TowerRound.COUNTDOWN_SECONDS = 6 -- cuenta atrás cuando hay jugadores suficientes en la cola
+TowerRound.COUNTDOWN_SECONDS = 10 -- cuenta atrás en la cola; mientras, se vota el mapa (TowerMaps)
 TowerRound.START_SECONDS = 3 -- ya en la torre: quietos con "3, 2, 1" antes de poder moverse
 TowerRound.ROUND_SECONDS = 150 -- si se acaba el tiempo, ganan todos los que sigan en pie
 TowerRound.RESULTS_SECONDS = 5 -- pausa para ver los resultados antes de la siguiente cuenta atrás
 
--- Arena: dentro de un volcán, lejos al oeste del spawn (desde ahí no se ve la lobby).
+-- Centro de la arena: cambia con el mapa de cada ronda (setCenter). Empieza en el volcán, lejos del spawn.
 TowerRound.ARENA_X = -1500
 TowerRound.ARENA_Z = 0
 TowerRound.ARENA_HALF_SIZE = 72 -- se puede construir hasta esta distancia del centro (en X y en Z)
@@ -116,6 +116,13 @@ TowerRound.ITEMS = {
 		rarity = "legendario",
 	},
 } :: { Item }
+
+-- Lleva la arena al mapa de esta ronda. Lo llaman el servidor y cada cliente; todo lo demás lee ARENA_X y
+-- ARENA_Z en el momento, así que las torres, los límites y el Núcleo van detrás.
+function TowerRound.setCenter(x: number, z: number)
+	TowerRound.ARENA_X = x
+	TowerRound.ARENA_Z = z
+end
 
 -- Celdas (x, z) que ocupa una torre centrada en (x, z): un cuadrado de TOWER_CELLS x TOWER_CELLS.
 function TowerRound.towerCells(x: number, z: number): { { x: number, z: number } }

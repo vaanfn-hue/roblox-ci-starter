@@ -146,7 +146,7 @@ atrás de 6 s (en Studio basta con 1, para poder probarlo solo).
   | Nivel | Desde | Lava | Objeto cada | Evento caótico cada |
   |---|---|---|---|---|
   | Calma | 0:00 | quieta | 10 s | 20 s (solo eventos suaves) |
-  | La lava despierta | 0:45 | +2 studs cada 5 s | 10 s | 18 s |
+  | El peligro despierta | 0:45 | +2 studs cada 5 s | 10 s | 18 s |
   | Caos | 1:30 | +3 studs cada 5 s | 8 s | 14 s |
   | Infierno | 2:05 | +3 studs cada 3 s | 7 s | 10 s |
 
@@ -183,6 +183,21 @@ El precio son segundos de tus ingresos (sin contar la poción de monedas), con u
 
 - **Botón ⚔️ JUGAR** (derecha de la pantalla) y **JUGAR OTRA** (resultados): entran en la cola desde cualquier
   sitio, sin volver andando a la plataforma morada.
+
+### Mapas: Volcán, Glaciar y Tormenta
+
+Mientras corre la cuenta atrás (10 s), los que están en la cola votan el mapa. Se cierra 3 s antes de empezar; los
+empates van al azar y, sin votos, sale uno distinto del anterior.
+
+| Mapa | Qué cambia |
+|---|---|
+| 🌋 Volcán | El clásico, sin peligros extra |
+| 🧊 Glaciar | El suelo resbala y el bloque construido que pisas se rompe si pasas 3 s quieto (las torres, no) |
+| ⛈️ Tormenta | Viento cada 9 s, avisado 2 s antes y siempre en otra dirección, y un rayo con aviso cada 14 s |
+
+- **Reglas y ajustes:** `src/shared/TowerMaps.luau` (con tests). **Peligros:** `MapHazards`. **Decorado:** `MapScenery`.
+- **En pantalla** (votación, luz, resbalón y flecha del viento): `TowerMapClient`. El escudo protege del viento.
+- **Dónde están:** cada mapa tiene su sitio en el mundo; `TowerRound.setCenter` lleva la arena al elegido.
 
 ### Fantasmas, duelo final y Rey del Caos
 
@@ -273,7 +288,7 @@ bajo el marcador) y nunca sale el mismo dos veces seguidas:
 | Terremoto | 9 % | 2 | 6 s de sacudidas: cada segundo cae el 8 % de los bloques construidos |
 | Bloques frágiles | 9 % | 3 | un tercio de los bloques construidos se pone rojo y cae (las torres no) |
 | Tormenta de rayos | 7 % | 3 | 10 s: un círculo rojo marca a un jugador y 1,6 s después cae un rayo que rompe bloques y empuja |
-| Oleada de lava | 6 % | 3 | la lava sube 8 studs de golpe durante 8 s |
+| Gran oleada | 6 % | 3 | la lava sube 8 studs de golpe durante 8 s |
 | Cofre del caos | 13 % | 1 | cae un cofre a una distancia parecida de todos; el primero que llega se lleva un Cambiazo o un Agujero negro |
 | Ruleta de torres | 10 % | 1 | todos los que pisan suelo (bots incluidos) cambian de sitio con otro |
 

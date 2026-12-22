@@ -89,6 +89,7 @@ type Live = {
 	alive: () -> { Player },
 	isAlive: (player: Player) -> boolean,
 	lava: { height: (self: any) -> number },
+	map: { hazard: string, hazardIcon: string },
 	names: { [Player]: string },
 	order: { Player },
 	elapsed: number,
@@ -241,8 +242,8 @@ local function refreshScreen()
 		s.big.Text = `👥 {#alive} en pie`
 		local gap = TowerRound.TOWER_TOP - state.lava:height()
 		s.detail.Text = if gap > 0
-			then `🌋 La lava está a {math.floor(gap)} studs de la cima`
-			else "🌋 ¡La lava ya cubre las torres!"
+			then `{state.map.hazardIcon} {state.map.hazard} está a {math.floor(gap)} studs de la cima`
+			else `{state.map.hazardIcon} ¡{state.map.hazard} ya cubre las torres!`
 		local index = 0
 		for _, player in state.order do
 			index += 1
@@ -300,6 +301,7 @@ local function watchRounds()
 			alive = context.alivePlayers,
 			isAlive = context.isAlive,
 			lava = context.lava,
+			map = context.map,
 			names = names,
 			order = order,
 			elapsed = 0,

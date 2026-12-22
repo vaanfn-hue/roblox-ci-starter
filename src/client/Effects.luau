@@ -15,6 +15,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local ChaosEvents = require(ReplicatedStorage.Shared.ChaosEvents)
+local TowerMaps = require(ReplicatedStorage.Shared.TowerMaps)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 local Sfx = require(script.Parent.Sfx)
 local Theme = require(script.Parent.Theme)
@@ -386,7 +387,8 @@ local function characterRoot(): BasePart?
 end
 
 -- Viento: rachas de partículas alrededor de la cámara mientras dura el vendaval.
-local function windStreaks(seconds: number)
+-- Con `direction` (mapa Tormenta) soplan hacia ahí; sin ella, hacia +X.
+local function windStreaks(seconds: number, direction: Vector3?)
 	local camera = Workspace.CurrentCamera
 	if camera == nil then
 		return
@@ -416,7 +418,10 @@ local function windStreaks(seconds: number)
 			end)
 			return
 		end
-		holder.CFrame = CFrame.new(camera.CFrame.Position - Vector3.new(30, 0, 0))
+		local toward = direction or Vector3.xAxis
+		local origin = camera.CFrame.Position - toward * 30
+		-- La cara derecha (X+), por donde salen, mira hacia donde sopla.
+		holder.CFrame = CFrame.fromMatrix(origin, toward, Vector3.yAxis)
 	end)
 	for i = 0, math.floor(seconds / 2) - 1 do
 		task.delay(i * 2, function()
@@ -424,6 +429,10 @@ local function windStreaks(seconds: number)
 			Effects.shake(0.25, 0.4)
 		end)
 	end
+end
+
+function Effects.wind(direction: Vector3, seconds: number)
+	windStreaks(seconds, direction)
 end
 
 -- Niebla: solo en este cliente. Espesa la atmósfera del cielo y la devuelve como estaba al acabar.
@@ -478,7 +487,8 @@ local function onEventLaunched(event: ChaosEvents.Event)
 		end
 	elseif id == "oleada" then
 		Sfx.play("rumble")
-		Effects.flash(Color3.fromRGB(255, 70, 20), 0.45, 0.8)
+		local tint = TowerMaps.get(ReplicatedStorage.TowerGame:GetAttribute("Map")).glow
+		Effects.flash(Color3.fromRGB(tint[1], tint[2], tint[3]), 0.45, 0.8)
 		Effects.shake(1, 1.5)
 	elseif id == "niebla" then
 		fog(event.duration)
@@ -722,7 +732,7 @@ function Effects.start()
 			end
 		end)
 		local lava = arena:WaitForChild("Lava", 10)
-		if lava and lava:IsA("BasePart") then
+		if lava and lava:IsA("BasePart") and TowerMaps.get(state:GetAttribute("Map")).id == "volcan" then
 			dressLava(lava)
 		end
 	end
@@ -759,9 +769,8 @@ function Effects.start()
 			Effects.bigText(tostring(left), Theme.colors.yellow, "¡Prepárate! El último en pie gana")
 			Sfx.play("warning")
 		elseif player:GetAttribute("InTowerRound") == true then
-			local arenaName = state:GetAttribute("Arena")
-			local named = type(arenaName) == "string" and arenaName ~= ""
-			Effects.bigText("¡SOBREVIVE!", Theme.colors.yellow, if named then `Arena {arenaName}` else nil)
+			local map = TowerMaps.get(state:GetAttribute("Map"))
+			Effects.bigText("¡SOBREVIVE!", Theme.colors.yellow, `{map.icon} {map.name} · {map.description}`)
 			Sfx.play("legendary")
 		end
 	end
@@ -787,7 +796,8 @@ function Effects.start()
 	state:GetAttributeChangedSignal("Countdown"):Connect(function()
 		local left = state:GetAttribute("Countdown")
 		if left == 3 and player:GetAttribute("TowerQueued") == true then
-			Effects.bigText("¡A LA TORRE!", Theme.colors.orange, "Tu ronda empieza en 3 segundos")
+			local map = TowerMaps.get(state:GetAttribute("Map"))
+			Effects.bigText("¡A LA TORRE!", Theme.colors.orange, `Mapa: {map.icon} {map.name}`)
 			Sfx.play("warning")
 		end
 	end)
