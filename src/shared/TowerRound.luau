@@ -158,7 +158,7 @@ TowerRound.HOLE_RADIUS = 24
 TowerRound.HOLE_PULL_SPEED = 34
 TowerRound.HOLE_BLAST_RADIUS = 7
 
-TowerRound.WALK_BONUS = 0.25 -- en la ronda se corre un 25 % más
+TowerRound.WALK_BONUS = 0.2 -- en la ronda se corre un 20 % más
 TowerRound.SHIELD_SECONDS = 10
 TowerRound.PUSH_RANGE = 10
 TowerRound.PUSH_SPEED = 70 -- velocidad horizontal del empujón (studs/s)
@@ -369,7 +369,9 @@ export type Layout = {
 }
 
 local function circle(count: number, minRadius: number): { { x: number, z: number } }
-	local radius = math.max(minRadius, count * TowerRound.TOWER_SPACING / (2 * math.pi))
+	-- En línea recta entre vecinas (no por el arco), con 2 studs de margen por el redondeo a la rejilla.
+	local chord = TowerRound.TOWER_SPACING + 2
+	local radius = math.max(minRadius, chord / (2 * math.sin(math.pi / math.max(count, 2))))
 	local list = {}
 	for i = 1, count do
 		local angle = (i - 1) / count * 2 * math.pi
