@@ -147,12 +147,14 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
 
   | Objeto | Probabilidad | Usos | Qué hace |
   |---|---|---|---|
-  | Bloques | 34 % | 8 | pone un bloque delante de tus pies (puentes) |
-  | Empujón | 20 % | 3 | empuja al jugador que tengas delante |
-  | Plataforma | 16 % | 1 | crea un suelo de 3x3 bloques bajo tus pies |
-  | Escudo | 12 % | 1 | nadie puede empujarte durante 10 s (ni bombas ni rayos) |
-  | Escalera | 10 % | 2 | 4 escalones subiendo hacia donde miras |
-  | Bomba | 8 % | 1 | cae 9 studs delante y explota a los 1,5 s: rompe bloques construidos y empuja (no a quien la lanza) |
+  | Bloques | 30 % | 8 | pone un bloque delante de tus pies (puentes) |
+  | Empujón | 17 % | 3 | empuja al jugador que tengas delante |
+  | Plataforma | 14 % | 1 | crea un suelo de 3x3 bloques bajo tus pies |
+  | Escudo | 11 % | 1 | nadie puede empujarte durante 10 s (ni bombas ni rayos) |
+  | Escalera | 8 % | 2 | 4 escalones subiendo hacia donde miras |
+  | Bomba | 6 % | 1 | cae 9 studs delante y explota a los 1,5 s: rompe bloques construidos y empuja (no a quien la lanza) |
+  | Arpón | 7 % | 2 | dispara al rival que apuntas (hasta 45 studs) y lo trae volando hasta tu torre; se ve en rojo a quién darías |
+  | Gancho | 7 % | 2 | te engancha a la torre, bloque o islote que apuntas (6-45 studs) y te lanza encima; se ve dónde aterrizas |
 
 - **Arenas:** cada ronda las torres se colocan de una forma distinta a la anterior: **Anillo**,
   **Cuadrícula**, **Zigzag** (vecinos más cerca) o **Corona** (círculo con un islote de 3x3 en el centro).

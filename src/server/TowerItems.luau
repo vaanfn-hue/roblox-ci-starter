@@ -270,7 +270,7 @@ local function pointOf(position: Vector3): TowerRound.Point
 end
 
 -- Cuerda visible un instante entre dos piezas (Beam: se replica a todos).
-function TowerItems._rope(self: any, from: BasePart, to: BasePart, color: Color3)
+local function rope(from: BasePart, to: BasePart, color: Color3)
 	local a0 = Instance.new("Attachment")
 	a0.Name = "RopeStart"
 	a0.Parent = from
@@ -325,7 +325,7 @@ function TowerItems._harpoon(self: any, player: Player, root: BasePart): boolean
 	end
 	local target = targets[index]
 	local targetRoot = rootOf(target) :: BasePart
-	self:_rope(root, targetRoot, HARPOON_COLOR)
+	rope(root, targetRoot, HARPOON_COLOR)
 	if self:isShielded(target) then
 		notify(player, `{target.DisplayName} tiene escudo: el arpón rebota`)
 		return true
@@ -365,7 +365,7 @@ function TowerItems._grapple(self: any, player: Player, root: BasePart): boolean
 		self._deps.notify(player, "🪝 No hay dónde engancharse: apunta a una torre o a un bloque")
 		return false
 	end
-	self:_rope(root, parts[index], GRAPPLE_COLOR)
+	rope(root, parts[index], GRAPPLE_COLOR)
 	local v =
 		TowerRound.launchVelocity(pointOf(root.Position), points[index], Workspace.Gravity, MovementRules.PUSH_SECONDS)
 	self._deps.knockback(player, Vector3.new(v.x, v.y, v.z))
