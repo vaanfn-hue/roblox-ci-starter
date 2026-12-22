@@ -16,6 +16,7 @@ local player = Players.LocalPlayer
 local UnlocksUI = {}
 
 local CHECK_SECONDS = 0.5
+local CALM_SECONDS = 3.2 -- pantalla despejada este rato: deja sitio a "¡ELIMINADO!", la tabla y el objetivo
 
 local open: { [string]: boolean } = {}
 
@@ -80,9 +81,13 @@ function UnlocksUI.start(gui: ScreenGui, features: { [string]: { GuiObject } })
 	task.spawn(function()
 		local first = true
 		local pending = true
+		local calmSince = os.clock()
 		while pending do
+			if busy() then
+				calmSince = os.clock()
+			end
 			local s = snapshot()
-			if s and (first or not busy()) then
+			if s and (first or os.clock() - calmSince >= CALM_SECONDS) then
 				pending = false
 				local revealed = false
 				for feature in features do
