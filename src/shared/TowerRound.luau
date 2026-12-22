@@ -103,7 +103,7 @@ TowerRound.ITEMS = {
 		name = "Cambiazo",
 		weight = 5,
 		uses = 1,
-		description = "Cambia tu sitio por el del rival que apuntas: úsalo cuando el tuyo se hunda",
+		description = "Cambia tu sitio por el del rival que apuntas",
 		rarity = "epico",
 	},
 	{
