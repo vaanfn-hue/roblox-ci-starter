@@ -10,12 +10,16 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Monetization = require(ReplicatedStorage.Shared.Monetization)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local PlayerStore = require(script.Parent.PlayerStore)
 
 local MonetizationService = {}
+
+local CONFIRM_TRIES = 5 -- la compra puede tardar unos segundos en verse
+local CONFIRM_WAIT = 2
 
 export type Options = {
 	notify: (player: Player, message: string) -> (),
@@ -35,12 +39,13 @@ local function ledgerOf(player: Player): Monetization.Ledger?
 	return profile.data.purchases :: Monetization.Ledger
 end
 
--- ¿Tiene el pase? nil si Roblox no responde (se reintenta más tarde).
+-- ¿Ha comprado el pase? nil si Roblox no responde. Las pruebas gratis (Active sin Owned) no cuentan: lo que
+-- dan los pases se queda guardado y alguien podría llevárselo sin pagar.
 local function ownsPass(player: Player, pass: Monetization.Pass): boolean?
-	local ok, owns = pcall(function()
-		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.id)
+	local ok, ownership = pcall(function()
+		return (MarketplaceService :: any):GetPassOwnershipAsync(player, pass.id)
 	end)
-	return if ok then owns == true else nil
+	return if ok and type(ownership) == "table" then ownership.Owned == true else nil
 end
 
 local function applyPasses(player: Player, owned: { [string]: boolean })
@@ -62,7 +67,7 @@ local function ownedPasses(player: Player): { [string]: boolean }
 end
 
 -- Al cargar los datos del jugador: limpia el registro de recibos y comprueba sus pases.
--- Puede esperar a Roblox (UserOwnsGamePassAsync), así que va antes de las ganancias offline.
+-- Puede esperar a Roblox (GetPassOwnershipAsync), así que va antes de las ganancias offline.
 function MonetizationService.load(player: Player)
 	local profile = PlayerStore.get(player)
 	if profile then
@@ -115,17 +120,32 @@ function MonetizationService.start(options: Options)
 	notify = options.notify
 	MarketplaceService.ProcessReceipt = processReceipt
 
-	-- Pase comprado dentro del juego: se aplica al momento (si no, al volver a entrar).
+	-- Pase comprado dentro del juego: se aplica al momento (si no, al volver a entrar). El aviso no basta:
+	-- también salta con las pruebas gratis y un tramposo puede fingirlo, así que se pregunta a Roblox.
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
-		if not purchased then
+		local pass = Monetization.passById(passId)
+		if not purchased or pass == nil then
 			return
 		end
-		local pass = Monetization.passById(passId)
-		if pass == nil then
+		local confirmed = RunService:IsStudio() -- en Studio la compra es de mentira y Roblox no la apunta
+		for _ = 1, CONFIRM_TRIES do
+			if confirmed or player.Parent == nil then
+				break
+			end
+			confirmed = ownsPass(player, pass) == true
+			if not confirmed then
+				task.wait(CONFIRM_WAIT)
+			end
+		end
+		if player.Parent == nil then
+			return -- ya no está: se le aplica al volver a entrar
+		end
+		if not confirmed then
+			notify(player, `{pass.icon} Si has comprado {pass.name}, vuelve a entrar para activarlo`)
 			return
 		end
 		local owned = ownedPasses(player)
-		owned[pass.key] = true -- la compra acaba de confirmarse aunque la consulta aún no lo refleje
+		owned[pass.key] = true
 		applyPasses(player, owned)
 		notify(player, `{pass.icon} ¡Gracias! Ya tienes {pass.name}`)
 	end)

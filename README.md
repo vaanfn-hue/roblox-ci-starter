@@ -472,6 +472,10 @@ Un camino de **30 niveles** que se sube jugando, con un premio gratis por nivel 
    copia sus ids.
 3. Pega los 5 ids en `Monetization.PASSES` / `Monetization.PRODUCTS` (campo `id`) y sube el cambio.
 4. Prueba en Studio: las compras de prueba no cobran Robux.
+
+El **Pase premium** ya está creado y puesto (id 2129549161). No actives sus pruebas gratis en Creator Hub: el
+juego no las cuenta como compra, así que quien la probase no recibiría nada.
+
 ## Lanzamiento
 
 ### Analíticas

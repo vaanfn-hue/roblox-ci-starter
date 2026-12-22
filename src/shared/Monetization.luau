@@ -48,7 +48,7 @@ Monetization.PASSES = {
 	},
 	{
 		key = "premium",
-		id = 0,
+		id = 2129549161,
 		name = "Pase premium",
 		description = "Abre la fila premium del pase en todas las temporadas: 3 mascotas y 8 skins exclusivas",
 		icon = "👑",
