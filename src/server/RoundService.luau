@@ -307,6 +307,7 @@ local function decorPart(parent: Instance, props: { [string]: any }): Part
 end
 
 local function decorateTower(parent: Instance, x: number, z: number, width: number, bottom: number, color: Color3)
+	local dim = color:Lerp(Color3.new(0, 0, 0), 0.45) -- que se reconozca sin deslumbrar
 	local half = width / 2
 	local runeTop = TowerRound.TOWER_TOP - 3
 	local runeBottom = math.max(bottom, TowerRound.lavaStart()) + 2
@@ -316,8 +317,8 @@ local function decorateTower(parent: Instance, x: number, z: number, width: numb
 		local face = CFrame.new(x, 0, z) * CFrame.Angles(0, yaw, 0)
 		-- Runa: una línea vertical con tres rombos.
 		decorPart(parent, {
-			Material = Enum.Material.Neon,
-			Color = color,
+			Material = Enum.Material.SmoothPlastic,
+			Color = dim,
 			Transparency = 0.25,
 			Size = Vector3.new(0.35, runeHeight, 0.2),
 			CFrame = face * CFrame.new(0, runeBottom + runeHeight / 2, -half - 0.08),
@@ -326,7 +327,7 @@ local function decorateTower(parent: Instance, x: number, z: number, width: numb
 			local y = runeBottom + runeHeight * (i / 4)
 			decorPart(parent, {
 				Material = Enum.Material.Neon,
-				Color = color,
+				Color = dim,
 				Transparency = 0.1,
 				Size = Vector3.new(1.4, 1.4, 0.2),
 				CFrame = face * CFrame.new(0, y, -half - 0.1) * CFrame.Angles(0, 0, math.rad(45)),
@@ -824,7 +825,7 @@ function RoundService.start(options: Options)
 			tower.Material = Enum.Material.Basalt
 			tower.Color = Color3.fromRGB(62, 50, 74)
 			tower.Parent = arena
-			-- Anillo de neón con el color del jugador cerca de la cima: se reconoce cada torre de lejos.
+			-- Anillo con el color del jugador cerca de la cima: se reconoce cada torre de lejos.
 			local band = Instance.new("Part")
 			band.Name = "TowerBand"
 			band.Anchored = true
@@ -832,7 +833,7 @@ function RoundService.start(options: Options)
 			band.CanQuery = false
 			band.CanTouch = false
 			band.CastShadow = false
-			band.Material = Enum.Material.Neon
+			band.Material = Enum.Material.SmoothPlastic
 			band.Color = COLORS[(index - 1) % #COLORS + 1]
 			band.Size = Vector3.new(width + 0.3, 0.6, width + 0.3)
 			band.Position = Vector3.new(pos.x, TowerRound.TOWER_TOP - 1.2, pos.z)

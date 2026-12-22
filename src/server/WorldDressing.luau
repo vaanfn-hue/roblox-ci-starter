@@ -45,11 +45,27 @@ local decor: Folder
 -- ===== Piezas =====
 
 -- El neón brilla según lo claro que sea su color: se apaga aquí para que ninguna pieza deslumbre.
--- La lava y las brasas se quedan algo más vivas que las líneas, aros y farolillos.
-local function softNeon(color: Color3, name: string): Color3
+local function softNeon(color: Color3): Color3
 	local h, s, v = color:ToHSV()
-	local hot = string.find(name, "Lava") or string.find(name, "Coals") or string.find(name, "Flame")
-	return Color3.fromHSV(h, s * 0.9, v * (if hot then 0.7 else 0.5))
+	return Color3.fromHSV(h, s * 0.8, v * 0.5)
+end
+
+-- Líneas, aros y remates: color sin brillo propio. La lava lleva costra. Solo brilla lo que da luz.
+local PAINTED = { "Line", "Ring", "Stripe", "Band", "Trim", "Rim", "Rug", "Eye", "ArchGlow", "PlanterGlow" }
+local function calmNeon(p: BasePart)
+	if string.find(p.Name, "Lava") and p.Name ~= "LavaSea" then
+		p.Material = Enum.Material.CrackedLava
+		return
+	end
+	for _, word in PAINTED do
+		if string.find(p.Name, word) then
+			local h, s, v = p.Color:ToHSV()
+			p.Material = Enum.Material.SmoothPlastic
+			p.Color = Color3.fromHSV(h, s * 0.75, v * 0.7)
+			return
+		end
+	end
+	p.Color = softNeon(p.Color)
 end
 
 local function part(parent: Instance, props: { [string]: any }): Part
@@ -67,7 +83,7 @@ local function part(parent: Instance, props: { [string]: any }): Part
 		(p :: any)[key] = value
 	end
 	if p.Material == Enum.Material.Neon then
-		p.Color = softNeon(p.Color, p.Name)
+		calmNeon(p)
 	end
 	p.Parent = parent
 	return p
@@ -546,7 +562,7 @@ local function dressExisting()
 	local lobby = Workspace:FindFirstChild("TowerLobby")
 	local pad = lobby and lobby:FindFirstChild("Pad")
 	if pad and pad:IsA("BasePart") then
-		pad.Color = softNeon(PALETTE.purple, pad.Name)
+		pad.Color = softNeon(PALETTE.purple)
 		pad.Material = Enum.Material.Neon
 	end
 end

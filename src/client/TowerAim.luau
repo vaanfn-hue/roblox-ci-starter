@@ -377,6 +377,8 @@ function TowerAim.start()
 		aimToggled = not aimToggled
 	end)
 
+	context.Parent = player:WaitForChild("PlayerScripts")
+
 	local lastBlock = 0
 	local function usesOf(tool: Tool): number
 		local uses = tool:GetAttribute("Uses")
