@@ -80,9 +80,9 @@ function UiPolish.start(gui: ScreenGui)
 		end)
 	end
 
-	-- Los paneles los crean otros módulos al arrancar: se esperan un momento.
-	task.spawn(function()
-		for _, name in PANELS do
+	-- Los paneles los crean otros módulos al arrancar: se espera a cada uno por separado (el de Robux puede no existir).
+	for _, name in PANELS do
+		task.spawn(function()
 			local panel = findPanel(gui, name)
 			local waited = 0
 			while panel == nil and waited < 10 do
@@ -91,10 +91,10 @@ function UiPolish.start(gui: ScreenGui)
 			end
 			if panel then
 				watch(panel)
+				refresh()
 			end
-		end
-		refresh()
-	end)
+		end)
+	end
 end
 
 return UiPolish
