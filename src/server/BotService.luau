@@ -352,6 +352,9 @@ function BotService.targets(self: any): { TowerItems.BotTarget }
 						end
 					end)
 				end,
+				nudge = function(velocity: Vector3)
+					bot.root.AssemblyLinearVelocity = velocity
+				end,
 				hit = function(attacker: Player)
 					bot.lastHitBy = attacker
 					bot.lastHitAt = os.clock()

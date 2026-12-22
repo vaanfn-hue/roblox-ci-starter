@@ -130,7 +130,6 @@ TowerMaps.WIND_FIRST = 12 -- segundo de la primera racha
 TowerMaps.WIND_EVERY = 9
 TowerMaps.WIND_WARNING = 2 -- el viento se ve estos segundos antes de empujar
 TowerMaps.WIND_SPEED = 14 -- studs/s durante el empujón (≈3.5 studs: desde el centro de la torre no caes)
-TowerMaps.WIND_BOT_FACTOR = 0.2 -- los bots vuelan más rato con cada empujón: se les da menos
 TowerMaps.BOLT_FIRST = 22
 TowerMaps.BOLT_EVERY = 14
 

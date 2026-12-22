@@ -71,10 +71,7 @@ local function storm(context: Context, notify: Notify, setWind: (Vector3) -> ())
 		if elapsed >= gustAt then
 			gustAt += TowerMaps.WIND_EVERY
 			announced = false
-			context.items:gust(
-				Vector3.new(math.cos(angle), 0, math.sin(angle)) * TowerMaps.WIND_SPEED,
-				TowerMaps.WIND_BOT_FACTOR
-			)
+			context.items:gust(Vector3.new(math.cos(angle), 0, math.sin(angle)) * TowerMaps.WIND_SPEED)
 			setWind(Vector3.zero)
 		end
 		if elapsed >= boltAt then

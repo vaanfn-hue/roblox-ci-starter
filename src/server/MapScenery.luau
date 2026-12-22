@@ -178,19 +178,17 @@ end
 -- ===== Tormenta: islas en el cielo dentro de un anillo de nubes negras, con lluvia =====
 
 local function storm(parent: Instance, center: Vector3)
-	-- Banco de nubes: bolas de terreno que se funden unas con otras. Más claras arriba; tapa el horizonte.
+	-- Banco de nubes: bolas de terreno que se funden unas con otras. Tapa el horizonte.
+	-- Son de nieve: TowerMapClient la oscurece mientras se está en este mapa.
 	local terrain = Workspace.Terrain
-	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(50, 48, 72))
-	terrain:SetMaterialColor(Enum.Material.Salt, Color3.fromRGB(104, 102, 138))
 	for layer = 0, 6 do
 		local radius = 138 + layer * 8
 		local size = 40 - layer * 2
 		local count = math.ceil(2 * math.pi * radius / (size * 0.9))
 		for i = 1, count do
 			local angle = (i + rng:NextNumber(-0.3, 0.3)) / count * math.pi * 2
-			local material = if rng:NextNumber() < layer / 6 then Enum.Material.Salt else Enum.Material.Limestone
 			local position = around(center, angle, radius + rng:NextNumber(-6, 6), -30 + layer * 27)
-			terrain:FillBall(position, size * rng:NextNumber(0.75, 1.2), material)
+			terrain:FillBall(position, size * rng:NextNumber(0.75, 1.2), Enum.Material.Snow)
 		end
 	end
 	-- Suelo de nubes.
@@ -251,11 +249,12 @@ local function storm(parent: Instance, center: Vector3)
 	})
 	emitter(rain, {
 		Texture = "rbxasset://textures/particles/sparkles_main.dds",
-		Color = ColorSequence.new(Color3.fromRGB(180, 200, 240)),
-		Size = NumberSequence.new(0.5),
-		Squash = NumberSequence.new(2.2),
-		Transparency = NumberSequence.new(0.45),
-		Rate = 220,
+		Color = ColorSequence.new(Color3.fromRGB(215, 228, 255)),
+		LightEmission = 0.4,
+		Size = NumberSequence.new(1.1),
+		Squash = NumberSequence.new(2.6),
+		Transparency = NumberSequence.new(0.2),
+		Rate = 280,
 		Lifetime = NumberRange.new(1.2, 1.4),
 		Speed = NumberRange.new(85, 100),
 		SpreadAngle = Vector2.new(3, 3),

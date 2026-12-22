@@ -26,6 +26,7 @@ export type BotTarget = {
 	name: string,
 	root: () -> BasePart?,
 	knock: (velocity: Vector3, seconds: number?) -> (),
+	nudge: (velocity: Vector3) -> (), -- lo desplaza sin tumbarlo (viento)
 	hit: (attacker: Player) -> (),
 	move: (position: Vector3) -> (), -- lo cambia de sitio (Cambiazo, Ruleta de torres)
 }
@@ -51,7 +52,7 @@ export type TowerItems = {
 	isFree: (self: TowerItems, x: number, y: number, z: number) -> boolean,
 	crumble: (self: TowerItems, fraction: number, rng: Random) -> number,
 	crackAt: (self: TowerItems, x: number, y: number, z: number, color: Color3) -> boolean,
-	gust: (self: TowerItems, velocity: Vector3, botFactor: number) -> (),
+	gust: (self: TowerItems, velocity: Vector3) -> (),
 	blast: (self: TowerItems, center: Vector3, radius: number, color: Color3) -> number,
 	shockwave: (self: TowerItems, center: Vector3, radius: number, speed: number, except: Player?) -> { Player },
 }
@@ -261,10 +262,14 @@ function TowerItems.crackAt(self: any, x: number, y: number, z: number, color: C
 end
 
 -- Racha de viento (Tormenta): empuja a todos los que no llevan escudo.
-function TowerItems.gust(self: any, velocity: Vector3, botFactor: number)
+function TowerItems.gust(self: any, velocity: Vector3)
 	for _, target in self:_targets(nil) do
 		if not self:_shieldedTarget(target) then
-			self:_knock(target, if target.bot then velocity * botFactor else velocity)
+			if target.bot then
+				target.bot.nudge(velocity)
+			else
+				self:_knock(target, velocity)
+			end
 		end
 	end
 end

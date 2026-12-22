@@ -27,7 +27,7 @@ local function rgb(c: TowerMaps.Rgb): Color3
 end
 
 -- Luz de cada mapa. La niebla del Chaos Engine toca Density, Haze y Offset: aquí, solo el color.
-type Mood = { light: { [string]: any }, air: { [string]: any } }
+type Mood = { snow: Color3?, light: { [string]: any }, air: { [string]: any } }
 
 local MOODS: { [string]: Mood } = {
 	glaciar = {
@@ -41,12 +41,13 @@ local MOODS: { [string]: Mood } = {
 		air = { Color = Color3.fromRGB(180, 215, 245), Decay = Color3.fromRGB(110, 150, 200) },
 	},
 	tormenta = {
+		snow = Color3.fromRGB(92, 90, 128), -- las nubes son de nieve: aquí, de tormenta
 		light = {
-			ClockTime = 17.9,
-			Ambient = Color3.fromRGB(74, 74, 112),
-			OutdoorAmbient = Color3.fromRGB(100, 100, 146),
+			ClockTime = 16.9,
+			Ambient = Color3.fromRGB(100, 98, 142),
+			OutdoorAmbient = Color3.fromRGB(136, 134, 184),
 			ColorShift_Top = Color3.fromRGB(170, 175, 230),
-			ExposureCompensation = 0,
+			ExposureCompensation = 0.25,
 		},
 		air = { Color = Color3.fromRGB(120, 118, 160), Decay = Color3.fromRGB(60, 56, 96) },
 	},
@@ -62,7 +63,10 @@ local function startMood(state: Folder)
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 	local base: Mood? = nil -- cómo estaba la lobby
 	local shown = ""
+	local terrain = Workspace.Terrain
+	local snow = terrain:GetMaterialColor(Enum.Material.Snow)
 	local function apply(mood: Mood)
+		terrain:SetMaterialColor(Enum.Material.Snow, mood.snow or snow)
 		Theme.tween(Lighting, MOOD_SECONDS, mood.light)
 		if atmosphere then
 			Theme.tween(atmosphere, MOOD_SECONDS, mood.air)
