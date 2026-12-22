@@ -2180,14 +2180,7 @@ local function championsHall(parent: Instance)
 				Position = base + Vector3.new(0, y, 0),
 			})
 		end
-		local flame = prop(parent, {
-			Name = "HallFlame",
-			Material = Enum.Material.Neon,
-			Color = PALETTE.yellow,
-			Size = Vector3.new(2.4, 0.8, 2.4),
-			Position = base + Vector3.new(0, 21.2, 0),
-		})
-		fire(flame, 4)
+		firePost(parent, base + Vector3.new(0, 20.8, 0), 0.4, 3)
 	end
 	-- Trofeo gigante a cada lado de la escalinata.
 	for _, side in { -1, 1 } do
