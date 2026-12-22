@@ -68,7 +68,13 @@ local function makeIcon(parent: GuiObject, itemId: string): ViewportFrame
 		ZIndex = 12,
 	}, parent) :: ViewportFrame
 	local model = ItemModels.build(itemId, player:GetAttribute("ToolSkin"))
-	model:PivotTo(ItemModels.pose(itemId))
+	local pose = ItemModels.pose(itemId)
+	if itemId == "arpon" then
+		-- Apuntando hacia abajo: arriba a la derecha el número de usos le tapaba la punta.
+		model:ScaleTo(0.8)
+		pose = CFrame.Angles(0, 0, math.rad(-80)) * pose
+	end
+	model:PivotTo(pose)
 	model.Parent = viewport
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 30
