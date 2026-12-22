@@ -416,14 +416,7 @@ function TowerRound.stairCells(x: number, y: number, z: number, lookX: number, l
 end
 
 -- Dónde cae una bomba: BOMB_DISTANCE delante (o `distance`), sin salirse de la arena.
-function TowerRound.bombTarget(
-	x: number,
-	y: number,
-	z: number,
-	lookX: number,
-	lookZ: number,
-	distance: number?
-): Cell
+function TowerRound.bombTarget(x: number, y: number, z: number, lookX: number, lookZ: number, distance: number?): Cell
 	local reach = distance or TowerRound.BOMB_DISTANCE
 	local length = math.sqrt(lookX * lookX + lookZ * lookZ)
 	local ux, uz = 0, 0

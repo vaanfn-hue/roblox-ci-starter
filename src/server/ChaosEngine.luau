@@ -169,9 +169,7 @@ local HANDLERS: { [string]: (context: Context, tools: Tools) -> Handle } = {
 				end
 				for _, player in context.alivePlayers() do
 					local character = player.Character
-					local root = if character
-						then character:FindFirstChild("HumanoidRootPart") :: BasePart?
-						else nil
+					local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
 					if root and (root.Position - chest.Position).Magnitude <= ChaosEvents.CHEST_REACH then
 						done = true
 						local legendary = tools.rng:NextNumber() < ChaosEvents.CHEST_LEGENDARY

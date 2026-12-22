@@ -84,8 +84,7 @@ function LavaService.new(arena: Folder): LavaService
 		Speed = NumberRange.new(1, 4),
 	})
 	part.Parent = arena
-	local self =
-		setmetatable({ _part = part, _height = start, _base = start, _surge = 0, _floor = start }, LavaService)
+	local self = setmetatable({ _part = part, _height = start, _base = start, _surge = 0, _floor = start }, LavaService)
 	return (self :: any) :: LavaService
 end
 
