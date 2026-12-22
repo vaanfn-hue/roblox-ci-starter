@@ -147,10 +147,10 @@ local function makeVignette(gui: ScreenGui): Frame
 		Visible = false,
 	}, gui)
 	local edges = {
-		{ UDim2.new(1, 0, 0.28, 0), UDim2.fromScale(0, 0), 90 },
-		{ UDim2.new(1, 0, 0.28, 0), UDim2.fromScale(0, 0.72), -90 },
-		{ UDim2.new(0.2, 0, 1, 0), UDim2.fromScale(0, 0), 0 },
-		{ UDim2.new(0.2, 0, 1, 0), UDim2.fromScale(0.8, 0), 180 },
+		{ UDim2.fromScale(1, 0.28), UDim2.fromScale(0, 0), 90 },
+		{ UDim2.fromScale(1, 0.28), UDim2.fromScale(0, 0.72), -90 },
+		{ UDim2.fromScale(0.2, 1), UDim2.fromScale(0, 0), 0 },
+		{ UDim2.fromScale(0.2, 1), UDim2.fromScale(0.8, 0), 180 },
 	}
 	for _, edge in edges do
 		local strip = Theme.new("Frame", {
