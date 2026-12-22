@@ -149,9 +149,11 @@ local function crystal(parent: Instance, base: Vector3, color: Color3, scale: nu
 		local height = rng:NextNumber(3, 6) * scale
 		prop(parent, {
 			Name = "Crystal",
-			Material = Enum.Material.Neon,
-			Color = color,
-			Transparency = 0.1,
+			-- Solo una punta brilla: con las tres de neón el brillo lo tapaba todo.
+			Material = if i == 1 then Enum.Material.Neon else Enum.Material.Glass,
+			Color = if i == 1 then color:Lerp(Color3.new(0, 0, 0), 0.35) else color,
+			Transparency = if i == 1 then 0.1 else 0.2,
+			Reflectance = if i == 1 then 0 else 0.1,
 			Size = Vector3.new(1.2 * scale, height, 1.2 * scale),
 			CFrame = CFrame.new(base + Vector3.new(0, height / 2 - 0.5, 0))
 				* CFrame.Angles(0, math.rad(i * 120 + rng:NextNumber(0, 40)), 0)
@@ -1012,8 +1014,8 @@ local function chaosEmblem(parent: Instance)
 		Shape = Enum.PartType.Cylinder,
 		Material = Enum.Material.Neon,
 		Color = PALETTE.orange,
-		Transparency = 0.85,
-		Size = Vector3.new(20, 1.6, 1.6),
+		Transparency = 0.9,
+		Size = Vector3.new(20, 0.7, 0.7),
 		CFrame = CFrame.new(0, 11, 0) * CFrame.Angles(0, 0, math.rad(90)),
 		CastShadow = false,
 	})
@@ -2241,9 +2243,10 @@ local function garden(parent: Instance)
 		})
 		local water = disc(parent, spot + Vector3.new(0, 0.42, 0), radius, 0.3, {
 			Name = "PoolWater",
-			Material = Enum.Material.Neon,
-			Color = if i == 2 then Color3.fromRGB(60, 210, 220) else Color3.fromRGB(80, 170, 255),
-			Transparency = 0.2,
+			Material = Enum.Material.Glass,
+			Color = if i == 2 then Color3.fromRGB(40, 170, 180) else Color3.fromRGB(50, 120, 200),
+			Transparency = 0.15,
+			Reflectance = 0.15,
 		})
 		emitter(water, {
 			Texture = "rbxasset://textures/particles/smoke_main.dds",
@@ -2511,8 +2514,7 @@ local function hub(parent: Instance)
 	camp(parent)
 	theatre(parent)
 
-	-- Arcos con el nombre de cada sitio, a la salida de la plaza.
-	districtArch(parent, Vector3.new(-64, 0, 0), 20, "⚔️ TORRES DEL CAOS", PALETTE.purple)
+	-- Arcos con el nombre de cada sitio, a la salida de la plaza (el minijuego ya tiene su cartel).
 	districtArch(parent, Vector3.new(0, 0, -66), 20, "🏆 CAMPEONES", PALETTE.yellow)
 	districtArch(parent, Vector3.new(57, 0, 0), 20, "🥚 SANTUARIO", PALETTE.green)
 	districtArch(parent, Vector3.new(0, 0, 57), 20, "🌋 CALDERA", PALETTE.orange)

@@ -68,10 +68,12 @@ local function stand(folder: Folder, egg: Pets.Egg, spot: Vector3, onOpen: (stri
 	local signPoint = Instance.new("Attachment")
 	signPoint.Name = "SignPoint"
 	signPoint.Parent = base
-	signPoint.WorldPosition = spot + Vector3.new(0, PEDESTAL_TOP + EGG_HEIGHT + HOVER + 4, 0)
+	-- El del medio va más alto para que no lo tapen los de al lado.
+	local raise = if egg.id == "bosque" then 9 else 4
+	signPoint.WorldPosition = spot + Vector3.new(0, PEDESTAL_TOP + EGG_HEIGHT + HOVER + raise, 0)
 	local sign = Theme.new("BillboardGui", {
 		Name = "Sign",
-		Size = UDim2.fromOffset(230, 70),
+		Size = UDim2.fromOffset(210, 70),
 		MaxDistance = 90,
 		LightInfluence = 0,
 		Adornee = signPoint,
