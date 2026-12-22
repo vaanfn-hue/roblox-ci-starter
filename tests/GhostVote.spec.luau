@@ -78,6 +78,11 @@ describe("Eventos nuevos", function()
 		expect(ChaosEvents.fairSpot(spots, players)).toBe(2)
 		expect(ChaosEvents.fairSpot({}, players)).toBeNil()
 		expect(ChaosEvents.fairSpot(spots, {})).toBe(1)
+		-- Equidistante pero pegado a los dos: con distancia mínima gana el lejano.
+		local close = { { x = 0, z = 0 }, { x = 10, z = 0 } }
+		local choices = { { x = 5, z = 0 }, { x = 40, z = 0 } }
+		expect(ChaosEvents.fairSpot(choices, close)).toBe(1)
+		expect(ChaosEvents.fairSpot(choices, close, 14)).toBe(2)
 	end)
 end)
 

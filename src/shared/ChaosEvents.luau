@@ -127,6 +127,7 @@ ChaosEvents.EVENTS = {
 ChaosEvents.CHEST_MIN_RADIUS = 12
 ChaosEvents.CHEST_MAX_RADIUS = 27
 ChaosEvents.CHEST_REACH = 6
+ChaosEvents.CHEST_MIN_GAP = 14 -- nunca cae más cerca que esto de nadie: hay que ir a por él
 ChaosEvents.CHEST_LEGENDARY = 0.4 -- probabilidad de Agujero negro (si no, Cambiazo)
 ChaosEvents.CHEST_LAVA_GAP = 9 -- queda como poco a esta altura sobre la lava
 
@@ -220,9 +221,10 @@ function ChaosEvents.rotation(count: number, roll: number): { number }
 end
 
 -- Sitio más justo para el cofre: donde menos diferencia hay entre el jugador más cercano y el más lejano.
+-- Con `minGap`, los sitios a menos de esa distancia de alguien solo se usan si no hay otros.
 export type Spot = { x: number, z: number }
 
-function ChaosEvents.fairSpot(spots: { Spot }, players: { Spot }): number?
+function ChaosEvents.fairSpot(spots: { Spot }, players: { Spot }, minGap: number?): number?
 	local best, bestGap = nil, math.huge
 	for index, spot in spots do
 		local near, far = math.huge, 0
@@ -231,6 +233,9 @@ function ChaosEvents.fairSpot(spots: { Spot }, players: { Spot }): number?
 			near, far = math.min(near, distance), math.max(far, distance)
 		end
 		local gap = if #players > 0 then far - near else 0
+		if near < (minGap or 0) then
+			gap += 1000 -- demasiado cerca de alguien: último recurso
+		end
 		if gap < bestGap then
 			best, bestGap = index, gap
 		end

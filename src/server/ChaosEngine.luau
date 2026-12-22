@@ -92,7 +92,7 @@ local function chestSpot(context: Context, rng: Random): Vector3?
 	for _, standing in context.standing() do
 		table.insert(players, { x = standing.position.X, z = standing.position.Z })
 	end
-	local index = ChaosEvents.fairSpot(spots, players)
+	local index = ChaosEvents.fairSpot(spots, players, ChaosEvents.CHEST_MIN_GAP)
 	return if index then Vector3.new(spots[index].x, y, spots[index].z) else nil
 end
 
