@@ -1,6 +1,6 @@
 --!strict
 -- Shop: las tiendas de monedas de la plaza (lógica pura, con tests).
---   · Pociones: efectos temporales (x2 monedas, suerte en los huevos, velocidad en Torres del Caos).
+--   · Pociones: efectos temporales (x2 monedas, suerte en los huevos, velocidad y salto en Torres del Caos).
 --     Comprar otra igual alarga el tiempo, hasta MAX_POTION_MINUTES.
 --   · Cristales: cosméticos para siempre (aspecto de los bloques y rastros detrás del personaje).
 -- Los precios son segundos de ingresos (como los premios), así valen igual al principio y al final.
@@ -14,9 +14,10 @@ export type Item = {
 	name: string,
 	icon: string,
 	description: string,
+	rarity: "comun" | "raro" | "epico" | "legendario",
 	priceSeconds: number, -- segundos de ingresos que cuesta
 	minutes: number?, -- pociones: lo que dura
-	effect: string?, -- pociones: "coins" | "luck" | "speed"
+	effect: string?, -- pociones: "coins" | "luck" | "speed" | "jump"
 	slot: string?, -- cristales: "skin" | "trail"
 	material: string?, -- aspecto de los bloques (nombre de Enum.Material)
 	color: { number }?, -- RGB
@@ -35,29 +36,47 @@ Shop.MIN_PRICE = 500
 Shop.MAX_POTION_MINUTES = 60
 Shop.COIN_MULTIPLIER = 2
 Shop.SPEED_BONUS = 0.2
+Shop.JUMP_BONUS = 0.25
+-- Oferta del día: un objeto distinto cada día (el mismo para todos), más barato.
+Shop.DEAL_DISCOUNT = 0.3
+Shop.SECONDS_PER_DAY = 86400
 
 -- stylua: ignore
 local ITEMS: { Item } = {
-	{ id = "monedas", shop = "pociones", name = "Poción de monedas", icon = "🧪",
-		description = "x2 monedas durante 10 min", priceSeconds = 300, minutes = 10, effect = "coins" },
-	{ id = "suerte", shop = "pociones", name = "Poción de suerte", icon = "🍀",
-		description = "Huevos: más mascotas raras durante 10 min", priceSeconds = 240, minutes = 10, effect = "luck" },
-	{ id = "velocidad", shop = "pociones", name = "Poción de velocidad", icon = "⚡",
+	{ id = "monedas", shop = "pociones", name = "Poción de monedas", icon = "🧪", rarity = "epico",
+		description = "x2 monedas durante 10 min", priceSeconds = 300, minutes = 10, effect = "coins",
+		color = { 255, 210, 64 } },
+	{ id = "suerte", shop = "pociones", name = "Poción de suerte", icon = "🍀", rarity = "raro",
+		description = "Huevos: más mascotas raras durante 10 min", priceSeconds = 240, minutes = 10, effect = "luck",
+		color = { 70, 220, 110 } },
+	{ id = "velocidad", shop = "pociones", name = "Poción de velocidad", icon = "⚡", rarity = "comun",
 		description = "+20 % de velocidad en Torres del Caos durante 10 min", priceSeconds = 150, minutes = 10,
-		effect = "speed" },
-	{ id = "cristal", shop = "cristales", name = "Bloques de cristal", icon = "💎",
+		effect = "speed", color = { 40, 190, 255 } },
+	{ id = "salto", shop = "pociones", name = "Poción de salto", icon = "🦘", rarity = "comun",
+		description = "+25 % de salto en Torres del Caos durante 10 min", priceSeconds = 150, minutes = 10,
+		effect = "jump", color = { 255, 120, 200 } },
+	{ id = "cristal", shop = "cristales", name = "Bloques de cristal", icon = "💎", rarity = "comun",
 		description = "Tus bloques, de cristal azul brillante", priceSeconds = 900, slot = "skin",
 		material = "Glass", color = { 110, 200, 255 }, transparency = 0.25 },
-	{ id = "hielo", shop = "cristales", name = "Bloques de hielo", icon = "❄️",
+	{ id = "hielo", shop = "cristales", name = "Bloques de hielo", icon = "❄️", rarity = "raro",
 		description = "Tus bloques, de hielo", priceSeconds = 1200, slot = "skin",
 		material = "Ice", color = { 190, 235, 255 } },
-	{ id = "fuego", shop = "cristales", name = "Bloques de magma", icon = "🔥",
+	{ id = "obsidiana", shop = "cristales", name = "Bloques de obsidiana", icon = "🌑", rarity = "raro",
+		description = "Tus bloques, de roca volcánica negra", priceSeconds = 1500, slot = "skin",
+		material = "Basalt", color = { 40, 30, 52 } },
+	{ id = "fuego", shop = "cristales", name = "Bloques de magma", icon = "🔥", rarity = "epico",
 		description = "Tus bloques, de roca con magma", priceSeconds = 1800, slot = "skin",
 		material = "CrackedLava", color = { 255, 120, 40 } },
-	{ id = "brasas", shop = "cristales", name = "Rastro de brasas", icon = "✨",
+	{ id = "neon", shop = "cristales", name = "Bloques de neón", icon = "🟪", rarity = "legendario",
+		description = "Tus bloques brillan en la oscuridad", priceSeconds = 3600, slot = "skin",
+		material = "Neon", color = { 190, 90, 255 } },
+	{ id = "brasas", shop = "cristales", name = "Rastro de brasas", icon = "✨", rarity = "raro",
 		description = "Un rastro de fuego detrás de ti", priceSeconds = 1200, slot = "trail",
 		color = { 255, 170, 40 }, color2 = { 255, 40, 20 } },
-	{ id = "arcoiris", shop = "cristales", name = "Rastro arcoíris", icon = "🌈",
+	{ id = "estelar", shop = "cristales", name = "Rastro estelar", icon = "🌌", rarity = "epico",
+		description = "Un rastro de galaxia detrás de ti", priceSeconds = 2000, slot = "trail",
+		color = { 120, 90, 255 }, color2 = { 20, 10, 60 } },
+	{ id = "arcoiris", shop = "cristales", name = "Rastro arcoíris", icon = "🌈", rarity = "legendario",
 		description = "Un rastro de colores detrás de ti", priceSeconds = 2700, slot = "trail",
 		color = { 255, 80, 200 }, color2 = { 80, 220, 255 } },
 }
@@ -86,10 +105,17 @@ function Shop.newState(): State
 	return { owned = {}, skin = nil, trail = nil, potions = {} }
 end
 
--- Precio en monedas con los ingresos por segundo del jugador (sin pociones).
-function Shop.price(item: Item, income: number): number
+-- Oferta del día: el objeto rebajado hoy (cambia cada día UTC y es el mismo para todos).
+function Shop.dailyDeal(now: number): string
+	local day = math.floor(now / Shop.SECONDS_PER_DAY)
+	return ITEMS[(day * 7) % #ITEMS + 1].id
+end
+
+-- Precio en monedas con los ingresos por segundo del jugador (sin pociones). deal: rebajado por la oferta.
+function Shop.price(item: Item, income: number, deal: boolean?): number
 	local safe = if income == income and income > 0 then income else 0
-	return math.max(Shop.MIN_PRICE, math.floor(item.priceSeconds * safe))
+	local seconds = if deal then item.priceSeconds * (1 - Shop.DEAL_DISCOUNT) else item.priceSeconds
+	return math.max(Shop.MIN_PRICE, math.floor(seconds * safe))
 end
 
 -- Repara lo guardado: solo objetos que existen, equipados que se tienen y pociones aún activas.
@@ -226,6 +252,10 @@ end
 
 function Shop.speedBonus(state: State, now: number): number
 	return if Shop.hasEffect(state, "speed", now) then Shop.SPEED_BONUS else 0
+end
+
+function Shop.jumpBonus(state: State, now: number): number
+	return if Shop.hasEffect(state, "jump", now) then Shop.JUMP_BONUS else 0
 end
 
 -- Tirada de huevo con suerte: la mejor de dos (los números altos son las mascotas más raras).

@@ -399,10 +399,14 @@ RoundService.start({
 	-- Poderes de las mascotas equipadas: el atributo lo escribe solo el servidor (ver más arriba).
 	powers = function(player: Player)
 		local totals = PetPowers.total(Pets.decodeEquipped(player:GetAttribute("EquippedPets")))
-		-- Poción de velocidad de la tienda (atributo del servidor), además de las mascotas.
+		-- Pociones de velocidad y salto de la tienda (atributos del servidor), además de las mascotas.
 		local potion = player:GetAttribute("PotionSpeed")
 		if type(potion) == "number" and potion > 0 and potion <= 1 then
 			totals.speed += potion
+		end
+		local jump = player:GetAttribute("PotionJump")
+		if type(jump) == "number" and jump > 0 and jump <= 1 then
+			totals.jump += jump
 		end
 		return totals
 	end,

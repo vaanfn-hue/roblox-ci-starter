@@ -80,6 +80,35 @@ describe("Shop: cristales", function()
 	end)
 end)
 
+describe("Shop: oferta del día y rareza", function()
+	it("cada objeto tiene rareza y la oferta es un objeto real que cambia cada día", function()
+		local rarities = { comun = true, raro = true, epico = true, legendario = true }
+		for _, item in Shop.ITEMS do
+			expect(rarities[item.rarity]).toBe(true)
+		end
+		local today = Shop.dailyDeal(NOW)
+		expect(Shop.item(today) ~= nil).toBe(true)
+		expect(Shop.dailyDeal(NOW + 10)).toBe(today)
+		local seen = {}
+		for day = 0, #Shop.ITEMS - 1 do
+			seen[Shop.dailyDeal(day * Shop.SECONDS_PER_DAY + 5)] = true
+		end
+		local count = 0
+		for _ in seen do
+			count += 1
+		end
+		expect(count).toBe(#Shop.ITEMS)
+	end)
+
+	it("la oferta rebaja el precio y la poción de salto da su bonus", function()
+		local item = Shop.item("neon") :: Shop.Item
+		expect(Shop.price(item, 100, true)).toBe(math.floor(item.priceSeconds * 0.7 * 100))
+		local state = Shop.buy(Shop.newState(), "salto", NOW) :: Shop.State
+		expect(Shop.jumpBonus(state, NOW + 1)).toBe(Shop.JUMP_BONUS)
+		expect(Shop.jumpBonus(state, NOW + 601)).toBe(0)
+	end)
+end)
+
 describe("Shop: datos guardados", function()
 	it("sin datos, vacío; con basura, se repara", function()
 		local state, repaired = Shop.sanitize(nil, NOW)

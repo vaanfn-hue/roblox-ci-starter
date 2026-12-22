@@ -4,7 +4,7 @@
 -- jugador) y se aplican los efectos. El cliente solo pide: todo lo decide el servidor.
 -- Efectos que publica como atributos del jugador (los leen otros sistemas):
 --   PotionMultiplier (x2 monedas) → PlayerDataService.incomePerSecond
---   PotionLuck (suerte) → apertura de huevos · PotionSpeed → poderes en Torres del Caos
+--   PotionLuck (suerte) → apertura de huevos · PotionSpeed y PotionJump → poderes en Torres del Caos
 --   BlockSkin (aspecto de los bloques) → TowerItems · Potions (JSON, segundos que quedan) → la interfaz
 
 local HttpService = game:GetService("HttpService")
@@ -88,6 +88,7 @@ local function publish(player: Player, state: Shop.State)
 	player:SetAttribute("PotionMultiplier", Shop.coinMultiplier(state, now))
 	player:SetAttribute("PotionLuck", Shop.hasEffect(state, "luck", now))
 	player:SetAttribute("PotionSpeed", Shop.speedBonus(state, now))
+	player:SetAttribute("PotionJump", Shop.jumpBonus(state, now))
 	player:SetAttribute("BlockSkin", state.skin)
 	local left = {}
 	for id in state.potions do
@@ -110,17 +111,26 @@ local function info(player: Player, ok: boolean, reason: string?): { [string]: a
 	end
 	local income = incomeForPrice(player)
 	local now = os.time()
+	local deal = Shop.dailyDeal(now)
 	local items = {}
 	for _, item in Shop.ITEMS do
 		table.insert(items, {
 			id = item.id,
-			price = Shop.price(item, income),
+			price = Shop.price(item, income, item.id == deal),
+			fullPrice = Shop.price(item, income),
 			owned = state.owned[item.id] == true,
 			equipped = state.skin == item.id or state.trail == item.id,
 			secondsLeft = Shop.secondsLeft(state, item.id, now),
 		})
 	end
-	return { ok = ok, reason = reason, items = items, coins = profile.data.wallet.coins }
+	return {
+		ok = ok,
+		reason = reason,
+		items = items,
+		coins = profile.data.wallet.coins,
+		deal = deal,
+		dealEndsIn = Shop.SECONDS_PER_DAY - now % Shop.SECONDS_PER_DAY,
+	}
 end
 
 local function buy(player: Player, id: any, options: Options): (boolean, string?)
@@ -133,7 +143,8 @@ local function buy(player: Player, id: any, options: Options): (boolean, string?
 	if nextState == nil then
 		return false, reason
 	end
-	local price = Shop.price(item, incomeForPrice(player))
+	local now = os.time()
+	local price = Shop.price(item, incomeForPrice(player), item.id == Shop.dailyDeal(now))
 	local nextWallet = Economy.buy(profile.data.wallet, price)
 	if nextWallet == nil then
 		return false, "dinero"

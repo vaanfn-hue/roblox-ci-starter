@@ -11,6 +11,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -1206,6 +1207,224 @@ end
 
 -- Puesto de mercado: mostrador, toldo de rayas, cartel y mercancía.
 type StallGoods = "potions" | "crystals" | "eggs" | "forge"
+-- Tendero de cada puesto: nombre, colores de la ropa y del sombrero.
+-- stylua: ignore
+local KEEPERS: { [string]: { name: string, icon: string, robe: Color3, hat: Color3 } } = {
+	potions = { name = "Zara la Alquimista", icon = "🧙", robe = Color3.fromRGB(110, 50, 170), hat = PALETTE.purple },
+	crystals = { name = "Cuarzo el Joyero", icon = "💎", robe = Color3.fromRGB(30, 90, 150), hat = PALETTE.blue },
+	forge = { name = "Brasa la Herrera", icon = "⚒️", robe = Color3.fromRGB(120, 60, 30), hat = PALETTE.orange },
+	eggs = { name = "Nido el Criador", icon = "🥚", robe = Color3.fromRGB(150, 120, 40), hat = PALETTE.yellow },
+}
+local KEEPER_IDLE = "rbxassetid://507766388"
+
+-- Cartel flotante con el icono y el nombre (se ve desde lejos para encontrar el puesto).
+local function floatingLabel(
+	parent: BasePart,
+	text: string,
+	color: Color3,
+	offset: Vector3,
+	size: Vector2,
+	far: number
+)
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "StallLabel"
+	gui.Size = UDim2.fromOffset(size.X, size.Y)
+	gui.StudsOffsetWorldSpace = offset
+	gui.MaxDistance = far
+	gui.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.Text = text
+	label.TextColor3 = Color3.new(1, 1, 1)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 3
+	stroke.Color = color:Lerp(Color3.new(0, 0, 0), 0.6)
+	stroke.Parent = label
+	label.Parent = gui
+	gui.Parent = parent
+end
+
+local function keeper(parent: Instance, face: CFrame, goods: StallGoods)
+	local info = KEEPERS[goods]
+	if info == nil then
+		return
+	end
+	local description = Instance.new("HumanoidDescription")
+	description.HeadColor = Color3.fromRGB(240, 196, 150)
+	description.TorsoColor = info.robe
+	description.LeftArmColor = info.robe
+	description.RightArmColor = info.robe
+	description.LeftLegColor = info.robe:Lerp(Color3.new(0, 0, 0), 0.4)
+	description.RightLegColor = info.robe:Lerp(Color3.new(0, 0, 0), 0.4)
+	local ok, model = pcall(function()
+		return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+	end)
+	if not ok or model == nil then
+		warn(`[WorldDressing] no se pudo crear el tendero {info.name}: {model}`)
+		return
+	end
+	model.Name = "StallKeeper"
+	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = d.Name == "HumanoidRootPart"
+			d.CanCollide = false
+			d.CanQuery = false
+		end
+	end
+	-- Detrás del mostrador, mirando a la plaza.
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
+	local height = humanoid.HipHeight + root.Size.Y / 2
+	model:PivotTo(face * CFrame.new(0, height, 1.7))
+	model.Parent = parent
+	local head = model:FindFirstChild("Head") :: BasePart?
+	if head then
+		-- Sombrero del color del puesto: ala y copa (soldados a la cabeza).
+		local top = head.CFrame * CFrame.new(0, head.Size.Y / 2, 0)
+		local brim = prop(model, {
+			Name = "HatBrim",
+			Shape = Enum.PartType.Cylinder,
+			Material = Enum.Material.Fabric,
+			Color = info.hat:Lerp(Color3.new(0, 0, 0), 0.3),
+			Size = Vector3.new(0.15, 2.1, 2.1),
+			CFrame = top * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			Anchored = false,
+		})
+		local crown = prop(model, {
+			Name = "HatCrown",
+			Shape = Enum.PartType.Cylinder,
+			Material = Enum.Material.Fabric,
+			Color = info.hat,
+			Size = Vector3.new(1, 1.2, 1.2),
+			CFrame = top * CFrame.new(0, 0.55, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			Anchored = false,
+		})
+		for _, piece in { brim, crown } do
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = head
+			weld.Part1 = piece
+			weld.Parent = piece
+		end
+		floatingLabel(head, `{info.icon} {info.name}`, info.hat, Vector3.new(0, 2.6, 0), Vector2.new(200, 30), 45)
+	end
+	local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+	animator.Parent = humanoid
+	local animation = Instance.new("Animation")
+	animation.AnimationId = KEEPER_IDLE
+	local loaded, track = pcall(function()
+		return animator:LoadAnimation(animation)
+	end)
+	if loaded and track then
+		track.Looped = true
+		track:Play()
+	end
+end
+
+-- Escaparate: pedestal con el objeto estrella del puesto girando y brillando encima.
+local function showcase(parent: Instance, face: CFrame, color: Color3, goods: StallGoods)
+	local base = face * CFrame.new(5.4, 0, -2.4)
+	part(parent, {
+		Name = "ShowcasePedestal",
+		Material = Enum.Material.Slate,
+		Color = PALETTE.rockLight,
+		Size = Vector3.new(1.8, 2.4, 1.8),
+		CFrame = base * CFrame.new(0, 1.2, 0),
+	})
+	prop(parent, {
+		Name = "ShowcaseRim",
+		Material = Enum.Material.Neon,
+		Color = color,
+		Size = Vector3.new(2, 0.2, 2),
+		CFrame = base * CFrame.new(0, 2.45, 0),
+		CastShadow = false,
+	})
+	local center = base * CFrame.new(0, 4.4, 0)
+	local item
+	if goods == "potions" then
+		item = prop(parent, {
+			Name = "ShowcasePotion",
+			Shape = Enum.PartType.Ball,
+			Material = Enum.Material.Neon,
+			Color = color,
+			Size = Vector3.one * 1.8,
+			CFrame = center,
+			CastShadow = false,
+		})
+	elseif goods == "crystals" then
+		item = prop(parent, {
+			Name = "ShowcaseCrystal",
+			Material = Enum.Material.Glass,
+			Color = color,
+			Transparency = 0.15,
+			Reflectance = 0.2,
+			Size = Vector3.one * 1.5,
+			CFrame = center * CFrame.Angles(math.rad(45), 0, math.rad(35)),
+			CastShadow = false,
+		})
+	elseif goods == "eggs" then
+		item = prop(parent, {
+			Name = "ShowcaseEgg",
+			Shape = Enum.PartType.Ball,
+			Material = Enum.Material.SmoothPlastic,
+			Color = color,
+			Size = Vector3.new(1.6, 2, 1.6),
+			CFrame = center,
+			CastShadow = false,
+		})
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = item
+	else
+		item = prop(parent, {
+			Name = "ShowcaseIngot",
+			Material = Enum.Material.Metal,
+			Color = PALETTE.yellow,
+			Reflectance = 0.3,
+			Size = Vector3.new(2, 0.7, 1),
+			CFrame = center,
+			CastShadow = false,
+		})
+	end
+	item:SetAttribute("SpinSpeed", 60)
+	CollectionService:AddTag(item, "ChaosSpin")
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 10
+	light.Brightness = 2
+	light.Shadows = false
+	light.Parent = item
+	emitter(item, {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(color, Color3.new(1, 1, 1)),
+		LightEmission = 1,
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) }),
+		Transparency = NumberSequence.new(0.2, 1),
+		Lifetime = NumberRange.new(0.8, 1.4),
+		Rate = 6,
+		Speed = NumberRange.new(0.5, 1.5),
+		SpreadAngle = Vector2.new(180, 180),
+	})
+end
+
+-- Alfombra de luz delante del mostrador: marca dónde ponerse para abrir la tienda.
+local function stallRug(parent: Instance, face: CFrame, color: Color3)
+	prop(parent, {
+		Name = "StallRug",
+		Shape = Enum.PartType.Cylinder,
+		Material = Enum.Material.Neon,
+		Color = color,
+		Transparency = 0.55,
+		Size = Vector3.new(0.12, 5, 5),
+		CFrame = face * CFrame.new(0, 0.06, -3.6) * CFrame.Angles(0, 0, math.rad(90)),
+		CastShadow = false,
+	})
+end
+
 local function stall(parent: Instance, base: Vector3, title: string, color: Color3, goods: StallGoods)
 	local face = CFrame.lookAt(base, Vector3.new(0, base.Y, 0)) -- el frente mira a la plaza
 	local counter = part(parent, {
@@ -1375,6 +1594,15 @@ local function stall(parent: Instance, base: Vector3, title: string, color: Colo
 		Size = Vector3.new(1.8, 1.4, 1.4),
 		CFrame = face * CFrame.new(-5.2, 2.5, 1) * CFrame.Angles(0, 0, math.rad(90)),
 	})
+	-- Tendero, escaparate, alfombra y cartel flotante (para encontrar el puesto desde lejos).
+	showcase(parent, face, color, goods)
+	stallRug(parent, face, color)
+	local info = KEEPERS[goods]
+	if info then
+		local text = `{info.icon} {string.upper(title)}`
+		floatingLabel(sign, text, color, Vector3.new(0, 4.2, 0), Vector2.new(260, 54), 160)
+	end
+	task.spawn(keeper, parent, face, goods)
 end
 
 local function plazaLife(parent: Instance)
