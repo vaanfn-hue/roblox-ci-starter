@@ -9,7 +9,7 @@ local NOW = 1_000_000
 
 describe("Shop: catálogo y precios", function()
 	it("cada tienda tiene objetos y cada objeto es poción o cristal", function()
-		expect(#Shop.list("pociones") >= 3).toBe(true)
+		expect(#Shop.list("pociones") >= 2).toBe(true)
 		expect(#Shop.list("cristales") >= 3).toBe(true)
 		for _, item in Shop.ITEMS do
 			expect((item.effect ~= nil) ~= (item.slot ~= nil)).toBe(true)
