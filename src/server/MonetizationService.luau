@@ -90,7 +90,7 @@ local function processReceipt(info: { [string]: any }): Enum.ProductPurchaseDeci
 	local purchaseId = tostring(info.PurchaseId)
 	if not Monetization.hasReceipt(ledger, purchaseId) then
 		local base = Monetization.coinsFor(product, PlayerDataService.incomePerSecond(player) or 0)
-		local paid = PlayerDataService.addCoins(player, base)
+		local paid = PlayerDataService.addCoins(player, base, "IAP", product.key)
 		if paid == nil then
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end

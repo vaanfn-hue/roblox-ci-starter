@@ -151,7 +151,8 @@ local function checkAchievements(player: Player)
 		-- Primero se apunta: si algo falla después, el premio no se paga dos veces.
 		if Social.unlock(state, achievement.id) then
 			local income = PlayerDataService.incomePerSecond(player) or 0
-			local paid = PlayerDataService.addCoins(player, Social.reward(achievement, income)) or 0
+			local reward = Social.reward(achievement, income)
+			local paid = PlayerDataService.addCoins(player, reward, "Gameplay", "Achievement") or 0
 			notify(
 				player,
 				`🏅 ¡Logro! {achievement.icon} {achievement.name}: +{Format.number(paid)} monedas · título "{achievement.title}" disponible`
@@ -273,7 +274,12 @@ local function claimSeason(player: Player)
 				end
 				Social.claimSeason(state, lastWeek)
 				local income = PlayerDataService.incomePerSecond(player) or 0
-				local paid = PlayerDataService.addCoins(player, math.max(1000, math.floor(income * seconds))) or 0
+				local paid = PlayerDataService.addCoins(
+					player,
+					math.max(1000, math.floor(income * seconds)),
+					"TimedReward",
+					"WeeklyRank"
+				) or 0
 				notify(player, `🌟 ¡Quedaste #{rank} la semana pasada! Premio: +{Format.number(paid)} monedas`)
 				publish(player)
 			end

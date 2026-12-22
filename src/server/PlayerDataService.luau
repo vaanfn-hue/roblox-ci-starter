@@ -10,6 +10,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Progression = require(ReplicatedStorage.Shared.Progression)
+local Settings = require(ReplicatedStorage.Shared.Settings)
+local Analytics = require(script.Parent.Analytics)
 local PlayerStore = require(script.Parent.PlayerStore)
 local WinsLeaderboard = require(script.Parent.WinsLeaderboard)
 
@@ -74,7 +76,8 @@ PlayerDataService.onWin = nil :: ((player: Player) -> ())?
 
 -- Suma monedas base (Economy.earn aplica el multiplicador de rebirth) y devuelve las que se han
 -- pagado de verdad, o nil si los datos no están cargados. Queda en el perfil: se guarda con él.
-function PlayerDataService.addCoins(player: Player, amount: number): number?
+-- kind y sku dicen de dónde salen (para las analíticas): por defecto "Gameplay".
+function PlayerDataService.addCoins(player: Player, amount: number, kind: string?, sku: string?): number?
 	local profile = PlayerStore.get(player)
 	if profile == nil or amount < 0 or amount ~= amount then
 		return nil
@@ -82,7 +85,9 @@ function PlayerDataService.addCoins(player: Player, amount: number): number?
 	local before = profile.data.wallet.coins
 	profile.data.wallet = Economy.earn(profile.data.wallet, amount)
 	PlayerDataService.refreshLeaderstats(player, profile.data.wallet)
-	return profile.data.wallet.coins - before
+	local paid = profile.data.wallet.coins - before
+	Analytics.earned(player, paid, profile.data.wallet.coins, kind or "Gameplay", sku)
+	return paid
 end
 
 -- ===== Progreso (Torres del Caos y recompensa diaria) =====
@@ -106,8 +111,22 @@ function PlayerDataService.loadProgress(player: Player)
 	if repaired then
 		warn(`[PlayerDataService] progreso de {player.Name} reparado al cargar`)
 	end
+	PlayerDataService.setSettings(player, progress.settings)
 	PlayerDataService.refreshProgress(player)
 	WinsLeaderboard.submit(player, progress.tower.wins)
+end
+
+-- Guarda los ajustes (validados: pueden venir del cliente) y los publica en atributos para el cliente.
+function PlayerDataService.setSettings(player: Player, raw: any)
+	local _, progress = progressOf(player)
+	if progress == nil then
+		return
+	end
+	local settings = Settings.sanitize(raw)
+	progress.settings = settings
+	player:SetAttribute("SettingMusic", settings.music)
+	player:SetAttribute("SettingSfx", settings.sfx)
+	player:SetAttribute("SettingEffects", settings.effects)
 end
 
 -- Columna Wins y atributos que lee el cliente (cartel y resultados).
@@ -176,7 +195,7 @@ function PlayerDataService.claimDaily(player: Player, now: number): (number?, nu
 		return nil, nil
 	end
 	progress.daily = daily
-	local paid = PlayerDataService.addCoins(player, Progression.dailyReward(income, day))
+	local paid = PlayerDataService.addCoins(player, Progression.dailyReward(income, day), "TimedReward", "Daily")
 	PlayerDataService.refreshProgress(player)
 	return day, paid
 end

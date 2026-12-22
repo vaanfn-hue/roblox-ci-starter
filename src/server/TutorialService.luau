@@ -10,6 +10,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
+local Analytics = require(script.Parent.Analytics)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
 local TutorialService = {}
@@ -80,7 +81,12 @@ local function check(player: Player)
 	setStep(player, nextIndex)
 	local income = PlayerDataService.incomePerSecond(player) or 0
 	for i, step in completed do
-		local paid = PlayerDataService.addCoins(player, Tutorial.reward(step, income)) or 0
+		local paid = PlayerDataService.addCoins(player, Tutorial.reward(step, income), "Onboarding", step.id) or 0
+		-- Embudo de primeros minutos: el paso 1 es "Entra", así que el paso n del tutorial es el n + 1.
+		local stepNumber = table.find(Tutorial.STEPS, step)
+		if stepNumber then
+			Analytics.onboarding(player, stepNumber + 1, step.title)
+		end
 		local finished = Tutorial.isDone(nextIndex) and i == #completed
 		completedRemote:FireClient(player, { id = step.id, title = step.title, reward = paid, finished = finished })
 		print(`[Tutorial] {player.Name} completa "{step.title}" (+{paid})`)
@@ -97,6 +103,9 @@ function TutorialService.load(player: Player)
 	local saved = Tutorial.sanitize(profile.data.progress.tutorial)
 	-- Sin paso guardado (datos de antes del tutorial): quien ya había jugado no lo repite.
 	profile.data.progress.tutorial = saved or Tutorial.initial(s)
+	if not Tutorial.isDone(stepOf(player) or Tutorial.DONE) then
+		Analytics.onboarding(player, 1, "Entra")
+	end
 
 	task.spawn(function()
 		if not isConnected(player) then

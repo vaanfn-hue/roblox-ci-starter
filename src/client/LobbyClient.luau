@@ -52,12 +52,17 @@ local function startMusic()
 	music:Play()
 
 	local function target(): number
-		return if player:GetAttribute("InTowerRound") == true then MUSIC_VOLUME_ROUND else MUSIC_VOLUME_HUB
+		local setting = player:GetAttribute("SettingMusic")
+		local scale = if type(setting) == "number" then setting else 1
+		return scale * (if player:GetAttribute("InTowerRound") == true then MUSIC_VOLUME_ROUND else MUSIC_VOLUME_HUB)
 	end
 	-- Entra poco a poco y se ajusta al entrar o salir de una ronda.
 	TweenService:Create(music, TweenInfo.new(4), { Volume = target() }):Play()
 	player:GetAttributeChangedSignal("InTowerRound"):Connect(function()
 		TweenService:Create(music, TweenInfo.new(1.5), { Volume = target() }):Play()
+	end)
+	player:GetAttributeChangedSignal("SettingMusic"):Connect(function()
+		TweenService:Create(music, TweenInfo.new(0.4), { Volume = target() }):Play()
 	end)
 end
 

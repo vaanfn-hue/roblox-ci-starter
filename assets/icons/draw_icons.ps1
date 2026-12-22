@@ -114,3 +114,20 @@ Save $b $g 'cart'
 
 "ok"
 
+
+# ---------- Engranaje (Ajustes) ----------
+$b, $g = New-Canvas
+$gear = New-Object System.Drawing.Drawing2D.GraphicsPath
+$pts = New-Object 'System.Drawing.PointF[]' 48
+for ($i = 0; $i -lt 48; $i++) {
+	$tooth = [Math]::Floor($i / 3) % 2
+	$r = if ($tooth -eq 0) { 112 } else { 86 }
+	$a = ($i / 48) * 2 * [Math]::PI + [Math]::PI / 48
+	$pts[$i] = New-Object System.Drawing.PointF (128 + [Math]::Cos($a) * $r), (128 + [Math]::Sin($a) * $r)
+}
+$gear.AddPolygon($pts)
+$gear.AddEllipse(88, 88, 80, 80)
+$gear.FillMode = 'Alternate'
+$g.FillPath((Grad 16 16 224 224 '#B8E4FF' '#2E6FD8'), $gear); $g.DrawPath((Pen '#0B1F4A' 12), $gear)
+Shine $g 70 40 80 26 100
+Save $b $g 'gear'

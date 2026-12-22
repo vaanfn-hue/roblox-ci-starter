@@ -23,6 +23,10 @@ local player = Players.LocalPlayer
 
 local Effects = {}
 
+-- Efectos reducidos (ajuste del jugador, o automático en móvil): sin temblores, destellos suaves y menos
+-- confeti. Lo cambia SettingsUI.
+Effects.reduced = false
+
 local SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local FIRE = "rbxasset://textures/particles/fire_main.dds"
@@ -117,12 +121,18 @@ end
 
 -- Temblor de cámara (se suma al movimiento normal de la cámara).
 function Effects.shake(power: number, seconds: number)
+	if Effects.reduced then
+		return
+	end
 	shakePower = math.max(shakePower, power)
 	shakeUntil = math.max(shakeUntil, os.clock() + seconds)
 end
 
 -- Destello de toda la pantalla.
 function Effects.flash(color: Color3, strength: number, seconds: number)
+	if Effects.reduced then
+		strength *= 0.35
+	end
 	local frame = Theme.new("Frame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = color,
@@ -273,7 +283,7 @@ function Effects.confetti()
 	}
 	local width = pops.AbsoluteSize.X
 	local height = pops.AbsoluteSize.Y
-	for i = 1, 60 do
+	for i = 1, if Effects.reduced then 18 else 60 do
 		local piece = Theme.new("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromOffset(math.random() * width, -20 - math.random() * 200),

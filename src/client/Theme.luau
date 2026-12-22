@@ -87,6 +87,7 @@ Theme.icons = {
 	upgrade = "rbxassetid://89065427574612",
 	medal = "rbxassetid://101058727956094",
 	cart = "rbxassetid://100976063451548",
+	gear = "rbxassetid://133341737091131",
 }
 
 -- ===== Construcción =====

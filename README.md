@@ -376,6 +376,48 @@ Cada semana es un data store ordenado distinto. Si recibes una petición de borr
    copia sus ids.
 3. Pega los 4 ids en `Monetization.PASSES` / `Monetization.PRODUCTS` (campo `id`) y sube el cambio.
 4. Prueba en Studio: las compras de prueba no cobran Robux.
+## Lanzamiento
+
+### Analíticas
+
+`src/server/Analytics.luau` manda a Roblox (`AnalyticsService`) lo que el Creator Dashboard no mide
+solo. Únicamente funciona en el juego **publicado** (en Studio no se registra nada) y los gráficos
+salen unas 24 h después en Creator Dashboard → tu experiencia → **Analíticas**.
+
+| Página del Dashboard | Qué verás |
+|---|---|
+| Economía (moneda `Coins`) | de dónde salen las monedas (`Income`, `TowerRound`, `EruptionOrb`, `Achievement`, `Daily`, `WeeklyRank`, `Offline`, tutorial, Robux) y en qué se gastan (`Upgrade`, `Rebirth`, `Egg_*`, `Zone_*`) |
+| Embudos → Onboarding | cuántos jugadores nuevos llegan a cada paso del tutorial (1 = entra, 2-6 = cada objetivo) |
+| Embudos → `TorresDelCaos` | cola → empieza la ronda → aguanta 1 minuto → gana |
+| Eventos personalizados | `RoundResult` (segundos aguantados, con resultado y nº de jugadores) y `PetHatched` (rareza, huevo y mascota) |
+
+Jugadores, retención, Robux y rendimiento ya los mide Roblox sin código. Los ingresos de cada segundo y
+las mejoras se juntan y se mandan una vez por minuto para no pasar del límite de eventos.
+
+### Ajustes del jugador
+
+Botón ⚙️ en el marcador: **Música** y **Sonidos** (100 % / 50 % / silencio) y **Efectos**
+(Automático / Completos / Reducidos). "Automático" reduce los efectos en pantallas táctiles: sin
+temblores de cámara, destellos suaves, menos confeti y partículas del mapa al 30 %. Se guardan con el
+progreso del jugador (`progress.settings`, validado por `src/shared/Settings.luau`).
+
+### Lista de lo que tienes que hacer tú antes de publicar
+
+1. **Iluminación:** Explorer → `Lighting` → *Technology* = **Future** (no se puede poner por script).
+2. **Productos con Robux:** crea los 2 pases y los 2 productos y pega sus ids (ver "Monetización").
+3. **Página del juego** (Creator Hub → tu experiencia → *Configurar*):
+   - nombre y descripción (qué es, cómo se juega, que es gratis);
+   - **icono** 512×512 y **miniaturas** 1920×1080 (capturas del hub volcánico, una ronda con lava y
+     la animación de abrir huevos);
+   - género y **cuestionario de madurez** (obligatorio para salir en búsquedas);
+   - dispositivos: ordenador, móvil, tablet y consola.
+4. **Acceso:** en *Permisos* pon el juego en **Público** cuando quieras abrirlo.
+5. **Datos:** activa *Allow HTTP Requests* solo si lo necesitas (el juego no lo usa) y deja
+   *Enable Studio Access to API Services* desactivado en el juego público si no vas a probar en él.
+6. **Prueba final** con *Test → Clients and Servers* (2-3 jugadores) y en un móvil real.
+7. **Después de publicar:** revisa las analíticas pasados 2-3 días. Lo más útil es en qué paso del
+   tutorial se va la gente y si los casuales llegan al primer rebirth.
+
 ## Poderes de las mascotas en la torre
 
 Cada mascota equipada da un poder en Torres del Caos (`src/shared/PetPowers.luau`); los de las 3 se suman con tope:

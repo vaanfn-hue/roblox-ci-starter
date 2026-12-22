@@ -451,6 +451,9 @@
         },
         "SetTitle": {
           "$className": "RemoteEvent"
+        },
+        "SaveSettings": {
+          "$className": "RemoteEvent"
         }
       },
       "TowerGame": {

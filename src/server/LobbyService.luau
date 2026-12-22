@@ -586,7 +586,12 @@ local function spawnOrb(folder: Folder, orb: Eruption.Orb, from: Vector3)
 			end
 			taken = true
 			local income = PlayerDataService.incomePerSecond(player) or 0
-			local paid = PlayerDataService.addCoins(player, Eruption.orbReward(income, orb.gold))
+			local paid = PlayerDataService.addCoins(
+				player,
+				Eruption.orbReward(income, orb.gold),
+				"Gameplay",
+				if orb.gold then "EruptionOrbGold" else "EruptionOrb"
+			)
 			ball:Destroy()
 			if paid and paid > 0 then
 				player:SetAttribute("OrbCoins", paid)

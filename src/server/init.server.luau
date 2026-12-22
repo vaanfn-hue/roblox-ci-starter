@@ -10,6 +10,7 @@ local PetPowers = require(ReplicatedStorage.Shared.PetPowers)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 local Zones = require(ReplicatedStorage.Shared.Zones)
+local Analytics = require(script.Analytics)
 local ChaosEngine = require(script.ChaosEngine)
 local PlayerDataService = require(script.PlayerDataService)
 local PlayerStore = require(script.PlayerStore)
@@ -27,6 +28,7 @@ WorldDressing.build()
 
 local buyUpgradeRemote = ReplicatedStorage.Remotes.BuyUpgrade :: RemoteFunction
 local rebirthRemote = ReplicatedStorage.Remotes.Rebirth :: RemoteFunction
+local saveSettingsRemote = ReplicatedStorage.Remotes.SaveSettings :: RemoteEvent
 local petsRemote = ReplicatedStorage.Remotes.Pets :: RemoteFunction
 local notifyRemote = ReplicatedStorage.Remotes.Notify :: RemoteEvent
 
@@ -85,6 +87,7 @@ PlayerStore.start({
 		)
 		local earned = profile.data.wallet.coins - before
 		if earned > 0 then
+			Analytics.earned(player, earned, profile.data.wallet.coins, "TimedReward", "Offline")
 			print(`[Server] {player.Name} estuvo fuera {math.floor(secondsAway / 60)} min y ganó {earned} monedas`)
 		end
 
@@ -103,7 +106,7 @@ PlayerStore.start({
 -- El cliente solo PIDE: el servidor comprueba el dinero y el precio con su propia copia
 -- de la cartera, así que un cliente modificado no puede hacer trampas.
 
-type BuyResult = { ok: boolean, reason: ("dinero" | "cargando" | "espera")? }
+type BuyResult = { ok: boolean, reason: ("dinero" | "cargando" | "espera")?, spent: number? }
 
 local purchaseLimiter = RateLimit.new(10, 8) -- ráfagas de 10 peticiones, 8/s sostenidas
 
@@ -120,13 +123,21 @@ local function handlePurchase(player: Player, transform: (Economy.Wallet) -> Eco
 	if nextWallet == nil then
 		return { ok = false, reason = "dinero" }
 	end
+	local spent = profile.data.wallet.coins - nextWallet.coins
 	profile.data.wallet = nextWallet
 	refreshLeaderstats(player, nextWallet)
-	return { ok = true }
+	return { ok = true, spent = spent }
 end
 
 buyUpgradeRemote.OnServerInvoke = function(player: Player): BuyResult
-	return handlePurchase(player, Economy.buyUpgrade)
+	local result = handlePurchase(player, Economy.buyUpgrade)
+	local profile = PlayerStore.get(player)
+	if result.ok and profile then
+		-- Las mejoras se compran muy seguido: se juntan y se envían una vez por minuto.
+		Analytics.accumulate(player, false, "Shop", "Upgrade", result.spent or 0, profile.data.wallet.coins)
+	end
+	result.spent = nil
+	return result
 end
 
 rebirthRemote.OnServerInvoke = function(player: Player): BuyResult
@@ -134,9 +145,25 @@ rebirthRemote.OnServerInvoke = function(player: Player): BuyResult
 	if result.ok then
 		local profile = PlayerStore.get(player)
 		print(`[Server] {player.Name} hizo rebirth (total: {profile and profile.data.wallet.rebirths})`)
+		if profile then
+			Analytics.spent(player, result.spent or 0, profile.data.wallet.coins, "Gameplay", "Rebirth")
+		end
 	end
+	result.spent = nil
 	return result
 end
+
+-- ===== Ajustes (música, sonidos y efectos) =====
+-- El cliente manda la tabla entera; PlayerDataService la valida con Settings.sanitize y la guarda.
+local settingsLimiter = RateLimit.new(6, 2)
+saveSettingsRemote.OnServerEvent:Connect(function(player: Player, raw: any)
+	if settingsLimiter:allow(player.UserId, os.clock()) then
+		PlayerDataService.setSettings(player, raw)
+	end
+end)
+Players.PlayerRemoving:Connect(function(player)
+	settingsLimiter:forget(player.UserId)
+end)
 
 -- ===== Mascotas =====
 -- Un solo remoto con una acción: "get", "hatch" (con el tipo de huevo), "equip", "unequip", "release"
@@ -198,6 +225,16 @@ petsRemote.OnServerInvoke = function(player: Player, action: any, petId: any): P
 		if nextPets then
 			profile.data.wallet = nextWallet
 			refreshLeaderstats(player, nextWallet)
+			Analytics.spent(player, price, nextWallet.coins, "Shop", `Egg_{egg.id}`)
+			if pet then
+				local kind = Pets.kind(pet.kind)
+				Analytics.event(
+					player,
+					"PetHatched",
+					1,
+					Analytics.fields(`Rarity - {kind and kind.rarity or "?"}`, `Egg - {egg.id}`, `Pet - {pet.kind}`)
+				)
+			end
 		end
 	elseif (action == "equip" or action == "unequip") and validId then
 		nextPets, reason = Pets.setEquipped(pets, petId, action == "equip")
@@ -256,6 +293,7 @@ local function unlockZone(player: Player, zone: Zones.Zone, promptPoint: Attachm
 	profile.data.wallet = nextWallet
 	profile.data.zones = nextZones
 	refreshLeaderstats(player, nextWallet)
+	Analytics.spent(player, zone.price, nextWallet.coins, "Shop", `Zone_{zone.id}`)
 	refreshZones(player, nextZones)
 	notifyRemote:FireClient(player, `¡Has desbloqueado {zone.name}! Dentro ganas x{zone.bonus}`)
 	print(`[Server] {player.Name} desbloqueó {zone.name}`)
@@ -324,6 +362,8 @@ task.spawn(function()
 				* PlayerDataService.friendMultiplier(player)
 			profile.data.wallet, remainders[player] = Economy.earnWithRemainder(wallet, income, remainders[player])
 			refreshLeaderstats(player, profile.data.wallet)
+			local earned = profile.data.wallet.coins - wallet.coins
+			Analytics.accumulate(player, true, "Gameplay", "Income", earned, profile.data.wallet.coins)
 		end
 	end
 end)
@@ -334,7 +374,9 @@ end)
 RoundService.start({
 	rewards = RewardService.new({
 		incomePerSecond = PlayerDataService.incomePerSecond,
-		addCoins = PlayerDataService.addCoins,
+		addCoins = function(player: Player, amount: number): number?
+			return PlayerDataService.addCoins(player, amount, "Gameplay", "TowerRound")
+		end,
 		rewardFor = TowerRound.reward,
 	}),
 	progress = {
@@ -349,6 +391,38 @@ RoundService.start({
 		notifyRemote:FireClient(player, message)
 	end,
 })
+
+-- ===== Analíticas de Torres del Caos =====
+-- Embudo por visita (cola → empieza → aguanta 1 minuto → gana) y el resultado de cada participante.
+Analytics.start()
+RoundService.queued:connect(function(player: Player)
+	Analytics.roundStep(player, 1, "En cola", true)
+end)
+RoundService.roundStarted:connect(function(_roundId: number, players: { Player })
+	for _, player in players do
+		Analytics.roundStep(player, 2, "Empieza la ronda")
+	end
+end)
+RoundService.roundEnded:connect(function(_roundId: number, outcome: string, rows: { any })
+	for _, row in rows do
+		local player = Players:GetPlayerByUserId(row.userId)
+		if player then
+			if row.survived >= Analytics.ROUND_MILESTONE_SECONDS then
+				Analytics.roundStep(player, 3, "Aguanta 1 minuto")
+			end
+			if row.status == "ganador" then
+				Analytics.roundStep(player, 4, "Gana")
+			end
+			Analytics.event(
+				player,
+				"RoundResult",
+				math.floor(row.survived),
+				Analytics.fields(`Outcome - {row.status}`, `Players - {#rows}`, `Round - {outcome}`)
+			)
+			Analytics.endRoundSession(player)
+		end
+	end
+end)
 
 -- Chaos Engine: eventos caóticos durante la ronda, enganchados a las señales de RoundService.
 ChaosEngine.start({

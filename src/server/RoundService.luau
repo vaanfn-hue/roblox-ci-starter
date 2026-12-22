@@ -31,6 +31,7 @@ RoundService.roundTicked = Signal.new() -- (roundId, elapsed, levelIndex), cada 
 RoundService.roundEnded = Signal.new() -- (roundId, outcome, rows)
 RoundService.playerEliminated = Signal.new() -- (roundId, player, reason "cayo" | "salio", segundo)
 RoundService.difficultyChanged = Signal.new() -- (roundId, level, levelIndex)
+RoundService.queued = Signal.new() -- (player), al entrar en la cola
 
 -- Lo que reciben los sistemas enganchados (Chaos Engine) para actuar sobre la ronda en marcha.
 export type RoundContext = {
@@ -756,6 +757,7 @@ function RoundService.start(options: Options)
 		end
 		table.insert(queue, player)
 		player:SetAttribute("TowerQueued", true)
+		RoundService.queued:fire(player)
 		options.notify(player, "Estás en la cola de Torres del Caos")
 	end
 

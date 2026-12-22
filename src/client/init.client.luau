@@ -20,6 +20,7 @@ local MarketStalls = require(script.MarketStalls)
 local RoundResultsUI = require(script.RoundResultsUI)
 local TutorialUI = require(script.TutorialUI)
 local RobuxShopUI = require(script.RobuxShopUI)
+local SettingsUI = require(script.SettingsUI)
 local AchievementsUI = require(script.AchievementsUI)
 local Sfx = require(script.Sfx)
 local Theme = require(script.Theme)
@@ -55,7 +56,7 @@ local hud = Theme.new("Frame", {
 	Name = "Hud",
 	AnchorPoint = Vector2.new(0.5, 0),
 	Position = UDim2.new(0.5, 0, 0, 10),
-	Size = UDim2.fromOffset(720, 58),
+	Size = UDim2.fromOffset(820, 58),
 	BackgroundTransparency = 1,
 }, gui)
 Theme.new("UIListLayout", {
@@ -443,6 +444,7 @@ TutorialUI.start(gui)
 
 -- Tienda de Robux (solo aparece cuando hay pases o productos con id en Monetization).
 local openRobuxShop = RobuxShopUI.start(gui, hud)
+SettingsUI.start(gui, hud)
 
 -- Logros y títulos (lo desbloqueado lo decide el servidor).
 AchievementsUI.start(gui, hud, remotes:WaitForChild("SetTitle") :: RemoteEvent)

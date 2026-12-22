@@ -3,6 +3,7 @@
 -- Usa sonidos que vienen con Roblox (rbxasset://sounds/…), así que no depende de audios subidos.
 -- Cada reproducción crea un AudioPlayer corto y lo borra al terminar; hay un tope de sonidos a la vez.
 
+local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 
 local Sfx = {}
@@ -47,13 +48,18 @@ end
 -- Reproduce un sonido por nombre. `volume` multiplica el volumen (0 = silencio) y `speed` cambia el tono.
 function Sfx.play(name: string, volume: number?, speed: number?)
 	local def = SOUNDS[name]
-	if def == nil or playing >= MAX_PLAYING or (volume and volume <= 0.01) then
+	-- Volumen de sonidos elegido en Ajustes (0 = silenciados).
+	local setting = Players.LocalPlayer:GetAttribute("SettingSfx")
+	if type(setting) ~= "number" then
+		setting = 1
+	end
+	if def == nil or playing >= MAX_PLAYING or (volume and volume <= 0.01) or setting <= 0.01 then
 		return
 	end
 	local device = getOutput()
 	local audio = Instance.new("AudioPlayer")
 	audio.Asset = def.asset
-	audio.Volume = def.volume * (volume or 1)
+	audio.Volume = def.volume * (volume or 1) * setting
 	audio.PlaybackSpeed = speed or def.speed or 1
 	audio.Parent = device.Parent
 	local wire = Instance.new("Wire")
