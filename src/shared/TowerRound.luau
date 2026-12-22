@@ -11,7 +11,7 @@ TowerRound.MIN_PLAYERS = 2
 TowerRound.MAX_PLAYERS = 12
 TowerRound.COUNTDOWN_SECONDS = 10 -- cuenta atrás en la cola; mientras, se vota el mapa (TowerMaps)
 TowerRound.START_SECONDS = 3 -- ya en la torre: quietos con "3, 2, 1" antes de poder moverse
-TowerRound.ROUND_SECONDS = 150 -- si se acaba el tiempo, ganan todos los que sigan en pie
+TowerRound.ROUND_SECONDS = 120 -- si se acaba el tiempo, ganan todos los que sigan en pie
 TowerRound.RESULTS_SECONDS = 5 -- pausa para ver los resultados antes de la siguiente cuenta atrás
 
 -- Centro de la arena: cambia con el mapa de cada ronda (setCenter). Empieza en el volcán, lejos del spawn.
@@ -19,10 +19,10 @@ TowerRound.ARENA_X = -1500
 TowerRound.ARENA_Z = 0
 TowerRound.ARENA_HALF_SIZE = 72 -- se puede construir hasta esta distancia del centro (en X y en Z)
 TowerRound.CELL = 3 -- rejilla de bloques (studs)
-TowerRound.TOWER_CELLS = 3 -- ancho de la cima de cada torre, en celdas (3 = plataforma de 3x3 bloques)
+TowerRound.TOWER_CELLS = 4 -- ancho de la cima de cada torre, en celdas (4 = plataforma de 4x4 bloques)
 TowerRound.TOWER_TOP = 60 -- altura de la parte de arriba de las torres
 TowerRound.TOWER_HEIGHT = 40
-TowerRound.TOWER_SPACING = 24 -- entre centros de torres vecinas: 15 studs de hueco, demasiado para saltar sin construir
+TowerRound.TOWER_SPACING = 27 -- entre centros de torres vecinas: 15 studs de hueco, demasiado para saltar sin construir
 TowerRound.BUILD_LIMIT = 45 -- no se construye más de esto por encima de las torres
 TowerRound.MAX_BLOCKS = 900 -- bloques como mucho en una ronda (para que no haya lag)
 
@@ -124,16 +124,23 @@ function TowerRound.setCenter(x: number, z: number)
 	TowerRound.ARENA_Z = z
 end
 
--- Celdas (x, z) que ocupa una torre centrada en (x, z): un cuadrado de TOWER_CELLS x TOWER_CELLS.
+-- Celdas (x, z) que ocupa la torre de la celda (x, z): un cuadrado de TOWER_CELLS x TOWER_CELLS. Si es par, no
+-- hay celda central y sobra una hacia +X y +Z (el centro de verdad lo da towerCenter).
 function TowerRound.towerCells(x: number, z: number): { { x: number, z: number } }
 	local cells = {}
-	local reach = (TowerRound.TOWER_CELLS - 1) // 2
-	for dx = -reach, reach do
-		for dz = -reach, reach do
+	local first, last = -((TowerRound.TOWER_CELLS - 1) // 2), TowerRound.TOWER_CELLS // 2
+	for dx = first, last do
+		for dz = first, last do
 			table.insert(cells, { x = x + dx * TowerRound.CELL, z = z + dz * TowerRound.CELL })
 		end
 	end
 	return cells
+end
+
+-- Centro de la torre de la celda (x, z): ahí va la pieza y ahí aparece el jugador.
+function TowerRound.towerCenter(x: number, z: number): (number, number)
+	local shift = if TowerRound.TOWER_CELLS % 2 == 0 then TowerRound.CELL / 2 else 0
+	return x + shift, z + shift
 end
 
 TowerRound.STAIR_STEPS = 4
@@ -151,7 +158,7 @@ TowerRound.HOLE_RADIUS = 24
 TowerRound.HOLE_PULL_SPEED = 34
 TowerRound.HOLE_BLAST_RADIUS = 7
 
-TowerRound.WALK_BONUS = 0.15 -- en la ronda se corre un 15 % más
+TowerRound.WALK_BONUS = 0.25 -- en la ronda se corre un 25 % más
 TowerRound.SHIELD_SECONDS = 10
 TowerRound.PUSH_RANGE = 10
 TowerRound.PUSH_SPEED = 70 -- velocidad horizontal del empujón (studs/s)

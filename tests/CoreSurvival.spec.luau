@@ -29,7 +29,7 @@ describe("DifficultyManager", function()
 		local level, index = DifficultyManager.levelAt(100)
 		expect(level.name).toBe("Caos")
 		expect(index).toBe(3)
-		expect(DifficultyManager.itemSecondsAt(170)).toBe(7)
+		expect(DifficultyManager.itemSecondsAt(170)).toBe(6)
 	end)
 
 	it("la lava no sube en calma y empieza justo al cambiar de nivel", function()

@@ -872,12 +872,13 @@ function RoundService.start(options: Options)
 		buildNucleus(r)
 		local botHomes: { { home: Vector3, color: Color3 } } = {}
 		for index, pos in towers do
+			local centerX, centerZ = TowerRound.towerCenter(pos.x, pos.z)
 			local tower = Instance.new("Part")
 			tower.Name = "Tower"
 			tower.Anchored = true
 			local width = TowerRound.CELL * TowerRound.TOWER_CELLS
 			tower.Size = Vector3.new(width, TowerRound.TOWER_HEIGHT, width)
-			tower.Position = Vector3.new(pos.x, bottom + TowerRound.TOWER_HEIGHT / 2, pos.z)
+			tower.Position = Vector3.new(centerX, bottom + TowerRound.TOWER_HEIGHT / 2, centerZ)
 			tower.Material = stoneOf(map)
 			tower.Color = rgb(map.stoneColor)
 			tower.Parent = arena
@@ -892,9 +893,9 @@ function RoundService.start(options: Options)
 			band.Material = Enum.Material.SmoothPlastic
 			band.Color = COLORS[(index - 1) % #COLORS + 1]
 			band.Size = Vector3.new(width + 0.3, 0.6, width + 0.3)
-			band.Position = Vector3.new(pos.x, TowerRound.TOWER_TOP - 1.2, pos.z)
+			band.Position = Vector3.new(centerX, TowerRound.TOWER_TOP - 1.2, centerZ)
 			band.Parent = arena
-			decorateTower(arena, pos.x, pos.z, width, bottom, COLORS[(index - 1) % #COLORS + 1], map)
+			decorateTower(arena, centerX, centerZ, width, bottom, COLORS[(index - 1) % #COLORS + 1], map)
 			for _, cell in TowerRound.towerCells(pos.x, pos.z) do
 				for y = bottom + TowerRound.CELL / 2, TowerRound.TOWER_TOP, TowerRound.CELL do
 					r.items:occupy(cell.x, y, cell.z)
@@ -905,7 +906,7 @@ function RoundService.start(options: Options)
 			if player == nil then
 				-- Torre de un bot.
 				table.insert(botHomes, {
-					home = Vector3.new(pos.x, TowerRound.TOWER_TOP + 4, pos.z),
+					home = Vector3.new(centerX, TowerRound.TOWER_TOP + 4, centerZ),
 					color = COLORS[(index - 1) % #COLORS + 1],
 				})
 				continue
@@ -938,7 +939,8 @@ function RoundService.start(options: Options)
 			end
 			local character = players[index].Character
 			if character then
-				character:PivotTo(CFrame.new(pos.x, TowerRound.TOWER_TOP + 4, pos.z))
+				local centerX, centerZ = TowerRound.towerCenter(pos.x, pos.z)
+				character:PivotTo(CFrame.new(centerX, TowerRound.TOWER_TOP + 4, centerZ))
 			end
 			hold(players[index])
 			r.guard:reset(players[index])

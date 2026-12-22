@@ -16,10 +16,10 @@ export type Level = {
 }
 
 DifficultyManager.LEVELS = {
-	{ name = "Calma", from = 0, lavaStep = 0, lavaStepSeconds = 5, itemSeconds = 10, chaosSeconds = 20 },
-	{ name = "El caos despierta", from = 45, lavaStep = 2, lavaStepSeconds = 5, itemSeconds = 10, chaosSeconds = 18 },
-	{ name = "Caos", from = 90, lavaStep = 3, lavaStepSeconds = 5, itemSeconds = 8, chaosSeconds = 14 },
-	{ name = "Infierno", from = 125, lavaStep = 3, lavaStepSeconds = 3, itemSeconds = 7, chaosSeconds = 10 },
+	{ name = "Calma", from = 0, lavaStep = 0, lavaStepSeconds = 5, itemSeconds = 8, chaosSeconds = 16 },
+	{ name = "El caos despierta", from = 30, lavaStep = 2, lavaStepSeconds = 5, itemSeconds = 8, chaosSeconds = 14 },
+	{ name = "Caos", from = 70, lavaStep = 3, lavaStepSeconds = 5, itemSeconds = 7, chaosSeconds = 12 },
+	{ name = "Infierno", from = 105, lavaStep = 4, lavaStepSeconds = 3, itemSeconds = 6, chaosSeconds = 10 },
 } :: { Level }
 
 -- Nivel en el segundo `elapsed` de la ronda, y su número (1 = el primero).

@@ -106,9 +106,9 @@ Botón azul a la izquierda (tecla **P**, cruceta arriba del mando) que abre el p
 
 Plataforma morada a la izquierda del spawn: acércate y pulsa **F** (botón **B** del mando, o toca
 el aviso en el móvil) para entrar o salir de la cola. Con 2 jugadores en cola empieza una cuenta
-atrás de 6 s (en Studio basta con 1, para poder probarlo solo).
+atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
 
-- Cada jugador aparece encima de una **torre con una cima de 3x3 bloques** (`TowerRound.TOWER_CELLS`),
+- Cada jugador aparece encima de una **torre con una cima de 4x4 bloques** (`TowerRound.TOWER_CELLS`),
   dentro del cráter de un volcán, lejos del hub (desde ahí no se ve la lobby). Las torres están demasiado
   separadas para saltar de una a otra.
 - **El Núcleo:** en el centro de todas las arenas flota una losa de 3x3, un bloque más alta que las torres,
@@ -145,14 +145,14 @@ atrás de 6 s (en Studio basta con 1, para poder probarlo solo).
 
   | Nivel | Desde | Lava | Objeto cada | Evento caótico cada |
   |---|---|---|---|---|
-  | Calma | 0:00 | quieta | 10 s | 20 s (solo eventos suaves) |
-  | El caos despierta | 0:45 | +2 studs cada 5 s | 10 s | 18 s |
-  | Caos | 1:30 | +3 studs cada 5 s | 8 s | 14 s |
-  | Infierno | 2:05 | +3 studs cada 3 s | 7 s | 10 s |
+  | Calma | 0:00 | quieta | 8 s | 16 s (solo eventos suaves) |
+  | El caos despierta | 0:30 | +2 studs cada 5 s | 8 s | 14 s |
+  | Caos | 1:10 | +3 studs cada 5 s | 7 s | 12 s |
+  | Infierno | 1:45 | +4 studs cada 3 s | 6 s | 10 s |
 
   Al final de la ronda la lava pasa de largo la cima de las torres: hay que construir hacia arriba.
   Tocar la lava, caerse o morir te elimina.
-- Gana el **último en pie**; si se acaban los 2:30, ganan todos los que sigan vivos.
+- Gana el **último en pie**; si se acaban los 2:00, ganan todos los que sigan vivos.
 - **Premio:** 120 s de tus ingresos al ganar (mínimo 100) y 15 s por participar (mínimo 10), así
   vale lo mismo al principio que al final del juego. Quien se va del juego a mitad de ronda no cobra.
 - Al acabar, quienes han jugado ven un **panel de resultados** (puesto, tiempo aguantado y premio).
