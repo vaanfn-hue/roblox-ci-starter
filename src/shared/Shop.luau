@@ -83,7 +83,7 @@ local ITEMS: { Item } = {
 	-- Exclusivos del pase de temporada (gratis): no se compran ni salen en la oferta.
 	{ id = "ceniza", shop = "cristales", name = "Rastro de ceniza", icon = "🌫️", rarity = "raro",
 		description = "Ceniza del volcán detrás de ti. Se gana en el pase de temporada", priceSeconds = 3600,
-		slot = "trail", color = { 200, 190, 200 }, color2 = { 60, 40, 50 }, exclusive = true },
+		slot = "trail", color = { 125, 110, 125 }, color2 = { 45, 30, 40 }, exclusive = true },
 	{ id = "meteorito", shop = "cristales", name = "Bloques de meteorito", icon = "☄️", rarity = "epico",
 		description = "Tus bloques, de roca del espacio. Se ganan en el pase de temporada", priceSeconds = 3600,
 		slot = "skin", material = "CrackedLava", color = { 130, 70, 255 }, exclusive = true },

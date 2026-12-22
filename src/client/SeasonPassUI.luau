@@ -59,6 +59,8 @@ local function preview(parent: Instance, reward: SeasonPass.Reward)
 		Theme.icon(parent, Theme.icons.coin, 68, place)
 		return
 	elseif reward.kind == "item" then
+		place.Position = UDim2.new(0.5, 0, 0, 14)
+		place.Size = UDim2.fromOffset(122, 122)
 		CoinShopUI.viewport(parent, Shop.item(reward.id) :: Shop.Item, place)
 		return
 	end
@@ -80,7 +82,7 @@ local function preview(parent: Instance, reward: SeasonPass.Reward)
 	camera.FieldOfView = 40
 	-- Las mascotas miran hacia -Z: la cámara se pone delante, un poco de lado.
 	local direction = Vector3.new(-0.45, 0.25, -1).Unit
-	camera.CFrame = CFrame.lookAt(direction * math.max(extents.X, extents.Y, extents.Z) * 1.5, Vector3.zero)
+	camera.CFrame = CFrame.lookAt(direction * math.max(extents.X, extents.Y, extents.Z) * 1.8, Vector3.zero)
 	camera.Parent = frame
 	frame.CurrentCamera = camera
 	model.Parent = frame
@@ -237,7 +239,7 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 	}, track)
 	Theme.corner(fill, 12)
 	Theme.gradient(fill, Theme.colors.yellow, Theme.colors.orange, 90)
-	local xpText = Theme.label(track, { Size = UDim2.fromScale(1, 1), ZIndex = 11 }, 16)
+	local xpText = Theme.title(track, { Size = UDim2.fromScale(1, 1), ZIndex = 11 }, 16)
 
 	local list = Theme.new("ScrollingFrame", {
 		Name = "Track",
@@ -303,7 +305,8 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 		Effects.burstUI(Effects.centerOf(from), Theme.colors.gold, 22)
 		if best then
 			Sfx.play("legendary")
-			Effects.bigText(`¡{best.name}!`, Theme.colors.gold, "Exclusivo del pase de temporada")
+			local hint = if best.kind == "pet" then "Póntela en el panel de mascotas" else "Ya lo llevas puesto"
+			Effects.bigText(`¡{best.name}!`, Theme.colors.gold, hint)
 		end
 		if result.reason then
 			-- "Cobrar todo" a medias: alguno no se ha podido dar.
