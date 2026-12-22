@@ -18,9 +18,10 @@ Eruption.ORB_HEIGHT = 3 -- altura a la que flotan sobre el suelo
 
 -- La caldera está al sur de la plaza. Los orbes caen alrededor, sin meterse en la lava de la caldera.
 Eruption.CENTER_X = 0 -- sin Vector3: los tests corren fuera de Roblox (Lune)
-Eruption.CENTER_Z = 49
-Eruption.MIN_RADIUS = 13
-Eruption.MAX_RADIUS = 30
+Eruption.CENTER_Z = 98
+Eruption.POOL_RADIUS = 15 -- radio de la lava
+Eruption.MIN_RADIUS = 21
+Eruption.MAX_RADIUS = 38
 
 export type Orb = { x: number, z: number, gold: boolean }
 

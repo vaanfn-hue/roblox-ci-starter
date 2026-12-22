@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local LobbyLayout = require(ReplicatedStorage.Shared.LobbyLayout)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Social = require(ReplicatedStorage.Shared.Social)
 local Format = require(ReplicatedStorage.Shared.Format)
@@ -26,7 +27,7 @@ local SocialService = {}
 local CHECK_SECONDS = 2
 local BOARD_REFRESH_SECONDS = 60
 -- Al norte de la plaza, al final del puente dorado, mirando al spawn.
-local BOARD_POSITION = CFrame.new(0, 7, -42) * CFrame.Angles(0, math.pi, 0)
+local BOARD_POSITION = CFrame.new(LobbyLayout.SEASON_BOARD) * CFrame.Angles(0, math.pi, 0)
 
 export type Options = {
 	notify: (player: Player, message: string) -> (),
@@ -62,7 +63,14 @@ local function snapshot(player: Player): Social.Snapshot?
 			end
 		end
 	end
-	local zones = data.zones
+	local eggTypes = 0
+	if type(pets) == "table" and type(pets.owned) == "table" then
+		for _, egg in Pets.EGGS do
+			if Pets.eggCount(pets :: any, egg.id) > 0 then
+				eggTypes += 1
+			end
+		end
+	end
 	return {
 		wins = progress.tower.wins,
 		rounds = progress.tower.rounds,
@@ -71,7 +79,7 @@ local function snapshot(player: Player): Social.Snapshot?
 		rebirths = data.wallet.rebirths,
 		hatched = if type(pets) == "table" and type(pets.hatched) == "number" then pets.hatched else 0,
 		bestPetTier = bestTier,
-		zones = if type(zones) == "table" and type(zones.unlocked) == "table" then #zones.unlocked else 0,
+		eggTypes = eggTypes,
 		dailyStreak = progress.daily.streak,
 		seasonsTop = progress.social.seasonsTop,
 	}

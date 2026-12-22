@@ -13,7 +13,6 @@ local SPECS = {
 	"Shop.spec.luau",
 	"Pets.spec.luau",
 	"PetFollow.spec.luau",
-	"Zones.spec.luau",
 	"TowerRound.spec.luau",
 	"CoreSurvival.spec.luau",
 	"ChaosEvents.spec.luau",
@@ -37,7 +36,6 @@ require("./SaveData.spec")
 require("./Shop.spec")
 require("./Pets.spec")
 require("./PetFollow.spec")
-require("./Zones.spec")
 require("./TowerRound.spec")
 require("./CoreSurvival.spec")
 require("./ChaosEvents.spec")

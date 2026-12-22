@@ -237,7 +237,7 @@ describe("Pets", function()
 			expect(Pets.egg(42)).toBeNil()
 		end)
 
-		it("los huevos de zona dan más que el Básico, y los raros más que los comunes", function()
+		it("los huevos caros dan más que el Básico, y los raros más que los comunes", function()
 			local bestBasic = 0
 			for _, kind in Pets.kindsOf("basico") do
 				bestBasic = math.max(bestBasic, kind.bonus)

@@ -1,7 +1,7 @@
 --!strict
 -- Mascotas: catálogo, huevos (cada uno con sus mascotas y probabilidades), equipar y multiplicador
--- de ingresos. Hay cinco huevos: el Básico y el de Hielo (siempre), el del Bosque, el de Lava y el de la
--- Tormenta (piden su zona abierta). En Torres del Caos cada mascota da además un poder (PetPowers).
+-- de ingresos. Hay cinco huevos, todos en la lobby: Básico, Hielo, Bosque, Lava y Tormenta, cada
+-- uno más caro y con mascotas más fuertes. En Torres del Caos cada mascota da además un poder (PetPowers).
 -- Lógica pura (sin servicios de Roblox): se testea con Lune y la usan servidor y cliente.
 -- Todas las funciones devuelven un estado NUEVO; nunca modifican el que reciben.
 
@@ -31,13 +31,12 @@ export type Egg = {
 	name: string,
 	price: number, -- precio del primero
 	growth: number, -- cada huevo de este tipo cuesta x esto más que el anterior
-	zone: string?, -- zona que hay que tener abierta para comprarlo
 }
 
 Pets.MAX_EQUIPPED = 3
 Pets.MAX_OWNED = 50
--- Precios validados con el simulador (sim/run.luau): el Básico marca el principio del juego; los otros
--- dos llegan con su zona y dan mascotas más fuertes.
+-- Precios validados con el simulador (sim/run.luau): el Básico marca el principio del juego; los demás
+-- son metas cada vez más lejanas, con mascotas más fuertes.
 Pets.EGG_PRICE = 1_000_000 -- precio del primer huevo Básico
 Pets.EGG_PRICE_GROWTH = 1.3 -- cada huevo Básico cuesta x esto más que el anterior (sumidero de monedas)
 
@@ -46,9 +45,9 @@ Pets.DEFAULT_EGG = "basico"
 Pets.EGGS = {
 	{ id = "basico", name = "Huevo Básico", price = Pets.EGG_PRICE, growth = Pets.EGG_PRICE_GROWTH },
 	{ id = "hielo", name = "Huevo de Hielo", price = 10_000_000_000, growth = 1.5 },
-	{ id = "bosque", name = "Huevo del Bosque", price = 300_000_000_000, growth = 1.5, zone = "bosque" },
-	{ id = "volcan", name = "Huevo de Lava", price = 50_000_000_000_000, growth = 1.5, zone = "volcan" },
-	{ id = "tormenta", name = "Huevo de la Tormenta", price = 10_000_000_000_000_000, growth = 1.5, zone = "volcan" },
+	{ id = "bosque", name = "Huevo del Bosque", price = 300_000_000_000, growth = 1.5 },
+	{ id = "volcan", name = "Huevo de Lava", price = 50_000_000_000_000, growth = 1.5 },
+	{ id = "tormenta", name = "Huevo de la Tormenta", price = 10_000_000_000_000_000, growth = 1.5 },
 } :: { Egg }
 
 -- Orden de las rarezas (para logros y para ordenar): 1 = Común … 6 = Mítica.
@@ -226,7 +225,7 @@ function Pets.grant(state: State, kindId: string): (State?, Pet?, string?)
 	return nextState, pet, nil
 end
 
--- Abre un huevo (el dinero y la zona los comprueba quien llama).
+-- Abre un huevo (el dinero lo comprueba quien llama).
 function Pets.hatch(state: State, r: number, eggId: string?): (State?, Pet?, string?)
 	local id = eggId or Pets.DEFAULT_EGG
 	if eggById[id] == nil then

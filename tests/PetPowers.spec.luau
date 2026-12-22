@@ -73,8 +73,7 @@ describe("Huevos nuevos", function()
 	it("Hielo y Tormenta existen, con 5 mascotas cada uno", function()
 		local hielo = Pets.egg("hielo") :: Pets.Egg
 		local tormenta = Pets.egg("tormenta") :: Pets.Egg
-		expect(hielo.zone).toBeNil()
-		expect(tormenta.zone).toBe("volcan")
+		expect(hielo.price < tormenta.price).toBe(true)
 		expect(#Pets.kindsOf("hielo")).toBe(5)
 		expect(#Pets.kindsOf("tormenta")).toBe(5)
 		expect(Pets.roll(0, "hielo").id).toBe("pinguino")

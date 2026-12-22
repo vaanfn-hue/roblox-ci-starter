@@ -102,30 +102,6 @@ Botón azul a la izquierda (tecla **P**, cruceta arriba del mando) que abre el p
 > Roblox obliga a mostrar las probabilidades (ya se hace) y a comprobar con `PolicyService`
 > (`ArePaidRandomItemsRestricted`) si el jugador puede comprarlos en su país.
 
-### Zonas
-
-Al este del spawn hay dos zonas seguidas, cada una cerrada por una barrera. Acércate al cartel y
-mantén **F** (botón **B** del mando, o toca el aviso en el móvil) para desbloquearla.
-
-| Zona | Precio | Dentro ganas | Se entra desde |
-|---|---|---|---|
-| **Bosque** (verde) | 1B | x2 | la zona inicial |
-| **Volcán** (naranja) | 100B | x3 | el fondo del Bosque |
-
-- Se pagan una sola vez (precios elegidos con el simulador) y se conservan al hacer rebirth.
-- Se abren **en orden**: el servidor no deja pagar el Volcán sin haber abierto el Bosque, y su
-  cartel dice "Primero abre Bosque".
-- Mientras estás dentro aparece arriba, p. ej., "Volcán · ingresos x3". Las ganancias offline no
-  llevan el bonus de zona.
-- El servidor cobra, comprueba que estás junto al cartel y guarda el desbloqueo (formato de
-  guardado v3; los datos v2 se migran solos). El bonus solo se da si el personaje está dentro
-  de una zona **pagada**: cruzar la barrera con trampas no da nada.
-- La barrera es sólida en el servidor; cada cliente la abre solo para su jugador si la ha pagado.
-- Lógica pura y testeada en `src/shared/Zones.luau` (límites, desbloqueo, multiplicador); las
-  piezas del mapa están en `default.project.json` (`Workspace.Zones.Bosque`) y un test comprueba
-  que coinciden con los límites del código. Para añadir otra zona: una entrada en `Zones.LIST`,
-  sus piezas en el proyecto y otra pasada del simulador.
-
 ## Minijuego: Torres del Caos
 
 Plataforma morada a la izquierda del spawn: acércate y pulsa **F** (botón **B** del mando, o toca
@@ -375,7 +351,7 @@ materiales de Roblox y partículas: no hay modelos ni imágenes subidas.
 
 | Módulo | Dónde | Qué hace |
 |---|---|---|
-| `WorldDressing` | servidor | Iluminación (atardecer, sombras, atmósfera, nubes, viento, bloom), isla flotante con roca escalonada, mar de lava, plaza, caminos, farolas, la Torre del Caos, arcos de las zonas y ruinas con braseros alrededor de la arena. Se construye al arrancar en `workspace.Decor` (no se ve en modo edición). |
+| `WorldDressing` | servidor | Iluminación (atardecer, sombras, atmósfera, nubes, viento, bloom), isla flotante con roca escalonada, mar de lava, plaza, caminos, farolas, la Torre del Caos, ruinas con braseros alrededor de la arena. Se construye al arrancar en `workspace.Decor` (no se ve en modo edición). |
 | `Theme` | cliente | Paleta, fuentes y piezas de interfaz (paneles, botones, iconos, teclas). Una sola `UIScale` adapta todo a móvil, tablet y PC. |
 | `Effects` | cliente | Lava animada, viñeta de peligro, meteoritos, viento, temblores, explosiones ambientales, textos grandes y confeti. |
 | `Announcer` | cliente | Aviso "¡EVENTO INMINENTE!" con icono, color por rareza, cuenta atrás y sonido; presentación especial para eventos legendarios. |
@@ -542,7 +518,7 @@ Cada mascota equipada da un poder en Torres del Caos (`src/shared/PetPowers.luau
 | ❤️ Segunda vida | la primera vez que tocas la lava vuelves a tu torre | 1 por ronda |
 
 El servidor los calcula al empezar la ronda a partir de `EquippedPets` (atributo que solo escribe él) y los
-deshace al caer o al terminar. Hay cinco huevos: Básico y Hielo (siempre), Bosque, Lava y Tormenta (con su zona).
+deshace al caer o al terminar. Hay cinco huevos, todos en el Santuario de la lobby: Básico, Hielo, Bosque, Lava y Tormenta.
 
 ## Simulador de economía
 
@@ -554,8 +530,7 @@ lune run sim/run.luau                     # informe por perfil de jugador
 lune run sim/run.luau --check             # además falla si no se cumplen los objetivos (lo usa el CI)
 lune run sim/run.luau --players 5000 --days 14 --seed 7
 lune run sim/run.luau --set OFFLINE_RATE=0.1   # prueba un valor sin editar Economy.luau
-lune run sim/run.luau --set ZONE_PRICE=3e9     # precio de la 1ª zona (ZONE2_PRICE la 2ª; también *_BONUS)
-lune run sim/run.luau --sin-zonas              # compara sin zonas (o --sin-mascotas)
+lune run sim/run.luau --sin-mascotas           # compara sin mascotas
 lune run sim/sweep.luau                   # prueba cientos de combinaciones y lista las mejores
 ```
 

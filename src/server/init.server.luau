@@ -1,7 +1,6 @@
 --!strict
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Format = require(ReplicatedStorage.Shared.Format)
@@ -10,7 +9,6 @@ local PetPowers = require(ReplicatedStorage.Shared.PetPowers)
 local Shop = require(ReplicatedStorage.Shared.Shop)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
-local Zones = require(ReplicatedStorage.Shared.Zones)
 local Analytics = require(script.Analytics)
 local ChaosEngine = require(script.ChaosEngine)
 local PlayerDataService = require(script.PlayerDataService)
@@ -51,11 +49,6 @@ local function refreshPetMultiplier(player: Player, pets: Pets.State)
 	player:SetAttribute("EquippedPets", Pets.encodeEquipped(pets))
 end
 
--- Zonas desbloqueadas: los clientes abren la barrera solo para quien la ha pagado.
-local function refreshZones(player: Player, zones: Zones.State)
-	player:SetAttribute("UnlockedZones", Zones.encode(zones))
-end
-
 -- Recompensa diaria (día UTC): al entrar y, para quien sigue jugando al cambiar de día, cada minuto.
 local function checkDaily(player: Player)
 	local day, paid = PlayerDataService.claimDaily(player, os.time())
@@ -72,11 +65,6 @@ PlayerStore.start({
 		profile.data.pets = pets
 		if repaired then
 			warn(`[Server] mascotas de {player.Name} reparadas al cargar`)
-		end
-		local zones, zonesRepaired = Zones.sanitize(profile.data.zones)
-		profile.data.zones = zones
-		if zonesRepaired then
-			warn(`[Server] zonas de {player.Name} reparadas al cargar`)
 		end
 
 		-- Pases y recibos de compras con Robux (antes de las ganancias offline: el pase x2 cuenta).
@@ -98,7 +86,6 @@ PlayerStore.start({
 		createLeaderstats(player)
 		refreshLeaderstats(player, profile.data.wallet)
 		refreshPetMultiplier(player, pets)
-		refreshZones(player, zones)
 		PlayerDataService.loadProgress(player)
 		SocialService.load(player)
 		QuestService.load(player)
@@ -216,13 +203,10 @@ petsRemote.OnServerInvoke = function(player: Player, action: any, petId: any): P
 	if action == "get" then
 		return petsResponse(true, nil, pets)
 	elseif action == "hatch" then
-		-- El segundo argumento es el tipo de huevo (por defecto el Básico). Los de zona piden la zona abierta.
+		-- El segundo argumento es el tipo de huevo (por defecto el Básico).
 		local egg = Pets.egg(if petId == nil then Pets.DEFAULT_EGG else petId)
 		if egg == nil then
 			return petsResponse(false, "accion", pets)
-		end
-		if egg.zone and not Zones.isUnlocked(profile.data.zones, egg.zone) then
-			return petsResponse(false, "zona", pets)
 		end
 		local price = Pets.eggPrice(pets, egg.id)
 		local nextWallet = Economy.buy(profile.data.wallet, price)
@@ -268,81 +252,6 @@ petsRemote.OnServerInvoke = function(player: Player, action: any, petId: any): P
 	return petsResponse(true, nil, nextPets, pet)
 end
 
--- ===== Zonas =====
--- Cada zona tiene una barrera con un ProximityPrompt. El servidor cobra y guarda el desbloqueo;
--- el bonus solo se da si estás dentro de una zona pagada (colarse con trampas no sirve de nada).
-
-local PROMPT_MAX_DISTANCE = 12
-
-local function unlockZone(player: Player, zone: Zones.Zone, promptPoint: Attachment)
-	if not purchaseLimiter:allow(player.UserId, os.clock()) then
-		return
-	end
-	local profile = PlayerStore.get(player)
-	if profile == nil then
-		return
-	end
-	-- El cliente podría disparar el prompt desde lejos: se comprueba la distancia aquí.
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if root == nil or (root.Position - promptPoint.WorldPosition).Magnitude > PROMPT_MAX_DISTANCE + 8 then
-		return
-	end
-	local zones: Zones.State = profile.data.zones
-	-- Antes de cobrar: ya abierta, o falta abrir una zona anterior (se abren en orden).
-	local nextZones, reason = Zones.unlock(zones, zone.id)
-	if nextZones == nil then
-		local before = if reason == "orden" then Zones.missingBefore(zones, zone.id) else nil
-		if before then
-			notifyRemote:FireClient(player, `Primero tienes que abrir {before.name}`)
-		end
-		return
-	end
-	local nextWallet = Economy.buy(profile.data.wallet, zone.price)
-	if nextWallet == nil then
-		local missing = zone.price - profile.data.wallet.coins
-		notifyRemote:FireClient(player, `Te faltan {Format.number(missing)} monedas para abrir {zone.name}`)
-		return
-	end
-	profile.data.wallet = nextWallet
-	profile.data.zones = nextZones
-	refreshLeaderstats(player, nextWallet)
-	Analytics.spent(player, zone.price, nextWallet.coins, "Shop", `Zone_{zone.id}`)
-	refreshZones(player, nextZones)
-	notifyRemote:FireClient(player, `¡Has desbloqueado {zone.name}! Dentro ganas x{zone.bonus}`)
-	print(`[Server] {player.Name} desbloqueó {zone.name}`)
-end
-
-local zonesFolder = Workspace:WaitForChild("Zones")
-for _, zone in Zones.LIST do
-	local model = zonesFolder:WaitForChild(zone.name)
-	local promptPoint = model:WaitForChild("Barrier"):WaitForChild("PromptPoint") :: Attachment
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "UnlockPrompt"
-	prompt.ObjectText = zone.name
-	prompt.ActionText = `Desbloquear · {Format.number(zone.price)}`
-	prompt.HoldDuration = 0.5
-	prompt.MaxActivationDistance = PROMPT_MAX_DISTANCE
-	prompt.RequiresLineOfSight = false
-	-- E y X ya compran mejoras: el prompt usa otras teclas para no hacer las dos cosas a la vez.
-	prompt.KeyboardKeyCode = Enum.KeyCode.F
-	prompt.GamepadKeyCode = Enum.KeyCode.ButtonB
-	prompt.Parent = promptPoint
-	prompt.Triggered:Connect(function(player)
-		unlockZone(player, zone, promptPoint)
-	end)
-end
-
--- Multiplicador de zona según dónde está el personaje (solo zonas pagadas).
-local function zoneMultiplier(player: Player, zones: Zones.State): number
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if root == nil then
-		return 1
-	end
-	return Zones.multiplierAt(zones, root.Position.X, root.Position.Z)
-end
-
 -- Decimales de monedas pendientes por jugador (no se guardan: como mucho se pierde < 1 moneda).
 local remainders: { [Player]: number } = {}
 
@@ -365,13 +274,8 @@ task.spawn(function()
 		end
 		for player, profile in PlayerStore.each() do
 			local wallet = profile.data.wallet
-			local inZone = zoneMultiplier(player, profile.data.zones)
-			if player:GetAttribute("ZoneMultiplier") ~= inZone then
-				player:SetAttribute("ZoneMultiplier", inZone) -- para el indicador y los textos del cliente
-			end
 			local income = Economy.baseIncomePerSecond(wallet)
 				* Pets.multiplier(profile.data.pets)
-				* inZone
 				* PlayerDataService.passMultiplier(player)
 				* PlayerDataService.friendMultiplier(player)
 				* PlayerDataService.potionMultiplier(player)

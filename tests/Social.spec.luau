@@ -15,7 +15,7 @@ local function empty(): Social.Snapshot
 		rebirths = 0,
 		hatched = 0,
 		bestPetTier = 0,
-		zones = 0,
+		eggTypes = 0,
 		dailyStreak = 0,
 		seasonsTop = 0,
 	}
@@ -48,7 +48,7 @@ describe("Social: logros", function()
 			rebirths = 100,
 			hatched = 1000,
 			bestPetTier = 5,
-			zones = 2,
+			eggTypes = 5,
 			dailyStreak = 7,
 			seasonsTop = 1,
 		}

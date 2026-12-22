@@ -1,9 +1,8 @@
 --!strict
 -- Panel de mascotas: elegir huevo, abrirlo (con probabilidades visibles), equipar, soltar y equipar las mejores.
 -- Todo lo decide el servidor (Remotes.Pets); el panel solo muestra el estado que este le devuelve.
--- Al abrir un huevo se juega la animación en 3D de EggHatch. Los huevos de zona piden esa zona abierta.
+-- Al abrir un huevo se juega la animación en 3D de EggHatch.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local EggHatch = require(script.Parent.EggHatch)
@@ -13,7 +12,6 @@ local PetPowers = require(ReplicatedStorage.Shared.PetPowers)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Sfx = require(script.Parent.Sfx)
 local Theme = require(script.Parent.Theme)
-local Zones = require(ReplicatedStorage.Shared.Zones)
 
 local petsRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Pets") :: RemoteFunction
 
@@ -27,7 +25,6 @@ local REASONS: { [string]: string } = {
 	cargando = "Cargando tus datos…",
 	no_existe = "Esa mascota ya no existe",
 	accion = "Acción no válida",
-	zona = "Abre la zona de este huevo primero",
 }
 
 local function percentText(value: number): string
@@ -60,14 +57,6 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 	local busy = false
 	local confirmRelease: { id: number, untilTime: number }? = nil
 	local selectedEgg = Pets.DEFAULT_EGG
-	local player = Players.LocalPlayer
-
-	local function zoneOpen(egg: Pets.Egg): boolean
-		if egg.zone == nil then
-			return true
-		end
-		return Zones.isUnlocked({ unlocked = Zones.decode(player:GetAttribute("UnlockedZones")) }, egg.zone)
-	end
 
 	-- ===== Estructura del panel =====
 	local panel = Theme.panel(gui, {
@@ -104,7 +93,7 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		ZIndex = 9,
 	})
 
-	-- Pestañas de huevos: una por huevo, con su icono y su precio; candado si falta la zona.
+	-- Pestañas de huevos: una por huevo, con su icono y su precio.
 	local tabs = Theme.new("Frame", {
 		Name = "EggTabs",
 		Position = UDim2.fromOffset(0, 50),
@@ -365,30 +354,17 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		end
 		for _, egg in Pets.EGGS do
 			local tab = tabButtons[egg.id]
-			local open = zoneOpen(egg)
 			local icon = Theme.eggIcon[egg.id] or "🥚"
 			-- Cinco pestañas: solo la palabra que distingue cada huevo ("Hielo", "Tormenta").
 			local short = (string.gsub(egg.name, "^Huevo ", ""))
 			short = (string.gsub(short, "^del? ", ""))
 			short = (string.gsub(short, "^la ", ""))
 			local price = Format.number(Pets.eggPrice(s, egg.id))
-			tab.Text = if open then `{icon} {short}\n{price}` else `🔒 {short}\nbloqueado`
-			Theme.setAccent(
-				tab,
-				if egg.id == selectedEgg
-					then Theme.colors.blue
-					elseif open then Theme.colors.panelLight
-					else Theme.colors.disabled
-			)
+			tab.Text = `{icon} {short}\n{price}`
+			Theme.setAccent(tab, if egg.id == selectedEgg then Theme.colors.blue else Theme.colors.panelLight)
 		end
 		local egg = Pets.egg(selectedEgg) :: Pets.Egg
 		local price = Pets.eggPrice(s, egg.id)
-		if not zoneOpen(egg) then
-			local zone = Zones.get(egg.zone :: string)
-			hatchButton.Text = `🔒 Abre {if zone then zone.name else "la zona"} para este huevo`
-			Theme.setAccent(hatchButton, Theme.colors.disabled)
-			return
-		end
 		hatchButton.Text = `{Theme.eggIcon[egg.id] or "🥚"} Abrir · 💰 {Format.number(price)}`
 		local can = options.coins.Value >= price and #s.owned < Pets.MAX_OWNED
 		Theme.setAccent(hatchButton, if can then Theme.colors.green else Theme.colors.disabled)
@@ -491,12 +467,6 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 
 	-- El color del botón del huevo depende de las monedas.
 	options.coins.Changed:Connect(function()
-		if panel.Visible then
-			refreshHatch()
-		end
-	end)
-	-- Al abrir una zona se desbloquea su huevo.
-	player:GetAttributeChangedSignal("UnlockedZones"):Connect(function()
 		if panel.Visible then
 			refreshHatch()
 		end

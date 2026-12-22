@@ -1,6 +1,6 @@
 --!strict
--- EggStands: un pedestal con su huevo gigante en el mapa por cada tipo de huevo (hub, Bosque y
--- Volcán). El huevo flota y gira; al acercarte, "Abrir huevo" abre el panel de mascotas con ese
+-- EggStands: un pedestal con su huevo gigante en el mapa por cada tipo de huevo, en el
+-- santuario de la lobby. El huevo flota y gira; al acercarte, "Abrir huevo" abre el panel de mascotas con ese
 -- huevo elegido. Solo es decorado del cliente: comprar lo sigue decidiendo el servidor.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Format = require(ReplicatedStorage.Shared.Format)
+local LobbyLayout = require(ReplicatedStorage.Shared.LobbyLayout)
 local PetModels = require(script.Parent.PetModels)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Theme = require(script.Parent.Theme)
@@ -17,15 +18,6 @@ local EggStands = {}
 local EGG_HEIGHT = 6
 local PEDESTAL_TOP = 2.5 -- altura de la cara de arriba del pedestal
 local HOVER = 1.2
-
--- Dónde va el huevo de cada tipo (en el suelo, y = 0).
-local SPOTS: { [string]: Vector3 } = {
-	basico = Vector3.new(50, 0, -24),
-	hielo = Vector3.new(50, 0, 24), -- frente al Básico, al otro lado del camino
-	bosque = Vector3.new(345, 0, -55),
-	volcan = Vector3.new(520, 0, -40),
-	tormenta = Vector3.new(520, 0, 40),
-}
 
 local function part(parent: Instance, props: { [string]: any }): Part
 	local p = Instance.new("Part")
@@ -72,7 +64,7 @@ local function stand(folder: Folder, egg: Pets.Egg, spot: Vector3, onOpen: (stri
 	})
 	model.PrimaryPart = base
 
-	-- Cartel con el nombre y el precio inicial, sobre el huevo (mismo estilo que los carteles de zona).
+	-- Cartel con el nombre y el precio inicial, sobre el huevo.
 	local signPoint = Instance.new("Attachment")
 	signPoint.Name = "SignPoint"
 	signPoint.Parent = base
@@ -135,7 +127,7 @@ function EggStands.start(onOpen: (eggId: string) -> ())
 	folder.Name = "EggStands"
 	local eggs: { { model: Model, center: Vector3, phase: number } } = {}
 	for index, egg in Pets.EGGS do
-		local spot = SPOTS[egg.id]
+		local spot = LobbyLayout.EGGS[egg.id]
 		if spot then
 			local model, center = stand(folder, egg, spot, onOpen)
 			table.insert(eggs, { model = model, center = center, phase = index * 1.7 })

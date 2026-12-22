@@ -17,7 +17,7 @@ export type Snapshot = {
 	rebirths: number,
 	hatched: number,
 	bestPetTier: number, -- 1 = común … 5 = legendaria, 6 = mítica; 0 = sin mascotas
-	zones: number, -- zonas desbloqueadas
+	eggTypes: number, -- tipos de huevo distintos que ha abierto
 	dailyStreak: number,
 	seasonsTop: number, -- veces en el top 10 semanal
 }
@@ -106,13 +106,13 @@ Social.ACHIEVEMENTS = {
 	{
 		id = "explorador",
 		name = "Explorador",
-		description = "Desbloquea el Bosque y el Volcán",
+		description = "Abre 3 tipos de huevo distintos",
 		icon = "🗺️",
 		title = "Explorador",
 		rarity = "raro",
 		rewardSeconds = 300,
 		check = function(s: Snapshot)
-			return s.zones >= 2
+			return s.eggTypes >= 3
 		end,
 	},
 	{

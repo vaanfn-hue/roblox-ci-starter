@@ -16,6 +16,7 @@ local PetsUI = require(script.PetsUI)
 local PetWorld = require(script.PetWorld)
 local EggStands = require(script.EggStands)
 local LobbyClient = require(script.LobbyClient)
+local LobbyLife = require(script.LobbyLife)
 local CoinShopUI = require(script.CoinShopUI)
 local MarketStalls = require(script.MarketStalls)
 local RoundResultsUI = require(script.RoundResultsUI)
@@ -33,7 +34,7 @@ local TowerPreview = require(script.TowerPreview)
 local SpectateUI = require(script.SpectateUI)
 local TowerFeel = require(script.TowerFeel)
 local UiPolish = require(script.UiPolish)
-local ZonesClient = require(script.ZonesClient)
+local Toast = require(script.Toast)
 
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -266,7 +267,6 @@ end
 local function incomePerSecond(): number
 	return Economy.incomePerSecond(wallet())
 		* attributeNumber("PetMultiplier")
-		* attributeNumber("ZoneMultiplier")
 		* attributeNumber("PassMultiplier")
 		* attributeNumber("FriendBonus")
 		* attributeNumber("PotionMultiplier")
@@ -299,7 +299,6 @@ local function refresh()
 	local gain = Economy.nextUpgradeIncome(w)
 		* Economy.incomeMultiplier(w)
 		* attributeNumber("PetMultiplier")
-		* attributeNumber("ZoneMultiplier")
 		* attributeNumber("PassMultiplier")
 		* attributeNumber("FriendBonus")
 		* attributeNumber("PotionMultiplier")
@@ -427,7 +426,6 @@ rebirthsValue.Changed:Connect(function(value)
 	refresh()
 end)
 player:GetAttributeChangedSignal("PetMultiplier"):Connect(refresh)
-player:GetAttributeChangedSignal("ZoneMultiplier"):Connect(refresh)
 player:GetAttributeChangedSignal("PassMultiplier"):Connect(refresh)
 player:GetAttributeChangedSignal("FriendBonus"):Connect(refresh)
 player:GetAttributeChangedSignal("PotionMultiplier"):Connect(refresh)
@@ -438,8 +436,8 @@ refresh()
 -- Las mascotas equipadas de todos los jugadores, en 3D siguiendo a su dueño.
 PetWorld.start()
 
--- Zonas: barrera, cartel, indicador de zona y mensajes del servidor.
-ZonesClient.start(gui)
+-- Mensajes cortos del servidor.
+Toast.start(gui)
 
 -- Minijuego Torres del Caos: cartel, marcador, anuncios de eventos y resultados.
 TowerClient.start(gui)
@@ -476,6 +474,7 @@ EggStands.start(petsPanel.openEgg)
 
 -- Hub: erupción de la caldera, orbes y música de fondo.
 LobbyClient.start(gui)
+LobbyLife.start()
 
 petsAction.Pressed:Connect(function()
 	Sfx.play("click")

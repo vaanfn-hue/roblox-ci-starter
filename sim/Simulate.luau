@@ -2,20 +2,16 @@
 -- Simulación por eventos: salta de compra en compra en vez de avanzar segundo a segundo,
 -- así miles de jugadores × 30 días tardan pocos segundos.
 -- Incluye las ganancias offline entre sesiones (Economy.offlineEarnings) y las mascotas
--- (el Pets.luau real): huevos, equipar las mejores y su multiplicador de ingresos, y las zonas
--- (Zones.luau): se desbloquean pagando y, una vez abiertas, se juega en la mejor (no afecta a offline).
+-- (el Pets.luau real): huevos, equipar las mejores y su multiplicador de ingresos.
 
 local Economy = require("../src/shared/Economy")
 local Pets = require("../src/shared/Pets")
-local Zones = require("../src/shared/Zones")
 local Archetypes = require("./Archetypes")
 
 local Simulate = {}
 
 -- Si es false, los jugadores simulados no compran huevos (para comparar con y sin mascotas).
 Simulate.petsEnabled = true
--- Si es false, no desbloquean zonas.
-Simulate.zonesEnabled = true
 
 export type PlayerResult = {
 	firstRebirthHours: number?, -- horas de juego (no de calendario) hasta el primer rebirth
@@ -29,8 +25,6 @@ export type PlayerResult = {
 	eggs: number, -- huevos abiertos en todo el horizonte
 	petMultiplier: number, -- multiplicador de mascotas al final
 	petMultiplierAtFirstRebirth: number?,
-	zoneUnlockHours: number?, -- horas de juego hasta desbloquear la primera zona
-	zone2UnlockHours: number?, -- horas de juego hasta desbloquear la segunda
 }
 
 -- Generador pseudoaleatorio con semilla propia (LCG de 32 bits): resultados reproducibles.
@@ -95,8 +89,6 @@ function Simulate.player(arch: Archetypes.Archetype, horizonDays: number, rand: 
 	end
 	local eggBonus = eggBonuses()
 	local eggChoice = Pets.DEFAULT_EGG
-	local zones = Zones.newState()
-	local zoneMultiplier = 1 -- solo jugando: offline no estás en ninguna zona
 	local efficiency = arch.efficiency[1] + (arch.efficiency[2] - arch.efficiency[1]) * rand()
 
 	local playtime = 0
@@ -150,35 +142,24 @@ function Simulate.player(arch: Archetypes.Archetype, horizonDays: number, rand: 
 				local multiplier = Economy.incomeMultiplier(wallet)
 				local price = Economy.nextUpgradePrice(wallet)
 				local rebirthCost = Economy.rebirthCost(wallet)
-				local activeMultiplier = petMultiplier * zoneMultiplier
-				local gainPerSecond = Economy.nextUpgradeIncome(wallet) * multiplier * activeMultiplier * efficiency
+				local gainPerSecond = Economy.nextUpgradeIncome(wallet) * multiplier * petMultiplier * efficiency
 				local upgradePayback = price / gainPerSecond
 				local wantsUpgrade = upgradePayback <= arch.paybackLimitSeconds
 
-				-- Huevo: misma regla de amortización que una mejora, con la ganancia media esperada. De los
-				-- huevos disponibles (los de zona piden la zona abierta) elige el que antes se amortiza.
+				-- Huevo: misma regla de amortización que una mejora, con la ganancia media esperada. De todos
+				-- los huevos elige el que antes se amortiza.
 				local baseActive = Economy.baseIncomePerSecond(wallet) * multiplier * efficiency
 				local eggPrice, eggPayback = math.huge, math.huge
 				for _, egg in Pets.EGGS do
-					if egg.zone == nil or Zones.isUnlocked(zones, egg.zone) then
-						local bonus = eggBonus[egg.id]
-						local thisPrice = Pets.eggPrice(pets, egg.id)
-						local gain = baseActive * zoneMultiplier * bonus
-						local payback = if gain > 0 then thisPrice / gain else math.huge
-						if payback < eggPayback then
-							eggPrice, eggPayback, eggChoice = thisPrice, payback, egg.id
-						end
+					local bonus = eggBonus[egg.id]
+					local thisPrice = Pets.eggPrice(pets, egg.id)
+					local gain = baseActive * bonus
+					local payback = if gain > 0 then thisPrice / gain else math.huge
+					if payback < eggPayback then
+						eggPrice, eggPayback, eggChoice = thisPrice, payback, egg.id
 					end
 				end
 				local wantsEgg = Simulate.petsEnabled and eggPayback <= arch.paybackLimitSeconds
-
-				-- Zona: pago único; se compra si se amortiza como una mejora (ganancia: pasar a su bonus).
-				local nextZone = if Simulate.zonesEnabled then Zones.nextLocked(zones) else nil
-				local zonePrice = if nextZone then nextZone.price else math.huge
-				local zoneGain = if nextZone and nextZone.bonus > zoneMultiplier
-					then baseActive * petMultiplier * (nextZone.bonus - zoneMultiplier)
-					else 0
-				local wantsZone = zoneGain > 0 and zonePrice / zoneGain <= arch.paybackLimitSeconds
 
 				if wallet.coins >= rebirthCost then
 					-- Estrategia: rebirth en cuanto se puede pagar.
@@ -190,18 +171,6 @@ function Simulate.player(arch: Archetypes.Archetype, horizonDays: number, rand: 
 						earlyWait = math.max(longestWait, playtime - lastProgressAt)
 					end
 					wallet = Economy.rebirth(wallet) :: Economy.Wallet
-					progress()
-				elseif wantsZone and wallet.coins >= zonePrice then
-					-- Las zonas se conservan con el rebirth.
-					local zone = nextZone :: Zones.Zone
-					wallet = Economy.buy(wallet, zonePrice) :: Economy.Wallet
-					zones = Zones.unlock(zones, zone.id) :: Zones.State
-					zoneMultiplier = Zones.bestBonus(zones)
-					if #zones.unlocked == 1 then
-						result.zoneUnlockHours = playtime / 3600
-					elseif #zones.unlocked == 2 then
-						result.zone2UnlockHours = playtime / 3600
-					end
 					progress()
 				elseif
 					wantsEgg
@@ -229,10 +198,7 @@ function Simulate.player(arch: Archetypes.Archetype, horizonDays: number, rand: 
 					if wantsEgg then
 						goal = math.min(goal, eggPrice)
 					end
-					if wantsZone then
-						goal = math.min(goal, zonePrice)
-					end
-					local baseRate = Economy.baseIncomePerSecond(wallet) * efficiency * activeMultiplier
+					local baseRate = Economy.baseIncomePerSecond(wallet) * efficiency * petMultiplier
 					-- +1 s de margen para que el redondeo hacia abajo de earn() nunca se quede corto
 					local needed = (goal - wallet.coins) / (baseRate * multiplier) + 1
 					local step = math.min(needed, remaining)
@@ -272,10 +238,6 @@ export type Summary = {
 	petMultiplierP50: number, -- multiplicador de mascotas al final del horizonte
 	petMultiplierP90: number,
 	petMultiplierAtFirstRebirthP50: number?,
-	zoneUnlockedPct: number, -- % que desbloquea la primera zona dentro del horizonte
-	zoneUnlockHoursP50: number?, -- horas de juego hasta desbloquearla
-	zone2UnlockedPct: number, -- lo mismo para la segunda zona
-	zone2UnlockHoursP50: number?,
 }
 
 local function percentile(values: { number }, p: number): number?
@@ -291,7 +253,6 @@ function Simulate.archetype(arch: Archetypes.Archetype, players: number, horizon
 	local rand = Simulate.rng(seed)
 	local firstHours, firstDays, upgrades, rebirths, play, waits, earlyWaits = {}, {}, {}, {}, {}, {}, {}
 	local eggs, petMults, petMultsAtRebirth = {}, {}, {}
-	local zoneHours, zone2Hours = {}, {}
 	local runaways = 0
 
 	for _ = 1, players do
@@ -311,12 +272,6 @@ function Simulate.archetype(arch: Archetypes.Archetype, players: number, horizon
 		table.insert(earlyWaits, r.earlyWaitMinutes)
 		table.insert(eggs, r.eggs)
 		table.insert(petMults, r.petMultiplier)
-		if r.zoneUnlockHours then
-			table.insert(zoneHours, r.zoneUnlockHours)
-		end
-		if r.zone2UnlockHours then
-			table.insert(zone2Hours, r.zone2UnlockHours)
-		end
 	end
 
 	return {
@@ -340,10 +295,6 @@ function Simulate.archetype(arch: Archetypes.Archetype, players: number, horizon
 		petMultiplierP50 = percentile(petMults, 0.5) :: number,
 		petMultiplierP90 = percentile(petMults, 0.9) :: number,
 		petMultiplierAtFirstRebirthP50 = percentile(petMultsAtRebirth, 0.5),
-		zoneUnlockedPct = #zoneHours / players * 100,
-		zoneUnlockHoursP50 = percentile(zoneHours, 0.5),
-		zone2UnlockedPct = #zone2Hours / players * 100,
-		zone2UnlockHoursP50 = percentile(zone2Hours, 0.5),
 	}
 end
 

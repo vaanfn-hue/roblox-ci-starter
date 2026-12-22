@@ -17,6 +17,7 @@ local Workspace = game:GetService("Workspace")
 
 local DifficultyManager = require(ReplicatedStorage.Shared.DifficultyManager)
 local Eruption = require(ReplicatedStorage.Shared.Eruption)
+local LobbyLayout = require(ReplicatedStorage.Shared.LobbyLayout)
 local Format = require(ReplicatedStorage.Shared.Format)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -76,10 +77,9 @@ end
 
 -- ===== Pantalla en directo =====
 
--- Junto a la entrada del minijuego, un poco a un lado para que el cartel de la entrada no la tape, mirando
--- al spawn.
-local SCREEN_CENTER = Vector3.new(-46, 18, -27)
-local SCREEN_SIZE = Vector2.new(26, 14.6)
+-- Frente a las gradas del noroeste, mirando a la plaza.
+local SCREEN_CENTER = LobbyLayout.LIVE_SCREEN
+local SCREEN_SIZE = Vector2.new(39, 21.9)
 local LIST_ROWS = 5
 local REFRESH_SECONDS = 0.5
 local RESULT_SECONDS = 12
@@ -147,7 +147,7 @@ local function buildScreen()
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
+	gui.PixelsPerStud = 26.7
 	gui.LightInfluence = 0
 	gui.Brightness = 1.4
 	gui.Parent = panel

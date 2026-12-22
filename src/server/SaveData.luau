@@ -18,7 +18,7 @@ export type Data = {
 	-- Bloque de mascotas. SaveData solo lo guarda y lo copia; quien lo valida es Pets.sanitize
 	-- (en src/shared, que este módulo no puede requerir igual en Lune y en Roblox).
 	pets: any,
-	-- Zonas desbloqueadas. Igual que las mascotas: aquí solo se guarda; valida Zones.sanitize.
+	-- Zonas del mapa antiguo (ya no existen): se conserva el bloque para no tocar guardados anteriores.
 	zones: any,
 	-- Progreso (estadísticas de Torres del Caos y recompensa diaria). Valida Progression.sanitize.
 	progress: any,

@@ -118,46 +118,6 @@ local Targets: { Target } = {
 		min = 5,
 		why = "los casuales también tienen que llegar a disfrutar de las mascotas",
 	},
-	-- ===== Zonas =====
-	{
-		archetype = "regular",
-		label = "horas hasta desbloquear la zona (p50)",
-		get = function(s)
-			return s.zoneUnlockHoursP50
-		end,
-		min = 1,
-		max = 5,
-		why = "ni regalada en la primera sesión ni inalcanzable: es una meta de las primeras tardes",
-	},
-	{
-		archetype = "casual",
-		label = "% que desbloquea la zona en el horizonte",
-		get = function(s)
-			return s.zoneUnlockedPct
-		end,
-		-- Era 50: con las monedas más difíciles, el Bosque es una meta de jugadores habituales.
-		min = 20,
-		why = "al menos parte de los casuales tiene que llegar a ver la zona nueva",
-	},
-	{
-		archetype = "regular",
-		label = "horas hasta desbloquear la 2ª zona (p50)",
-		get = function(s)
-			return s.zone2UnlockHoursP50
-		end,
-		min = 3,
-		max = 8,
-		why = "la 2ª zona es una meta claramente posterior a la 1ª, no una compra seguida",
-	},
-	{
-		archetype = "regular",
-		label = "% que desbloquea la 2ª zona en el horizonte",
-		get = function(s)
-			return s.zone2UnlockedPct
-		end,
-		min = 80,
-		why = "más cara sí, pero un jugador habitual tiene que llegar en un mes",
-	},
 }
 
 export type Check = { target: Target, value: number?, ok: boolean }

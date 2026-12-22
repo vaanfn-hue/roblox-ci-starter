@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Effects = require(script.Parent.Effects)
+local Eruption = require(game:GetService("ReplicatedStorage").Shared.Eruption)
 local Format = require(game:GetService("ReplicatedStorage").Shared.Format)
 local Sfx = require(script.Parent.Sfx)
 
@@ -20,7 +21,7 @@ local LobbyClient = {}
 local MUSIC_ASSET = "rbxassetid://122506201887255"
 local MUSIC_VOLUME_HUB = 0.35
 local MUSIC_VOLUME_ROUND = 0.12
-local CALDERA = Vector3.new(0, 0, 49)
+local CALDERA = Vector3.new(Eruption.CENTER_X, 0, Eruption.CENTER_Z)
 local SHAKE_DISTANCE = 140
 
 local player = Players.LocalPlayer

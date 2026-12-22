@@ -6,8 +6,10 @@
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local LobbyLayout = require(ReplicatedStorage.Shared.LobbyLayout)
 local Sfx = require(script.Parent.Sfx)
 local Theme = require(script.Parent.Theme)
 
@@ -15,8 +17,8 @@ local player = Players.LocalPlayer
 
 local QuestsUI = {}
 
--- Al suroeste de la plaza, entre dos pilares, mirando al spawn (sin tapar puestos ni huevos).
-local BOARD_POSITION = Vector3.new(-34.6, 0, 20)
+-- Al fondo del campamento, mirando a la plaza.
+local BOARD_POSITION = LobbyLayout.QUEST_BOARD
 local ROW_H = 74
 
 type QuestView = { icon: string, text: string, target: number, progress: number, done: boolean }
