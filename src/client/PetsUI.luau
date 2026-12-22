@@ -8,7 +8,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local EggHatch = require(script.Parent.EggHatch)
 local Effects = require(script.Parent.Effects)
 local Format = require(ReplicatedStorage.Shared.Format)
-local PetPowers = require(ReplicatedStorage.Shared.PetPowers)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Sfx = require(script.Parent.Sfx)
 local Theme = require(script.Parent.Theme)
@@ -279,22 +278,12 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		}, 18)
 		Theme.label(card, {
 			Name = "Info",
-			Position = UDim2.fromOffset(4, 70),
-			Size = UDim2.new(1, -8, 0, 16),
+			Position = UDim2.fromOffset(4, 74),
+			Size = UDim2.new(1, -8, 0, 20),
 			TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35),
 			Text = `{kind.rarity} · {bonusText(kind.bonus)}`,
 			ZIndex = 11,
-		}, 14)
-		-- Su poder en Torres del Caos.
-		Theme.label(card, {
-			Name = "Power",
-			Position = UDim2.fromOffset(4, 86),
-			Size = UDim2.new(1, -8, 0, 26),
-			TextColor3 = Color3.fromRGB(255, 225, 140),
-			TextWrapped = true,
-			Text = PetPowers.describe(pet.kind),
-			ZIndex = 11,
-		}, 12)
+		}, 16)
 		if equipped then
 			local tick = Theme.label(card, {
 				AnchorPoint = Vector2.new(1, 0),
@@ -430,8 +419,7 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		if result and result.ok and type(result.pet) == "table" then
 			local kind = Pets.kind(result.pet.kind)
 			if kind then
-				local power = PetPowers.describe(kind.id)
-				showMessage(`¡Te ha salido {kind.name}! ({kind.rarity}, {bonusText(kind.bonus)}) · {power}`)
+				showMessage(`¡Te ha salido {kind.name}! ({kind.rarity}, {bonusText(kind.bonus)})`)
 				EggHatch.play(eggId, kind)
 			end
 		end

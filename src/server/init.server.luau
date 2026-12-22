@@ -5,7 +5,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Pets = require(ReplicatedStorage.Shared.Pets)
-local PetPowers = require(ReplicatedStorage.Shared.PetPowers)
 local Shop = require(ReplicatedStorage.Shared.Shop)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
@@ -302,19 +301,13 @@ RoundService.start({
 		begin = PlayerDataService.beginTowerRound,
 		finish = PlayerDataService.finishTowerRound,
 	},
-	-- Poderes de las mascotas equipadas: el atributo lo escribe solo el servidor (ver más arriba).
-	powers = function(player: Player)
-		local totals = PetPowers.total(Pets.decodeEquipped(player:GetAttribute("EquippedPets")))
-		-- Pociones de velocidad y salto de la tienda (atributos del servidor), además de las mascotas.
-		local potion = player:GetAttribute("PotionSpeed")
-		if type(potion) == "number" and potion > 0 and potion <= 1 then
-			totals.speed += potion
+	-- Pociones de velocidad y salto de la tienda (atributos que solo escribe el servidor).
+	boosts = function(player: Player)
+		local function potion(name: string): number
+			local value = player:GetAttribute(name)
+			return if type(value) == "number" and value > 0 and value <= 1 then value else 0
 		end
-		local jump = player:GetAttribute("PotionJump")
-		if type(jump) == "number" and jump > 0 and jump <= 1 then
-			totals.jump += jump
-		end
-		return totals
+		return { speed = potion("PotionSpeed"), jump = potion("PotionJump") }
 	end,
 	quest = PlayerDataService.quest,
 	notify = function(player: Player, message: string)
@@ -411,6 +404,12 @@ LobbyService.start({
 TutorialService.start({
 	completedRemote = ReplicatedStorage.Remotes.TutorialStep :: RemoteEvent,
 	skipRemote = ReplicatedStorage.Remotes.TutorialSkip :: RemoteEvent,
+	-- Quien entra por primera vez va directo a una ronda.
+	firstRound = function(player: Player)
+		if RoundService.join(player) then
+			notifyRemote:FireClient(player, "🔥 ¡Prepárate! Tu primera ronda empieza enseguida")
+		end
+	end,
 })
 
 print("[Server] listo")

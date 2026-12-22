@@ -14,7 +14,7 @@ function Toast.start(gui: ScreenGui)
 	local toast = Theme.panel(gui, {
 		Name = "Toast",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -128),
+		Position = UDim2.new(0.5, 0, 1, -146),
 		Size = UDim2.fromOffset(560, 40),
 		Visible = false,
 	})
@@ -29,8 +29,8 @@ function Toast.start(gui: ScreenGui)
 		local thisToast = toastId
 		toastText.Text = message
 		toast.Visible = true
-		toast.Position = UDim2.new(0.5, 0, 1, -100)
-		Theme.tween(toast, 0.25, { Position = UDim2.new(0.5, 0, 1, -128) }, Enum.EasingStyle.Back)
+		toast.Position = UDim2.new(0.5, 0, 1, -118)
+		Theme.tween(toast, 0.25, { Position = UDim2.new(0.5, 0, 1, -146) }, Enum.EasingStyle.Back)
 		Theme.pop(toast, 0.08)
 		local lower = string.lower(message)
 		if string.find(lower, "falta") or string.find(lower, "no ") == 1 then

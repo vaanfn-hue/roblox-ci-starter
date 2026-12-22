@@ -1,6 +1,7 @@
 --!strict
 -- SpectateUI: lo que haces cuando no estás en pie en una ronda de Torres del Caos.
 --   · Botón ⚔️ JUGAR: te pone en la cola desde cualquier sitio (y te saca si lo vuelves a pulsar).
+--     Es el grande de la barra; mientras miras la ronda, sale otro igual a la derecha.
 --   · Botón 👁 VER RONDA: la cámara sigue a quien queda en pie; ◀ ▶ cambian de jugador. Moverte la cierra.
 --   · Fantasma: al caer pasas solo a ver la ronda y, antes de cada evento, votas cuál sale.
 -- Solo pide cosas: la cola y los votos los valida el servidor (RoundService y ChaosEngine).
@@ -52,13 +53,17 @@ local function targets(): { Target }
 	return list
 end
 
-function SpectateUI.start(gui: ScreenGui)
+-- El botón grande de la barra de abajo (lo crea init.client).
+export type PlayUi = { button: TextButton, title: TextLabel, detail: TextLabel }
+
+-- Devuelve la función que entra o sale de la cola, para el botón y su tecla.
+function SpectateUI.start(gui: ScreenGui, play: PlayUi): () -> ()
 	local state = ReplicatedStorage:WaitForChild("TowerGame") :: Folder
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local voteRemote = remotes:WaitForChild("GhostVote") :: RemoteEvent
 	local queueRemote = remotes:WaitForChild("TowerQueue") :: RemoteEvent
 
-	-- ===== Botones de la plaza (a la derecha) =====
+	-- ===== Botones de la derecha =====
 	local dock = Theme.new("Frame", {
 		Name = "TowerDock",
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -234,8 +239,23 @@ function SpectateUI.start(gui: ScreenGui)
 		local ghost = player:GetAttribute("TowerGhost") == true
 		dock.Visible = not inRound
 		watchButton.Visible = phase == "ronda" and not spectating
+		-- En la plaza se juega con el botón grande; mirando la ronda la barra no está y sale este.
+		playButton.Visible = spectating
 		playButton.Text = if queued then "✖ SALIR DE LA COLA" else "⚔️ JUGAR"
-		Theme.setAccent(playButton, if queued then Theme.colors.red else Theme.colors.orange)
+		local accent = if queued then Theme.colors.red else Theme.colors.orange
+		Theme.setAccent(playButton, accent)
+		Theme.setAccent(play.button, accent)
+		play.title.Text = if queued then "SALIR" else "JUGAR"
+		local countdown = state:GetAttribute("Countdown")
+		local detail = "Torres del Caos"
+		if queued and phase == "cuenta" and type(countdown) == "number" then
+			detail = `Empieza en {countdown} s`
+		elseif queued then
+			detail = "Estás en la cola"
+		elseif phase == "ronda" then
+			detail = "Entras en la siguiente"
+		end
+		play.detail.Text = detail
 		panel.Visible = spectating
 		header.Text = if ghost
 			then "👻 ERES UN FANTASMA · vota el caos que les cae a los demás"
@@ -274,10 +294,11 @@ function SpectateUI.start(gui: ScreenGui)
 		end
 	end
 
-	playButton.Activated:Connect(function()
+	local function togglePlay()
 		Sfx.play("click")
 		queueRemote:FireServer()
-	end)
+	end
+	playButton.Activated:Connect(togglePlay)
 	watchButton.Activated:Connect(start)
 	leave.Activated:Connect(stop)
 	previous.Activated:Connect(function()
@@ -345,6 +366,7 @@ function SpectateUI.start(gui: ScreenGui)
 		end
 	end)
 	update()
+	return togglePlay
 end
 
 return SpectateUI

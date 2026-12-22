@@ -375,10 +375,10 @@ Cinco objetivos con premio para que un jugador nuevo sepa qué hacer desde el pr
 
 | # | Objetivo | Guía | Premio (mín. o segundos de ingresos) |
 |---|---|---|---|
-| 1 | Compra tu primera mejora | el botón de mejora brilla | 25 · 30 s |
-| 2 | Consigue 5 mejoras | ídem, con barra de progreso | 60 · 60 s |
-| 3 | Únete a Torres del Caos | rayo desde el personaje hasta la entrada | 80 · 60 s |
-| 4 | Juega una ronda | ídem | 200 · 120 s |
+| 1 | Juega tu primera ronda | entra solo en la cola; el botón JUGAR brilla | 100 · 60 s |
+| 2 | Compra tu primera mejora | el botón de mejora brilla | 25 · 30 s |
+| 3 | Consigue 5 mejoras | ídem, con barra de progreso | 60 · 60 s |
+| 4 | Juega 3 rondas | el botón JUGAR brilla, con barra de progreso | 300 · 120 s |
 | 5 | Abre tu primer huevo | el botón de mascotas brilla | 1000 · 300 s |
 
 - **Pasos y premios:** `src/shared/Tutorial.luau` (con tests). Para añadir un paso, una entrada en
@@ -389,6 +389,11 @@ Cinco objetivos con premio para que un jugador nuevo sepa qué hacer desde el pr
 - **Cliente:** `TutorialUI` muestra el panel, la guía y las celebraciones; "Saltar" pide doble pulsación.
 - Quien ya había jugado antes de que existiera el tutorial (mejoras, rondas, huevos o rebirths) no lo
   repite.
+- **Primera ronda:** quien nunca ha jugado entra en la cola a los 3 s de aparecer (`RoundService.join`).
+- **La pantalla se abre poco a poco** (`src/shared/Unlocks.luau`, con tests): al entrar solo se ven las monedas y
+  JUGAR; con 1 ronda, mejora y misiones; con 2, mascotas; con 3, rebirth, pase y logros. Quien acaba o salta
+  el tutorial lo ve todo. Es solo presentación: los puestos y huevos de la plaza funcionan siempre.
+
 ## Social y competitivo
 
 - **Logros (12) y títulos:** cada logro da un premio en segundos de ingresos (una sola vez) y desbloquea
@@ -507,21 +512,11 @@ progreso del jugador (`progress.settings`, validado por `src/shared/Settings.lua
 7. **Después de publicar:** revisa las analíticas pasados 2-3 días. Lo más útil es en qué paso del
    tutorial se va la gente y si los casuales llegan al primer rebirth.
 
-## Poderes de las mascotas en la torre
+## Mascotas y torre
 
-Cada mascota equipada da un poder en Torres del Caos (`src/shared/PetPowers.luau`); los de las 3 se suman con tope:
-
-| Poder | Qué hace | Tope |
-|---|---|---|
-| 🏃 Velocidad | corres más durante la ronda | +30 % |
-| 🦘 Salto | saltas más alto | +40 % |
-| 🍀 Suerte | probabilidad de un objeto extra en cada reparto | 60 % |
-| 💰 Premio | más monedas al acabar la ronda | +100 % |
-| 🎁 Objeto | empiezas la ronda con ese objeto (escudo, plataforma, bomba…) | uno por mascota |
-| ❤️ Segunda vida | la primera vez que tocas la lava vuelves a tu torre | 1 por ronda |
-
-El servidor los calcula al empezar la ronda a partir de `EquippedPets` (atributo que solo escribe él) y los
-deshace al caer o al terminar. Hay cinco huevos, todos en el Santuario de la lobby: Básico, Hielo, Bosque, Lava y Tormenta.
+Las mascotas multiplican los ingresos y se lucen en la ronda, pero **no dan ventaja en Torres del Caos**: un
+jugador nuevo y uno veterano empiezan igual. Solo cambian la velocidad y el salto las pociones de la tienda.
+Hay cinco huevos, todos en el Santuario de la lobby: Básico, Hielo, Bosque, Lava y Tormenta.
 
 ## Simulador de economía
 

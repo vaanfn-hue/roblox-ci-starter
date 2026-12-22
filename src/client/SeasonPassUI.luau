@@ -9,7 +9,6 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local PetPowers = require(ReplicatedStorage.Shared.PetPowers)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local SeasonPass = require(ReplicatedStorage.Shared.SeasonPass)
 local Shop = require(ReplicatedStorage.Shared.Shop)
@@ -40,7 +39,7 @@ local function detailOf(reward: SeasonPass.Reward): string
 		return `{math.floor(reward.seconds / 60 * 10) / 10} min de ingresos`
 	elseif reward.kind == "pet" then
 		local kind = Pets.kind(reward.id :: string) :: Pets.Kind
-		return `+{math.floor(kind.bonus * 100)} % · {PetPowers.describe(kind.id)}`
+		return `+{math.floor(kind.bonus * 100)} % de ingresos`
 	end
 	local item = Shop.item(reward.id) :: Shop.Item
 	return if item.exclusive then "Exclusivo del pase" else "10 min"

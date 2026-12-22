@@ -26,7 +26,8 @@ local SPECS = {
 	"CoinShop.spec.luau",
 	"Settings.spec.luau",
 	"Eruption.spec.luau",
-	"PetPowers.spec.luau",
+	"Eggs.spec.luau",
+	"Unlocks.spec.luau",
 	"GhostVote.spec.luau",
 	"SeasonPass.spec.luau",
 }
@@ -49,7 +50,8 @@ require("./TowerBots.spec")
 require("./CoinShop.spec")
 require("./Settings.spec")
 require("./Eruption.spec")
-require("./PetPowers.spec")
+require("./Eggs.spec")
+require("./Unlocks.spec")
 require("./GhostVote.spec")
 require("./SeasonPass.spec")
 

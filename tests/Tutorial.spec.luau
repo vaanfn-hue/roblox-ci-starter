@@ -5,7 +5,7 @@ local Tutorial = require("../src/shared/Tutorial")
 local describe, it, expect = Test.describe, Test.it, Test.expect
 
 local function snapshot(overrides: { [string]: any }?): Tutorial.Snapshot
-	local s: { [string]: any } = { upgrades = 0, rebirths = 0, rounds = 0, hatched = 0, queued = false }
+	local s: { [string]: any } = { upgrades = 0, rebirths = 0, rounds = 0, hatched = 0, playing = false }
 	for key, value in overrides or {} do
 		s[key] = value
 	end
@@ -27,27 +27,29 @@ describe("Tutorial", function()
 		expect(#completed).toBe(0)
 	end)
 
-	it("avanza de uno en uno y en orden", function()
-		local index, completed = Tutorial.advance(1, snapshot({ upgrades = 1 }))
+	it("la primera ronda cuenta al acabarla, no al empezarla", function()
+		local during = Tutorial.advance(1, snapshot({ rounds = 1, playing = true }))
+		expect(during).toBe(1)
+		local index, completed = Tutorial.advance(1, snapshot({ rounds = 1 }))
 		expect(index).toBe(2)
-		expect(completed[1].id).toBe("mejora")
+		expect(completed[1].id).toBe("ronda")
 	end)
 
 	it("puede completar varios pasos a la vez", function()
-		local index, completed = Tutorial.advance(1, snapshot({ upgrades = 6, queued = true }))
+		local index, completed = Tutorial.advance(1, snapshot({ upgrades = 6, rounds = 1 }))
 		expect(index).toBe(4)
 		expect(#completed).toBe(3)
-		expect(completed[3].id).toBe("cola")
+		expect(completed[3].id).toBe("mejoras")
 	end)
 
 	it("un paso posterior no cuenta si falta uno anterior", function()
-		-- Ya abrió un huevo, pero aún no ha comprado mejoras: se queda en el paso 1.
+		-- Ya abrió un huevo, pero aún no ha jugado: se queda en el paso 1.
 		local index = Tutorial.advance(1, snapshot({ hatched = 1 }))
 		expect(index).toBe(1)
 	end)
 
 	it("al acabar todos los pasos queda terminado y no pasa de ahí", function()
-		local all = snapshot({ upgrades = 10, rounds = 1, hatched = 1 })
+		local all = snapshot({ upgrades = 10, rounds = 3, hatched = 1 })
 		local index = Tutorial.advance(1, all)
 		expect(index).toBe(Tutorial.DONE)
 		expect(Tutorial.isDone(index)).toBe(true)

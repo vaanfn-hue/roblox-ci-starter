@@ -1,15 +1,13 @@
 --!strict
 -- TutorialUI: la guía de los primeros minutos en pantalla.
 --   · Panel "OBJETIVO n/5" a la izquierda con el paso actual, una pista y su progreso.
---   · Indica adónde ir: hace brillar el botón que hay que pulsar, o traza un rayo desde el personaje
---     hasta la entrada de Torres del Caos con una flecha que bota encima.
+--   · Hace brillar el botón que hay que pulsar, con una flecha que bota encima.
 --   · Celebra cada paso completado con el premio que ha pagado el servidor.
 -- El servidor decide el paso (atributo TutorialStep) y paga; aquí solo se muestra.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
 
 local Format = require(ReplicatedStorage.Shared.Format)
 local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
@@ -22,7 +20,11 @@ local player = Players.LocalPlayer
 local TutorialUI = {}
 
 local CONFIRM_SECONDS = 3
-local BUTTON_FOR_TARGET: { [string]: string } = { upgrade = "BuyUpgradeButton", pets = "PetsButton" }
+local BUTTON_FOR_TARGET: { [string]: string } = {
+	play = "PlayButton",
+	upgrade = "BuyUpgradeButton",
+	pets = "PetsButton",
+}
 
 local function snapshotFromClient(): Tutorial.Snapshot
 	local stats = player:FindFirstChild("leaderstats")
@@ -30,12 +32,13 @@ local function snapshotFromClient(): Tutorial.Snapshot
 		local value = stats and stats:FindFirstChild(name) :: IntValue?
 		return if value then value.Value else 0
 	end
+	local rounds = player:GetAttribute("TowerRounds")
 	return {
 		upgrades = stat("Upgrades"),
 		rebirths = stat("Rebirths"),
-		rounds = 0,
+		rounds = if type(rounds) == "number" then rounds else 0,
 		hatched = 0,
-		queued = player:GetAttribute("TowerQueued") == true,
+		playing = player:GetAttribute("InTowerRound") == true,
 	}
 end
 
@@ -152,63 +155,6 @@ function TutorialUI.start(gui: ScreenGui)
 		}, 34)
 	end
 
-	-- ----- Guía: rayo hasta la entrada del minijuego -----
-	local lobby = Workspace:WaitForChild("TowerLobby")
-	local promptPoint = lobby:WaitForChild("Pad"):WaitForChild("PromptPoint") :: Attachment
-	local beam: Beam? = nil
-	local fromAttachment: Attachment? = nil
-	local padArrow: BillboardGui? = nil
-	local function clearPath()
-		if beam then
-			beam:Destroy()
-			beam = nil
-		end
-		if fromAttachment then
-			fromAttachment:Destroy()
-			fromAttachment = nil
-		end
-		if padArrow then
-			padArrow:Destroy()
-			padArrow = nil
-		end
-	end
-	local function showPath()
-		local character = player.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if root == nil then
-			return
-		end
-		fromAttachment = Theme.new("Attachment", { Name = "TutorialFrom", Position = Vector3.new(0, -2.5, 0) }, root)
-		beam = Theme.new("Beam", {
-			Name = "TutorialPath",
-			Attachment0 = fromAttachment,
-			Attachment1 = promptPoint,
-			Color = ColorSequence.new(Theme.colors.yellow, Theme.colors.purple),
-			Transparency = NumberSequence.new(0.15, 0.35),
-			LightEmission = 1,
-			FaceCamera = true,
-			Width0 = 1.2,
-			Width1 = 1.2,
-			Segments = 20,
-			CurveSize0 = 6,
-			CurveSize1 = -6,
-		}, root)
-		local board = Theme.new("BillboardGui", {
-			Name = "TutorialPadArrow",
-			Size = UDim2.fromOffset(80, 80),
-			StudsOffset = Vector3.new(0, 4, 0), -- por debajo del cartel de la entrada
-			AlwaysOnTop = true,
-			LightInfluence = 0,
-			Adornee = promptPoint,
-		}, gui)
-		Theme.title(board, {
-			Size = UDim2.fromScale(1, 1),
-			Text = "⬇",
-			TextColor3 = Theme.colors.yellow,
-		}, 80)
-		padArrow = board
-	end
-
 	-- ----- Mostrar el paso actual -----
 	local shownStep = 0
 	local function currentStep(): number
@@ -218,19 +164,15 @@ function TutorialUI.start(gui: ScreenGui)
 
 	local function refreshGuide()
 		clearGlow()
-		clearPath()
 		local step = Tutorial.step(currentStep())
 		if step == nil then
 			return
 		end
-		if step.target == "pad" then
-			-- En la cola o jugando ya está donde tiene que estar.
-			if player:GetAttribute("InTowerRound") ~= true and player:GetAttribute("TowerQueued") ~= true then
-				showPath()
-			end
-		else
-			glowButton(BUTTON_FOR_TARGET[step.target])
+		-- En la cola ya no hay nada que pulsar.
+		if step.target == "play" and player:GetAttribute("TowerQueued") == true then
+			return
 		end
+		glowButton(BUTTON_FOR_TARGET[step.target])
 	end
 
 	local function refreshProgress()
@@ -250,7 +192,6 @@ function TutorialUI.start(gui: ScreenGui)
 		panel.Visible = step ~= nil
 		if step == nil then
 			clearGlow()
-			clearPath()
 			return
 		end
 		header.Text = `🎯 OBJETIVO {index}/{#Tutorial.STEPS}`
@@ -330,6 +271,13 @@ function TutorialUI.start(gui: ScreenGui)
 		celebrating = true
 		task.spawn(function()
 			while #celebrations > 0 do
+				-- Después del cartel de "¡ELIMINADO!" y de la tabla de la ronda, nunca encima.
+				Effects.waitBigText()
+				task.wait(0.6)
+				local results = gui:FindFirstChild("RoundResults") :: GuiObject?
+				while results and results.Visible do
+					task.wait(0.2)
+				end
 				celebrate(table.remove(celebrations, 1))
 				task.wait(CELEBRATION_SECONDS)
 			end
@@ -340,9 +288,7 @@ function TutorialUI.start(gui: ScreenGui)
 	player:GetAttributeChangedSignal("TutorialStep"):Connect(refresh)
 	player:GetAttributeChangedSignal("TowerQueued"):Connect(refreshGuide)
 	player:GetAttributeChangedSignal("InTowerRound"):Connect(refreshGuide)
-	player.CharacterAdded:Connect(function()
-		task.defer(refreshGuide)
-	end)
+	player:GetAttributeChangedSignal("TowerRounds"):Connect(refreshProgress)
 	task.spawn(function()
 		local stats = player:WaitForChild("leaderstats")
 		local upgrades = stats:WaitForChild("Upgrades") :: IntValue

@@ -1,6 +1,6 @@
 --!strict
 -- TutorialService: el tutorial de los primeros minutos en el servidor.
--- Decide el paso de cada jugador, lo comprueba con sus datos reales (cartera, rondas, mascotas, cola),
+-- Decide el paso de cada jugador, lo comprueba con sus datos reales (cartera, rondas, mascotas),
 -- paga el premio de cada paso una sola vez y guarda el paso en progress.tutorial (se guarda con el perfil).
 -- Los pasos y sus premios están en Tutorial (con tests). El cliente solo lo muestra (TutorialUI).
 -- No empieza hasta que el jugador ha cargado de verdad (Player.Presence): en móvil puede estar viendo
@@ -16,14 +16,17 @@ local PlayerDataService = require(script.Parent.PlayerDataService)
 local TutorialService = {}
 
 local CHECK_SECONDS = 1
+local FIRST_ROUND_DELAY = 3 -- lo que ve la plaza un jugador nuevo antes de entrar en la cola
 
 export type Options = {
 	completedRemote: RemoteEvent,
 	skipRemote: RemoteEvent,
+	firstRound: (player: Player) -> (), -- mete en la cola a quien entra por primera vez
 }
 
 local ready: { [Player]: boolean } = {}
 local completedRemote: RemoteEvent
+local firstRound: ((player: Player) -> ())? = nil
 
 local function snapshot(player: Player): Tutorial.Snapshot?
 	local profile = PlayerDataService.get(player)
@@ -37,7 +40,7 @@ local function snapshot(player: Player): Tutorial.Snapshot?
 		rebirths = data.wallet.rebirths,
 		rounds = if data.progress then data.progress.tower.rounds else 0,
 		hatched = if type(pets) == "table" and type(pets.hatched) == "number" then pets.hatched else 0,
-		queued = player:GetAttribute("TowerQueued") == true or player:GetAttribute("InTowerRound") == true,
+		playing = player:GetAttribute("InTowerRound") == true,
 	}
 end
 
@@ -117,11 +120,23 @@ function TutorialService.load(player: Player)
 		ready[player] = true
 		player:SetAttribute("TutorialStep", stepOf(player))
 		check(player)
+
+		-- Nunca ha jugado: directo a su primera ronda (puede salirse de la cola con el mismo botón).
+		if s.rounds == 0 and stepOf(player) == 1 then
+			if player.Character == nil then
+				player.CharacterAdded:Wait()
+			end
+			task.wait(FIRST_ROUND_DELAY)
+			if firstRound and player.Parent and stepOf(player) == 1 then
+				firstRound(player)
+			end
+		end
 	end)
 end
 
 function TutorialService.start(options: Options)
 	completedRemote = options.completedRemote
+	firstRound = options.firstRound
 
 	options.skipRemote.OnServerEvent:Connect(function(player)
 		local index = stepOf(player)

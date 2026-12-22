@@ -1,7 +1,7 @@
 --!strict
 -- Mascotas: catálogo, huevos (cada uno con sus mascotas y probabilidades), equipar y multiplicador
 -- de ingresos. Hay cinco huevos, todos en la lobby: Básico, Hielo, Bosque, Lava y Tormenta, cada
--- uno más caro y con mascotas más fuertes. En Torres del Caos cada mascota da además un poder (PetPowers).
+-- uno más caro y con mascotas más fuertes. En Torres del Caos solo se lucen: no dan ventaja.
 -- Lógica pura (sin servicios de Roblox): se testea con Lune y la usan servidor y cliente.
 -- Todas las funciones devuelven un estado NUEVO; nunca modifican el que reciben.
 

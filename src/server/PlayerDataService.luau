@@ -166,6 +166,7 @@ function PlayerDataService.refreshProgress(player: Player)
 	if wins then
 		wins.Value = progress.tower.wins
 	end
+	player:SetAttribute("TowerRounds", progress.tower.rounds)
 	player:SetAttribute("TowerWins", progress.tower.wins)
 	player:SetAttribute("TowerStreak", progress.tower.streak)
 	player:SetAttribute("TowerBest", progress.tower.bestSeconds)

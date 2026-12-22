@@ -13,7 +13,6 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local DifficultyManager = require(ReplicatedStorage.Shared.DifficultyManager)
-local PetPowers = require(ReplicatedStorage.Shared.PetPowers)
 local RoundResults = require(ReplicatedStorage.Shared.RoundResults)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local Signal = require(ReplicatedStorage.Shared.Signal)
@@ -56,17 +55,20 @@ export type ProgressHooks = {
 	finish: (player: Player, previousStreak: number, won: boolean, survived: number) -> Progression.Summary?,
 }
 
+-- Más velocidad y salto durante la ronda (0.2 = +20 %).
+export type Boosts = { speed: number, jump: number }
+
 export type Options = {
 	rewards: RewardService.RewardService,
 	progress: ProgressHooks,
 	notify: (player: Player, message: string) -> (),
-	-- Poderes de las mascotas equipadas (PetPowers). Sin esto, nadie tiene poderes.
-	powers: ((player: Player) -> PetPowers.Totals)?,
+	-- Pociones de velocidad y salto. Las mascotas no dan ventaja en la torre: gana quien juega mejor.
+	boosts: ((player: Player) -> Boosts)?,
 	-- Misiones diarias: avisa de eliminaciones ("kill") y segundos en el Núcleo ("nucleus").
 	quest: ((player: Player, kind: string, amount: number) -> ())?,
 }
 
--- Velocidad y salto del personaje antes de los poderes, para dejarlos como estaban.
+-- Velocidad y salto del personaje antes de la ronda, para dejarlos como estaban.
 type BaseMove = { walk: number, jumpHeight: number, jumpPower: number }
 
 type Round = {
@@ -86,9 +88,6 @@ type Round = {
 	guard: MovementGuard.MovementGuard,
 	connections: { RBXScriptConnection },
 	nucleus: { [Player]: number }, -- segundos seguidos encima del Núcleo
-	powers: { [Player]: PetPowers.Totals },
-	homes: { [Player]: Vector3 }, -- cima de la torre de cada uno (para la segunda vida)
-	safeUntil: { [Player]: number }, -- tras revivir, un momento sin lava
 	baseMove: { [Player]: BaseMove },
 	modifier: TowerRound.Modifier, -- modificador de esta ronda
 	lastHit: { [Player]: { by: Player, at: number } }, -- último golpe recibido (para las eliminaciones)
@@ -123,6 +122,7 @@ local countdownEnd: number? = nil
 local resultsUntil = 0
 local lastQueueToggle: { [Player]: number } = {}
 local lastArenaId: string? = nil
+local joinQueue: ((player: Player) -> boolean)? = nil -- la rellena start()
 local started = false
 local feedCount = 0 -- número del último aviso de eliminación (el cliente lo usa para no repetirlo)
 
@@ -381,6 +381,12 @@ function RoundService.isPlaying(player: Player): boolean
 	return r ~= nil and r.alive[player] == true
 end
 
+-- Apunta a alguien a la cola sin que pulse nada (la primera ronda de un jugador nuevo).
+-- false = ya estaba en cola o jugando, o no cabe.
+function RoundService.join(player: Player): boolean
+	return joinQueue ~= nil and joinQueue(player)
+end
+
 function RoundService.start(options: Options)
 	assert(not started, "RoundService.start solo se llama una vez")
 	started = true
@@ -419,26 +425,22 @@ function RoundService.start(options: Options)
 		end
 	end
 
-	-- ===== Poderes de las mascotas =====
-
-	local function powersOf(r: Round, player: Player): PetPowers.Totals
-		return r.powers[player] or PetPowers.total({})
-	end
+	-- ===== Velocidad y salto de la ronda =====
 
 	-- Más velocidad y salto mientras dura la ronda. El servidor cambia el Humanoid: MovementGuard usa
-	-- ese mismo valor como límite, así que el poder no dispara la vigilancia.
-	local function applyMovePowers(r: Round, player: Player)
-		local powers = powersOf(r, player)
+	-- ese mismo valor como límite, así que el cambio no dispara la vigilancia.
+	local function applyMove(r: Round, player: Player)
 		local humanoid = humanoidOf(player)
 		if humanoid == nil then
 			return
 		end
+		local boosts: Boosts = if options.boosts then options.boosts(player) else { speed = 0, jump = 0 }
 		r.baseMove[player] =
 			{ walk = humanoid.WalkSpeed, jumpHeight = humanoid.JumpHeight, jumpPower = humanoid.JumpPower }
-		humanoid.WalkSpeed *= 1 + TowerRound.WALK_BONUS + powers.speed
+		humanoid.WalkSpeed *= 1 + TowerRound.WALK_BONUS + boosts.speed
 		-- La altura del salto crece con el cuadrado de la fuerza: se aplica el % a la altura.
-		humanoid.JumpHeight *= 1 + powers.jump
-		humanoid.JumpPower *= math.sqrt(1 + powers.jump)
+		humanoid.JumpHeight *= 1 + boosts.jump
+		humanoid.JumpPower *= math.sqrt(1 + boosts.jump)
 	end
 
 	local function restoreMove(r: Round, player: Player)
@@ -452,11 +454,11 @@ function RoundService.start(options: Options)
 		end
 	end
 
-	-- Multiplicador del premio: poder "premio", modificador de la ronda y eliminaciones conseguidas.
+	-- Multiplicador del premio: modificador de la ronda y eliminaciones conseguidas.
 	local function rewardBoost(r: Round, player: Player): number
 		local kills = TowerRound.killBonus(r.kills[player] or 0)
 		local crowns = TowerRound.bountyBonus(r.crowns[player] or 0)
-		return (1 + powersOf(r, player).reward) * r.modifier.reward * kills * crowns
+		return r.modifier.reward * kills * crowns
 	end
 
 	local function tellAlive(r: Round, message: string)
@@ -581,7 +583,6 @@ function RoundService.start(options: Options)
 		if reason == "cayo" then
 			player:SetAttribute("InTowerRound", false)
 			player:SetAttribute("NucleusProgress", nil)
-			player:SetAttribute("TowerPowers", nil)
 			sendHome(player)
 			local summary = options.progress.finish(player, r.previousStreak[player] or 0, false, elapsed)
 			if summary then
@@ -612,7 +613,6 @@ function RoundService.start(options: Options)
 			restoreMove(r, player)
 			player:SetAttribute("InTowerRound", false)
 			player:SetAttribute("NucleusProgress", nil)
-			player:SetAttribute("TowerPowers", nil)
 			sendHome(player)
 			local entry = r.entries[player]
 			-- Ganar solo contra bots paga el premio, pero no cuenta como victoria (ni para el ranking).
@@ -751,9 +751,6 @@ function RoundService.start(options: Options)
 			guard = MovementGuard.new({ remote = knockbackRemote, notify = options.notify }),
 			connections = {},
 			nucleus = {},
-			powers = {},
-			homes = {},
-			safeUntil = {},
 			baseMove = {},
 			modifier = TowerRound.pickModifier(rng:NextNumber()),
 			lastHit = {},
@@ -855,10 +852,6 @@ function RoundService.start(options: Options)
 				continue
 			end
 			r.alive[player] = true
-			r.homes[player] = Vector3.new(pos.x, TowerRound.TOWER_TOP + 4, pos.z)
-			if options.powers then
-				r.powers[player] = options.powers(player)
-			end
 			r.entries[player] = { userId = player.UserId, name = player.DisplayName, reward = 0 }
 			r.previousStreak[player] = options.progress.begin(player) or 0
 			r.items:setColor(player, COLORS[(index - 1) % #COLORS + 1])
@@ -894,14 +887,7 @@ function RoundService.start(options: Options)
 					r.items:give(players[index], item)
 				end
 			end
-			-- Y los objetos que dan sus mascotas.
-			for _, itemId in powersOf(r, players[index]).startItems do
-				local item = TowerRound.item(itemId)
-				if item then
-					r.items:give(players[index], item)
-				end
-			end
-			applyMovePowers(r, players[index])
+			applyMove(r, players[index])
 		end
 		if botCount > 0 then
 			local bots = BotService.new(arena, {
@@ -957,11 +943,6 @@ function RoundService.start(options: Options)
 		for _, player in players do
 			options.notify(player, `🏟️ Arena: {arenaDef.name} · {arenaDef.description}`)
 			options.notify(player, `{r.modifier.emoji} Ronda: {r.modifier.name} · {r.modifier.description}`)
-			local summary = PetPowers.summary(powersOf(r, player))
-			player:SetAttribute("TowerPowers", if summary ~= "" then summary else nil)
-			if summary ~= "" then
-				options.notify(player, `🐾 Poderes de tus mascotas: {summary}`)
-			end
 		end
 		local context: RoundContext = {
 			arena = arena,
@@ -1031,25 +1012,8 @@ function RoundService.start(options: Options)
 				end
 			else
 				r.missing[player] = nil
-				local safe = (r.safeUntil[player] or 0) > os.clock()
-				if not safe and r.lava:touches(root) then
-					local powers = powersOf(r, player)
-					local home = r.homes[player]
-					if powers.revives > 0 and home then
-						-- Segunda vida: la mascota te devuelve a tu torre (una vez por ronda).
-						powers.revives -= 1
-						r.safeUntil[player] = os.clock() + 2
-						root.AssemblyLinearVelocity = Vector3.zero
-						local character = player.Character
-						if character then
-							character:PivotTo(CFrame.new(home))
-						end
-						r.guard:reset(player)
-						options.notify(player, "❤️ ¡Tu mascota te ha salvado de la lava!")
-						player:SetAttribute("TowerPowers", PetPowers.summary(powers))
-					else
-						eliminate(player, "cayo")
-					end
+				if r.lava:touches(root) then
+					eliminate(player, "cayo")
 				elseif TowerRound.onNucleus(root.Position.X, feetOf(player, root), root.Position.Z) then
 					-- En el Núcleo: cada NUCLEUS_SECONDS seguidos, un objeto gratis.
 					local seconds, earned = TowerRound.nucleusTick(r.nucleus[player] or 0, TICK)
@@ -1085,11 +1049,6 @@ function RoundService.start(options: Options)
 			end
 			for player in r.alive do
 				r.items:give(player, rollFor(r))
-				-- Poder "suerte": a veces, un objeto más.
-				if PetPowers.luckyRoll(powersOf(r, player), rng:NextNumber()) then
-					r.items:give(player, rollFor(r))
-					options.notify(player, "🍀 ¡Tu mascota te trae un objeto extra!")
-				end
 			end
 		end
 
@@ -1138,6 +1097,21 @@ function RoundService.start(options: Options)
 
 	-- ===== Cola (aviso en el punto de entrada del hub) =====
 
+	local function enqueue(player: Player): boolean
+		if player.Parent == nil or RoundService.isPlaying(player) or table.find(queue, player) then
+			return false
+		end
+		if #queue >= TowerRound.MAX_PLAYERS then
+			options.notify(player, "La cola está llena, espera a la siguiente ronda")
+			return false
+		end
+		table.insert(queue, player)
+		player:SetAttribute("TowerQueued", true)
+		RoundService.queued:fire(player)
+		return true
+	end
+	joinQueue = enqueue
+
 	local function toggleQueue(player: Player)
 		local now = os.clock()
 		if now - (lastQueueToggle[player] or 0) < QUEUE_COOLDOWN then
@@ -1152,14 +1126,9 @@ function RoundService.start(options: Options)
 			options.notify(player, "Has salido de la cola de Torres del Caos")
 			return
 		end
-		if #queue >= TowerRound.MAX_PLAYERS then
-			options.notify(player, "La cola está llena, espera a la siguiente ronda")
-			return
+		if enqueue(player) then
+			options.notify(player, "Estás en la cola de Torres del Caos")
 		end
-		table.insert(queue, player)
-		player:SetAttribute("TowerQueued", true)
-		RoundService.queued:fire(player)
-		options.notify(player, "Estás en la cola de Torres del Caos")
 	end
 
 	-- Botón "Jugar" de la pantalla: lo mismo que el aviso del hub, sin tener que ir andando.

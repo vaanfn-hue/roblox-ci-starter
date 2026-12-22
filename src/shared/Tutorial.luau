@@ -12,11 +12,11 @@ export type Snapshot = {
 	rebirths: number,
 	rounds: number, -- rondas de Torres del Caos jugadas
 	hatched: number, -- huevos abiertos
-	queued: boolean, -- en la cola o jugando una ronda ahora mismo
+	playing: boolean, -- jugando una ronda ahora mismo
 }
 
--- Adónde señala la guía: un botón de la interfaz o un sitio del mapa.
-export type Target = "upgrade" | "pad" | "pets"
+-- Qué botón de la interfaz brilla.
+export type Target = "play" | "upgrade" | "pets"
 
 export type Step = {
 	id: string,
@@ -32,6 +32,19 @@ export type Step = {
 }
 
 Tutorial.STEPS = {
+	{
+		id = "ronda",
+		icon = "🔥",
+		title = "Juega tu primera ronda",
+		hint = "Haz puentes con los bloques y que no te alcance la lava",
+		target = "play",
+		-- Al acabarla, no al empezar: el aviso no tapa la ronda.
+		done = function(s)
+			return s.rounds >= 1 and not s.playing
+		end,
+		rewardSeconds = 60,
+		rewardMin = 100,
+	},
 	{
 		id = "mejora",
 		icon = "⬆️",
@@ -60,28 +73,19 @@ Tutorial.STEPS = {
 		rewardMin = 60,
 	},
 	{
-		id = "cola",
+		id = "rondas",
 		icon = "🏰",
-		title = "Únete a Torres del Caos",
-		hint = "Sigue la flecha hasta la plataforma morada y pulsa F",
-		target = "pad",
+		title = "Juega 3 rondas",
+		hint = "Con cada ronda se desbloquea algo nuevo",
+		target = "play",
 		done = function(s)
-			return s.queued or s.rounds >= 1
+			return s.rounds >= 3 and not s.playing
 		end,
-		rewardSeconds = 60,
-		rewardMin = 80,
-	},
-	{
-		id = "ronda",
-		icon = "🔥",
-		title = "Juega una ronda",
-		hint = "Construye con los bloques y que no te alcance la lava",
-		target = "pad",
-		done = function(s)
-			return s.rounds >= 1
+		progress = function(s)
+			return math.min(s.rounds, 3), 3
 		end,
 		rewardSeconds = 120,
-		rewardMin = 200,
+		rewardMin = 300,
 	},
 	{
 		id = "huevo",

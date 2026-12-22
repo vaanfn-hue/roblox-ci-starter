@@ -1,6 +1,6 @@
 --!strict
 -- Interfaz principal: marcador de monedas y victorias arriba, y abajo la barra de acciones
--- (mascotas, mejora y rebirth) con atajos de teclado/mando (Input Action System).
+-- (JUGAR en grande, y mejora, rebirth y mascotas alrededor) con atajos de teclado/mando (Input Action System).
 -- El cliente solo muestra datos y PIDE acciones; quien decide es el servidor.
 
 local Players = game:GetService("Players")
@@ -35,6 +35,7 @@ local SpectateUI = require(script.SpectateUI)
 local TowerAim = require(script.TowerAim)
 local TowerFeel = require(script.TowerFeel)
 local UiPolish = require(script.UiPolish)
+local UnlocksUI = require(script.UnlocksUI)
 local Toast = require(script.Toast)
 
 local player = Players.LocalPlayer
@@ -45,6 +46,7 @@ local rebirthRemote = remotes:WaitForChild("Rebirth") :: RemoteFunction
 local COLOR_UPGRADE = Theme.colors.green
 local COLOR_REBIRTH = Theme.colors.purple
 local COLOR_PETS = Theme.colors.blue
+local COLOR_PLAY = Theme.colors.orange
 local COLOR_CONFIRM = Theme.colors.orange
 
 local CONFIRM_SECONDS = 3 -- el rebirth pide una segunda pulsación en este tiempo
@@ -116,7 +118,7 @@ local actions = Theme.new("Frame", {
 	Name = "Actions",
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -14),
-	Size = UDim2.fromOffset(684, 96),
+	Size = UDim2.fromOffset(860, 116),
 	BackgroundTransparency = 1,
 }, gui)
 Theme.new("UIListLayout", {
@@ -136,28 +138,38 @@ type ActionButton = {
 	accent: Color3,
 }
 
-local function makeActionButton(name: string, order: number, width: number, glyph: string, accent: Color3): ActionButton
+local BADGE_TEXT_LEFT = 70 -- dónde empieza el texto a la derecha del icono
+
+local function makeActionButton(
+	name: string,
+	order: number,
+	width: number,
+	height: number,
+	glyph: string,
+	accent: Color3
+): ActionButton
 	local button = Theme.button(actions, accent, {
 		Name = name,
 		LayoutOrder = order,
-		Size = UDim2.fromOffset(width, 96),
+		Size = UDim2.fromOffset(width, height),
 	})
 	local compact = width < 120
-	local badge = Theme.badge(button, glyph, accent, if compact then 46 else 60, {
+	local badge = Theme.badge(button, glyph, accent, if compact then 42 else 50, {
 		AnchorPoint = if compact then Vector2.new(0.5, 0) else Vector2.new(0, 0.5),
-		Position = if compact then UDim2.new(0.5, 0, 0, 6) else UDim2.new(0, 12, 0.5, 0),
+		Position = if compact then UDim2.new(0.5, 0, 0, 6) else UDim2.new(0, 10, 0.5, 0),
 	})
-	local textLeft = if compact then 6 else 82
+	local textLeft = if compact then 6 else BADGE_TEXT_LEFT
+	local middle = height / 2
 	local title = Theme.title(button, {
 		Name = "Title",
-		Position = if compact then UDim2.fromOffset(4, 54) else UDim2.fromOffset(textLeft, 14),
+		Position = if compact then UDim2.fromOffset(4, 50) else UDim2.fromOffset(textLeft, middle - 33),
 		Size = if compact then UDim2.new(1, -8, 0, 20) else UDim2.new(1, -textLeft - 10, 0, 32),
 		TextXAlignment = if compact then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left,
 	}, if compact then 18 else 30)
 	local detail = Theme.label(button, {
 		Name = "Price",
-		Position = if compact then UDim2.fromOffset(4, 74) else UDim2.fromOffset(textLeft, 50),
-		Size = if compact then UDim2.new(1, -8, 0, 16) else UDim2.new(1, -textLeft - 10, 0, 26),
+		Position = if compact then UDim2.fromOffset(4, 69) else UDim2.fromOffset(textLeft, middle + 1),
+		Size = if compact then UDim2.new(1, -8, 0, 16) else UDim2.new(1, -textLeft - 10, 0, 22),
 		TextXAlignment = if compact then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left,
 		TextColor3 = Color3.fromRGB(255, 246, 210),
 	}, if compact then 14 else 22)
@@ -165,18 +177,20 @@ local function makeActionButton(name: string, order: number, width: number, glyp
 	return { button = button, badge = badge, title = title, detail = detail, hint = hint, accent = accent }
 end
 
-local petsButton = makeActionButton("PetsButton", 1, 104, Theme.icons.paw, COLOR_PETS)
+local upgrade = makeActionButton("BuyUpgradeButton", 1, 230, 88, Theme.icons.upgrade, COLOR_UPGRADE)
+-- Lo principal del juego, en el centro y más grande que lo demás. El texto lo pone SpectateUI.
+local play = makeActionButton("PlayButton", 2, 280, 112, "⚔️", COLOR_PLAY)
+local rebirth = makeActionButton("RebirthButton", 3, 214, 88, Theme.icons.rebirth, COLOR_REBIRTH)
+local petsButton = makeActionButton("PetsButton", 4, 96, 88, Theme.icons.paw, COLOR_PETS)
 petsButton.title.Text = "Mascotas"
 petsButton.detail.Text = "x1"
-local upgrade = makeActionButton("BuyUpgradeButton", 2, 320, Theme.icons.upgrade, COLOR_UPGRADE)
-local rebirth = makeActionButton("RebirthButton", 3, 236, Theme.icons.rebirth, COLOR_REBIRTH)
 
 -- Barra de progreso hacia el rebirth, abajo dentro del botón.
 local progressTrack = Theme.new("Frame", {
 	Name = "ProgressTrack",
 	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 82, 1, -10),
-	Size = UDim2.new(1, -96, 0, 8),
+	Position = UDim2.new(0, BADGE_TEXT_LEFT, 1, -10),
+	Size = UDim2.new(1, -BADGE_TEXT_LEFT - 14, 0, 8),
 	BackgroundColor3 = Theme.colors.dark,
 	BackgroundTransparency = 0.4,
 	BorderSizePixel = 0,
@@ -205,6 +219,7 @@ local PAD_LABELS: { [Enum.KeyCode]: string } = {
 	[Enum.KeyCode.ButtonA] = "A",
 	[Enum.KeyCode.ButtonB] = "B",
 	[Enum.KeyCode.DPadUp] = "▲",
+	[Enum.KeyCode.DPadDown] = "▼",
 }
 
 -- Crea una acción con tecla, botón de mando y botón en pantalla, y mantiene la pista de la tecla.
@@ -243,6 +258,7 @@ local function makeAction(name: string, key: Enum.KeyCode, padKey: Enum.KeyCode,
 	return action
 end
 
+local playAction = makeAction("Play", Enum.KeyCode.J, Enum.KeyCode.DPadDown, play)
 local upgradeAction = makeAction("BuyUpgrade", Enum.KeyCode.E, Enum.KeyCode.ButtonX, upgrade)
 local rebirthAction = makeAction("Rebirth", Enum.KeyCode.R, Enum.KeyCode.ButtonY, rebirth)
 local petsAction = makeAction("TogglePets", Enum.KeyCode.P, Enum.KeyCode.DPadUp, petsButton)
@@ -304,9 +320,9 @@ local function refresh()
 		* attributeNumber("FriendBonus")
 		* attributeNumber("PotionMultiplier")
 	local gainText = if gain < 100 then Format.decimal(gain, 1) else Format.number(gain)
-	upgrade.title.Text = `MEJORA {w.upgrades + 1}  +{gainText}/s`
+	upgrade.title.Text = `MEJORA {w.upgrades + 1}`
 	if not flashing[upgrade.button] then
-		upgrade.detail.Text = `💰 {Format.number(price)}`
+		upgrade.detail.Text = `💰 {Format.number(price)} · +{gainText}/s`
 		setEnabledLook(upgrade, Economy.canAfford(w, price))
 	end
 
@@ -330,7 +346,7 @@ local function refresh()
 	else
 		rebirth.title.Text = `REBIRTH {multiplierText(w.rebirths + 1)}`
 		rebirth.detail.Text = if ready
-			then "¡Listo! Pulsa para renacer"
+			then "¡Listo! Pulsa"
 			else `{Format.number(w.coins)} / {Format.number(cost)}`
 		setEnabledLook(rebirth, ready)
 	end
@@ -450,7 +466,8 @@ UiPolish.start(gui)
 Announcer.start(gui)
 RoundResultsUI.start(gui)
 -- Jugar desde cualquier sitio, mirar la ronda y votar el caos cuando ya has caído.
-SpectateUI.start(gui)
+local togglePlay = SpectateUI.start(gui, play)
+playAction.Pressed:Connect(togglePlay)
 
 -- Tutorial de los primeros minutos (el paso lo decide el servidor).
 TutorialUI.start(gui)
@@ -464,6 +481,19 @@ SettingsUI.start(gui, hud)
 AchievementsUI.start(gui, hud, remotes:WaitForChild("SetTitle") :: RemoteEvent)
 QuestsUI.start(gui, hud)
 SeasonPassUI.start(gui, hud)
+
+-- Quien acaba de llegar solo ve sus monedas y JUGAR; el resto aparece según juega rondas.
+local function hudItem(name: string): GuiObject
+	return hud:WaitForChild(name) :: GuiObject
+end
+UnlocksUI.start(gui, {
+	mejora = { upgrade.button :: GuiObject },
+	misiones = { hudItem("Quests") },
+	mascotas = { petsButton.button :: GuiObject },
+	rebirth = { rebirth.button :: GuiObject, rebirthPill :: GuiObject },
+	pase = { hudItem("SeasonPass") },
+	logros = { hudItem("Achievements") },
+})
 
 local petsPanel = PetsUI.mount(gui, {
 	coins = coinsValue,
@@ -479,6 +509,9 @@ LobbyClient.start(gui)
 LobbyLife.start()
 
 petsAction.Pressed:Connect(function()
+	if not UnlocksUI.isOpen("mascotas") then
+		return
+	end
 	Sfx.play("click")
 	petsPanel.toggle()
 end)
@@ -529,14 +562,18 @@ local function buyUpgrade()
 	request(buyUpgradeRemote, upgrade)
 	buyingUpgrade = false
 end
-upgradeAction.Pressed:Connect(buyUpgrade)
+upgradeAction.Pressed:Connect(function()
+	if UnlocksUI.isOpen("mejora") then
+		buyUpgrade()
+	end
+end)
 
 -- ===== Rebirth (con confirmación, porque reinicia el progreso) =====
 
 local rebirthing = false
 
 rebirthAction.Pressed:Connect(function()
-	if rebirthing then
+	if rebirthing or not UnlocksUI.isOpen("rebirth") then
 		return
 	end
 	local w = wallet()
