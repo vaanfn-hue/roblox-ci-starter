@@ -54,7 +54,8 @@ local function give(player: Player, reward: SeasonPass.Reward): (boolean, string
 		local ok, reason = ShopService.grant(player, reward.id :: string)
 		if not ok and reason == "tienes" then
 			-- Exclusivo de una temporada anterior: se cambia por monedas.
-			options.notify(player, `Ya tenías {reward.name}: +{Format.number(payCoins(player, reward.seconds))} monedas`)
+			local paid = payCoins(player, reward.seconds)
+			options.notify(player, `Ya tenías {reward.name}: +{Format.number(paid)} monedas`)
 		elseif not ok then
 			return false, reason
 		end
