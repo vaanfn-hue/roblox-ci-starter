@@ -15,8 +15,8 @@ local player = Players.LocalPlayer
 
 local QuestsUI = {}
 
--- Al noroeste de la plaza, en terreno libre, mirando al spawn.
-local BOARD_POSITION = Vector3.new(-30, 0, -32)
+-- Al suroeste de la plaza, entre dos pilares, mirando al spawn (sin tapar puestos ni huevos).
+local BOARD_POSITION = Vector3.new(-34.6, 0, 20)
 local ROW_H = 74
 
 type QuestView = { icon: string, text: string, target: number, progress: number, done: boolean }

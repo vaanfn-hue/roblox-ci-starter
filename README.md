@@ -372,6 +372,26 @@ Cinco objetivos con premio para que un jugador nuevo sepa qué hacer desde el pr
 Cada semana es un data store ordenado distinto. Si recibes una petición de borrado, además de
 `PlayerData` y `TowerWins`, borra la clave `User_<UserId>` de los `TowerWeek_*` recientes.
 
+## Misiones diarias
+
+Cada día (medianoche UTC) salen **3 misiones**, las mismas para todos ese día y de tipos distintos (`src/shared/Quests.luau`):
+
+| Tipo | Ejemplos | Lo cuenta |
+|---|---|---|
+| 🗼 Rondas | Juega 3 / 6 rondas | `PlayerDataService.beginTowerRound` |
+| 🏆 Victorias | Gana 1 / 2 rondas | `PlayerDataService.finishTowerRound` |
+| 💥 Eliminaciones | Elimina a 2 / 5 rivales | `RoundService` (eliminación con crédito) |
+| 🔆 Núcleo | Aguanta 15 / 40 s en el Núcleo | `RoundService` |
+| 🥚 Huevos | Abre 2 / 5 huevos | remoto de mascotas |
+| ⬆️ Mejoras | Compra 10 / 30 mejoras | remoto de mejoras |
+| 🌋 Orbes | Coge 3 orbes de la caldera | `LobbyService` |
+
+- **Premio:** cada misión paga unos minutos de tus ingresos (mínimo 200 monedas) en cuanto se cumple. Se apunta como cobrada antes de pagar: nunca se paga dos veces.
+- **Cofre:** con las 3 hechas se abre el cofre del día (5 min de ingresos), +25 % por cada día seguido, hasta 7 días.
+- **Dónde se ven:** botón 📜 en el marcador (con "1/3") y tablón en la plaza (suroeste, entre dos pilares). Pulsa F en el tablón para abrir el panel.
+- **Añadir una misión:** una entrada en `Quests.POOL`. Si es de un tipo nuevo, llama a `PlayerDataService.quest(jugador, "tipo", cantidad)` donde pase.
+- Se guarda en `progress.quests` con el resto de datos del jugador.
+
 ## Monetización (Robux)
 
 | Artículo | Tipo | Qué da |
