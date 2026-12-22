@@ -85,7 +85,8 @@ local function stand(folder: Folder, egg: Pets.Egg, spot: Vector3, onOpen: (stri
 	signPoint.WorldPosition = spot + Vector3.new(0, PEDESTAL_TOP + EGG_HEIGHT + HOVER + raise, 0)
 	local sign = Theme.new("BillboardGui", {
 		Name = "Sign",
-		Size = UDim2.fromOffset(210, 70),
+		-- En studs, no en píxeles: de lejos se encoge y no se monta con el de al lado.
+		Size = UDim2.fromScale(8.4, 2.8),
 		MaxDistance = 90,
 		LightInfluence = 0,
 		Adornee = signPoint,
@@ -95,17 +96,17 @@ local function stand(folder: Folder, egg: Pets.Egg, spot: Vector3, onOpen: (stri
 	border.Color = glow
 	border.Thickness = 2
 	local title = Theme.title(frame, {
-		Position = UDim2.fromOffset(8, 6),
-		Size = UDim2.new(1, -16, 0, 32),
+		Position = UDim2.fromScale(0.04, 0.09),
+		Size = UDim2.fromScale(0.92, 0.46),
 		Text = `{Theme.eggIcon[egg.id] or "🥚"} {egg.name}`,
-	}, 30)
+	}, 90)
 	Theme.gradient(title, Color3.new(1, 1, 1), glow)
 	Theme.label(frame, {
-		Position = UDim2.fromOffset(8, 40),
-		Size = UDim2.new(1, -16, 0, 22),
+		Position = UDim2.fromScale(0.04, 0.58),
+		Size = UDim2.fromScale(0.92, 0.32),
 		TextColor3 = Theme.colors.yellow,
 		Text = `desde 💰 {Format.number(egg.price)}`,
-	}, 20)
+	}, 60)
 
 	-- El huevo.
 	local eggModel = PetModels.egg(egg.id, EGG_HEIGHT)

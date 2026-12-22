@@ -53,6 +53,9 @@ end
 -- Líneas, aros y remates: color sin brillo propio. La lava lleva costra. Solo brilla lo que da luz.
 local PAINTED = { "Line", "Ring", "Stripe", "Band", "Trim", "Rim", "Rug", "Eye", "ArchGlow", "PlanterGlow" }
 local function calmNeon(p: BasePart)
+	if p.Name == "LampCore" then
+		return -- la vela de un farol sí se ve encendida
+	end
 	if string.find(p.Name, "Lava") and p.Name ~= "LavaSea" then
 		p.Material = Enum.Material.CrackedLava
 		return
@@ -627,12 +630,12 @@ local function lantern(parent: Instance, center: Vector3, scale: number, color: 
 	local core = ovoid(parent, {
 		Name = "LampCore",
 		Material = Enum.Material.Neon,
-		Color = color:Lerp(PALETTE.yellow, 0.35),
+		Color = color:Lerp(Color3.fromRGB(255, 190, 90), 0.65),
 		Size = Vector3.new(0.55, 0.9, 0.55) * scale,
 		Position = at(-0.05),
 	})
 	local glass = drum(parent, "LampGlass", center, 1.05 * scale, 1.3 * scale, Enum.Material.Glass, color)
-	glass.Transparency = 0.6
+	glass.Transparency = 0.75
 	for i = 0, 3 do
 		local angle = math.rad(45 + i * 90)
 		prop(parent, {
@@ -703,7 +706,7 @@ local function streetLamp(parent: Instance, face: CFrame, color: Color3, range: 
 	lantern(parent, (face * CFrame.new(0, 6.15, -1.7)).Position, 1.05, color, range)
 end
 
--- Llama con volumen (dos óvalos, uno dentro de otro) además de las partículas de fuego.
+-- Llama con volumen (dos óvalos, uno dentro de otro, y la punta) además de las partículas de fuego.
 local function flame(parent: Instance, base: Vector3, size: number)
 	ovoid(parent, {
 		Name = "FlameOuter",
@@ -719,6 +722,15 @@ local function flame(parent: Instance, base: Vector3, size: number)
 		Color = PALETTE.yellow,
 		Size = Vector3.new(0.32, 0.7, 0.32) * size,
 		Position = base + Vector3.new(0, 0.3 * size, 0),
+	})
+	-- Punta de la llama, algo ladeada.
+	ovoid(parent, {
+		Name = "FlameTip",
+		Material = Enum.Material.Neon,
+		Color = PALETTE.orange,
+		Transparency = 0.45,
+		Size = Vector3.new(0.26, 0.75, 0.26) * size,
+		CFrame = CFrame.new(base + Vector3.new(0.07, 0.95, 0) * size) * CFrame.Angles(0, 0, math.rad(-10)),
 	})
 end
 
@@ -1343,6 +1355,7 @@ local KEEPERS: { [string]: { name: string, icon: string, robe: Color3, hat: Colo
 	forge = { name = "Brasa la Herrera", icon = "⚒️", robe = Color3.fromRGB(120, 60, 30), hat = PALETTE.orange },
 	eggs = { name = "Nido el Criador", icon = "🥚", robe = Color3.fromRGB(150, 120, 40), hat = PALETTE.yellow },
 }
+local CORK = Color3.fromRGB(150, 104, 66)
 local KEEPER_IDLE = "rbxassetid://507766388"
 
 -- Texto pintado en una o dos caras de un tablón. Al ser parte del mapa se ve más pequeño de lejos y lo
@@ -1515,6 +1528,10 @@ local function showcase(parent: Instance, face: CFrame, color: Color3, goods: St
 			CFrame = center,
 			CastShadow = false,
 		})
+		-- La bola gira sobre sí misma, así que el cuello y el corcho pueden quedarse quietos.
+		local top = center.Position
+		drum(parent, "PotionNeck", top + Vector3.new(0, 1.1, 0), 0.65, 0.8, Enum.Material.Glass, color)
+		drum(parent, "PotionCork", top + Vector3.new(0, 1.62, 0), 0.72, 0.35, Enum.Material.Wood, CORK)
 	elseif goods == "crystals" then
 		item = prop(parent, {
 			Name = "ShowcaseCrystal",
@@ -1647,24 +1664,19 @@ local function stall(parent: Instance, base: Vector3, toward: Vector3, title: st
 					Position = spot + (face.RightVector * j * 0.75) + Vector3.new(0, 0.4, 0),
 					CastShadow = false,
 				})
-				prop(parent, {
-					Name = "PotionNeck",
-					Material = Enum.Material.Glass,
-					Color = Color3.fromRGB(220, 230, 240),
-					Size = Vector3.new(0.25, 0.5, 0.25),
-					Position = bottle.Position + Vector3.new(0, 0.6, 0),
-				})
+				local mouth = bottle.Position
+				drum(parent, "PotionNeck", mouth + Vector3.new(0, 0.48, 0), 0.3, 0.4, Enum.Material.Glass, bottle.Color)
+				drum(parent, "PotionCork", mouth + Vector3.new(0, 0.74, 0), 0.34, 0.2, Enum.Material.Wood, CORK)
 			end
 		elseif goods == "crystals" then
 			crystal(parent, spot, if i == 0 then PALETTE.blue else PALETTE.purple, 0.45)
 		elseif goods == "eggs" then
-			prop(parent, {
+			ovoid(parent, {
 				Name = "DisplayEgg",
 				Material = Enum.Material.SmoothPlastic,
 				Color = LANTERN_COLORS[i + 2],
-				Shape = Enum.PartType.Ball,
-				Size = Vector3.new(1.2, 1.2, 1.2),
-				Position = spot + Vector3.new(0, 0.6, 0),
+				Size = Vector3.new(1.2, 1.6, 1.2),
+				Position = spot + Vector3.new(0, 0.8, 0),
 			})
 		else
 			prop(parent, {
@@ -1879,6 +1891,10 @@ local function districtArch(parent: Instance, base: Vector3, width: number, titl
 	boardText(sign, { Enum.NormalId.Front, Enum.NormalId.Back }, title)
 end
 
+-- Colores del sombrero: las que brillan (termas) y las normales.
+local GLOW_CAPS = { Color3.fromRGB(40, 96, 160), Color3.fromRGB(110, 60, 170), Color3.fromRGB(30, 130, 130) }
+local PLAIN_CAPS = { Color3.fromRGB(150, 40, 38), Color3.fromRGB(170, 92, 36), Color3.fromRGB(120, 74, 52) }
+
 -- Una seta: tallo que se ensancha abajo, faldilla, láminas y sombrero de dos capas con manchas pegadas.
 local function toadstool(parent: Instance, base: Vector3, scale: number, glowing: boolean, dots: number)
 	local own = Random.new(math.floor(math.abs(base.X * 13 + base.Z * 7))) -- no gasta el azar de la lobby
@@ -1886,8 +1902,10 @@ local function toadstool(parent: Instance, base: Vector3, scale: number, glowing
 		* CFrame.Angles(0, own:NextNumber(0, 6.28), 0)
 		* CFrame.Angles(math.rad(own:NextNumber(3, 9)), 0, 0)
 	local smooth = Enum.Material.SmoothPlastic
-	local cream = Color3.fromRGB(232, 218, 194)
-	local cap = if glowing then Color3.fromRGB(44, 98, 150) else Color3.fromRGB(176, 46, 44)
+	local cream = Color3.fromRGB(190, 170, 140)
+	local caps = if glowing then GLOW_CAPS else PLAIN_CAPS
+	local cap = caps[math.floor(math.abs(base.X + base.Z)) % #caps + 1]
+	local shine = cap:Lerp(Color3.new(1, 1, 1), 0.55)
 	local function piece(name: string, size: Vector3, y: number, color: Color3, material: Enum.Material?): Part
 		return ovoid(parent, {
 			Name = name,
@@ -1904,7 +1922,7 @@ local function toadstool(parent: Instance, base: Vector3, scale: number, glowing
 		"MushroomGills",
 		Vector3.new(2.5, 0.7, 2.5),
 		2.02,
-		if glowing then Color3.fromRGB(120, 220, 255) else Color3.fromRGB(214, 180, 150),
+		if glowing then shine else Color3.fromRGB(176, 142, 112),
 		if glowing then Enum.Material.Neon else nil
 	)
 	piece("MushroomEdge", Vector3.new(3.1, 0.9, 3.1), 2.25, cap:Lerp(Color3.new(0, 0, 0), 0.18))
@@ -1921,7 +1939,7 @@ local function toadstool(parent: Instance, base: Vector3, scale: number, glowing
 		ovoid(parent, {
 			Name = "MushroomDot",
 			Material = if glowing then Enum.Material.Neon else smooth,
-			Color = if glowing then Color3.fromRGB(150, 230, 255) else Color3.fromRGB(240, 230, 214),
+			Color = if glowing then shine else Color3.fromRGB(220, 206, 184),
 			Size = Vector3.new(size, size, 0.16) * scale,
 			CFrame = lean
 				* CFrame.new(Vector3.new(0, 2.45, 0) * scale)
