@@ -38,7 +38,7 @@ type Rig = { joints: { Joint }, position: Vector3, speed: number, phase: number 
 local rigs: { [Model]: Rig } = {}
 local started = false
 
-local function makeRig(model: Model, body: BasePart): Rig
+local function makeRig(body: BasePart): Rig
 	local joints: { Joint } = {}
 	for _, bone in body:GetDescendants() do
 		if bone:IsA("Bone") then
@@ -114,7 +114,7 @@ function Creatures.build(kindId: string): Model?
 			end
 		end
 	end
-	rigs[model] = makeRig(model, body)
+	rigs[model] = makeRig(body)
 	model.Destroying:Connect(function()
 		rigs[model] = nil
 	end)
