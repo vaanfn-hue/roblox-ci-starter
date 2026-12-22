@@ -40,7 +40,8 @@ function MarketStalls.start(handlers: Handlers)
 		end
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.ActionText = label.action
-		prompt.ObjectText = label.object
+		local seller = counter:GetAttribute("Keeper")
+		prompt.ObjectText = if type(seller) == "string" then seller else label.object
 		-- Misma tecla que los huevos y las zonas (E y X ya son para comprar mejoras).
 		prompt.KeyboardKeyCode = Enum.KeyCode.F
 		prompt.GamepadKeyCode = Enum.KeyCode.ButtonB

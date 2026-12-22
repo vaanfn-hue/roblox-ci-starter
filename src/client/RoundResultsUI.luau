@@ -109,6 +109,12 @@ function RoundResultsUI.start(gui: ScreenGui)
 		end
 		shownId += 1
 		local myId = shownId
+		-- Si acabas de caer, primero se ve "¡ELIMINADO!" entero y después la tabla.
+		task.wait(0.25) -- por si el aviso de la caída llega un instante después que los resultados
+		Effects.waitBigText()
+		if shownId ~= myId or player:GetAttribute("InTowerRound") == true then
+			return -- han llegado otros resultados o ya estás en la ronda siguiente
+		end
 		title.Text = tostring(payload.title or "Resultados")
 		local mine = payload.you
 		local won = type(mine) == "table" and mine.won == true

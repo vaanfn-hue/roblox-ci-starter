@@ -147,7 +147,22 @@ function Effects.flash(color: Color3, strength: number, seconds: number)
 end
 
 -- Texto enorme en el centro (¡ELIMINADO!, ¡REBIRTH!…) que entra con rebote y se desvanece.
+-- Solo hay uno a la vez: si llega otro, sustituye al anterior.
+local bigHolder: Frame? = nil
+local bigUntil = 0
+
+-- Espera a que se vaya el texto grande (para no abrir un panel encima).
+function Effects.waitBigText()
+	while os.clock() < bigUntil do
+		task.wait(0.05)
+	end
+end
+
 function Effects.bigText(text: string, color: Color3, subtitle: string?)
+	if bigHolder then
+		bigHolder:Destroy()
+	end
+	bigUntil = os.clock() + 2
 	local holder = Theme.new("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.4),
@@ -155,6 +170,7 @@ function Effects.bigText(text: string, color: Color3, subtitle: string?)
 		BackgroundTransparency = 1,
 		ZIndex = 20,
 	}, pops)
+	bigHolder = holder :: Frame
 	local title = Theme.title(holder, {
 		Size = UDim2.fromScale(1, 0.65),
 		Text = text,

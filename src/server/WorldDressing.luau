@@ -582,29 +582,179 @@ local function embers(parent: BasePart, rate: number, direction: Enum.NormalId)
 end
 
 -- Brasero sobre un poste de basalto.
-local function firePost(parent: Instance, base: Vector3, height: number, size: number)
-	part(parent, {
-		Name = "BrazierPost",
-		Material = Enum.Material.Basalt,
-		Color = PALETTE.rockDark,
-		Size = Vector3.new(size * 0.4, height, size * 0.4),
-		Position = base + Vector3.new(0, height / 2, 0),
+-- Cilindro de pie (los de Roblox vienen tumbados). Solo choca si `solid`.
+local function drum(
+	parent: Instance,
+	name: string,
+	center: Vector3,
+	diameter: number,
+	height: number,
+	material: Enum.Material,
+	color: Color3,
+	solid: boolean?
+): Part
+	return prop(parent, {
+		Name = name,
+		Shape = Enum.PartType.Cylinder,
+		Material = material,
+		Color = color,
+		Size = Vector3.new(height, diameter, diameter),
+		CFrame = CFrame.new(center) * CFrame.Angles(0, 0, math.rad(90)),
+		CanCollide = solid == true,
+		CastShadow = height > 2,
 	})
-	part(parent, {
-		Name = "BrazierBowl",
-		Material = Enum.Material.Basalt,
-		Color = PALETTE.rock,
-		Size = Vector3.new(size, size * 0.35, size),
-		Position = base + Vector3.new(0, height + size * 0.17, 0),
-	})
-	local coals = prop(parent, {
-		Name = "BrazierCoals",
+end
+
+-- Óvalo liso: una bola de Roblox no se puede estirar, un bloque con malla de esfera sí.
+local function ovoid(parent: Instance, props: { [string]: any }): Part
+	props.CastShadow = false
+	local p = prop(parent, props)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+
+local IRON = Color3.fromRGB(46, 38, 46)
+
+-- Farol de hierro: vela encendida dentro de un cristal redondo, con barrotes y tejadillo en punta.
+-- `center` es el centro del cristal. Devuelve la vela, que es donde va la luz.
+local function lantern(parent: Instance, center: Vector3, scale: number, color: Color3, range: number?): Part
+	local function at(y: number): Vector3
+		return center + Vector3.new(0, y * scale, 0)
+	end
+	local metal = Enum.Material.Metal
+	local core = ovoid(parent, {
+		Name = "LampCore",
 		Material = Enum.Material.Neon,
-		Color = PALETTE.orange,
-		Size = Vector3.new(size * 0.8, size * 0.15, size * 0.8),
-		Position = base + Vector3.new(0, height + size * 0.38, 0),
+		Color = color:Lerp(PALETTE.yellow, 0.35),
+		Size = Vector3.new(0.55, 0.9, 0.55) * scale,
+		Position = at(-0.05),
+	})
+	local glass = drum(parent, "LampGlass", center, 1.05 * scale, 1.3 * scale, Enum.Material.Glass, color)
+	glass.Transparency = 0.6
+	for i = 0, 3 do
+		local angle = math.rad(45 + i * 90)
+		prop(parent, {
+			Name = "LampBar",
+			Material = metal,
+			Color = IRON,
+			Size = Vector3.new(0.1, 1.35, 0.1) * scale,
+			Position = center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 0.54 * scale,
+			CastShadow = false,
+		})
+	end
+	drum(parent, "LampBase", at(-0.74), 1.3 * scale, 0.2 * scale, metal, IRON)
+	drum(parent, "LampRoof", at(0.74), 1.5 * scale, 0.18 * scale, metal, IRON)
+	drum(parent, "LampRoof", at(0.92), 1.05 * scale, 0.2 * scale, metal, IRON)
+	drum(parent, "LampRoof", at(1.1), 0.55 * scale, 0.2 * scale, metal, IRON)
+	if range then
+		local light = Instance.new("PointLight")
+		light.Color = color:Lerp(Color3.fromRGB(255, 200, 130), 0.5)
+		light.Range = range
+		light.Brightness = 0.8
+		light.Shadows = false
+		light.Parent = core
+	end
+	return core
+end
+
+-- Farola: pie de piedra, poste de hierro y un brazo del que cuelga el farol hacia el camino (frente de `face`).
+local function streetLamp(parent: Instance, face: CFrame, color: Color3, range: number?)
+	local base = face.Position
+	local metal = Enum.Material.Metal
+	drum(parent, "LampFoot", base + Vector3.new(0, 0.35, 0), 1.9, 0.7, Enum.Material.Basalt, PALETTE.rock, true)
+	drum(parent, "LampFoot", base + Vector3.new(0, 0.9, 0), 1.1, 0.5, Enum.Material.Basalt, PALETTE.rockDark, true)
+	drum(parent, "LampPost", base + Vector3.new(0, 4.6, 0), 0.42, 7.2, metal, IRON, true)
+	drum(parent, "LampCollar", base + Vector3.new(0, 2.4, 0), 0.7, 0.25, metal, IRON)
+	drum(parent, "LampCollar", base + Vector3.new(0, 7, 0), 0.7, 0.25, metal, IRON)
+	ovoid(parent, {
+		Name = "LampFinial",
+		Material = metal,
+		Color = IRON,
+		Size = Vector3.new(0.6, 0.9, 0.6),
+		Position = base + Vector3.new(0, 8.5, 0),
+	})
+	-- Brazo, tirante en diagonal y gancho.
+	prop(parent, {
+		Name = "LampArm",
+		Material = metal,
+		Color = IRON,
+		Size = Vector3.new(0.24, 0.24, 2),
+		CFrame = face * CFrame.new(0, 7.9, -1),
 		CastShadow = false,
 	})
+	prop(parent, {
+		Name = "LampBrace",
+		Material = metal,
+		Color = IRON,
+		Size = Vector3.new(0.18, 0.18, 1.6),
+		CFrame = face * CFrame.new(0, 7.4, -0.6) * CFrame.Angles(math.rad(42), 0, 0),
+		CastShadow = false,
+	})
+	prop(parent, {
+		Name = "LampHook",
+		Material = metal,
+		Color = IRON,
+		Size = Vector3.new(0.12, 0.6, 0.12),
+		CFrame = face * CFrame.new(0, 7.6, -1.7),
+		CastShadow = false,
+	})
+	lantern(parent, (face * CFrame.new(0, 6.15, -1.7)).Position, 1.05, color, range)
+end
+
+-- Llama con volumen (dos óvalos, uno dentro de otro) además de las partículas de fuego.
+local function flame(parent: Instance, base: Vector3, size: number)
+	ovoid(parent, {
+		Name = "FlameOuter",
+		Material = Enum.Material.Neon,
+		Color = PALETTE.orange,
+		Transparency = 0.45,
+		Size = Vector3.new(0.6, 1.15, 0.6) * size,
+		Position = base + Vector3.new(0, 0.42 * size, 0),
+	})
+	ovoid(parent, {
+		Name = "FlameInner",
+		Material = Enum.Material.Neon,
+		Color = PALETTE.yellow,
+		Size = Vector3.new(0.32, 0.7, 0.32) * size,
+		Position = base + Vector3.new(0, 0.3 * size, 0),
+	})
+end
+
+-- Antorcha: poste redondo con pie, cuenco que se abre hacia arriba, garras de hierro, brasas y llama.
+local function firePost(parent: Instance, base: Vector3, height: number, size: number)
+	local basalt, metal = Enum.Material.Basalt, Enum.Material.Metal
+	local function at(y: number): Vector3
+		return base + Vector3.new(0, y, 0)
+	end
+	if height > 1 then
+		drum(parent, "BrazierFoot", at(0.3), size * 0.95, 0.6, basalt, PALETTE.rock, true)
+		drum(parent, "BrazierFoot", at(0.8), size * 0.65, 0.4, basalt, PALETTE.rockDark, true)
+		drum(parent, "BrazierPost", at(height / 2), size * 0.32, height, basalt, PALETTE.rockDark, true)
+		drum(parent, "BrazierCollar", at(height * 0.72), size * 0.45, 0.3, metal, IRON)
+	end
+	local top = height
+	for i, width in { 0.5, 0.78, 1 } do
+		local thick = size * (if i == 3 then 0.2 else 0.14)
+		drum(parent, "BrazierBowl", at(top + thick / 2), size * width, thick, basalt, PALETTE.rock, true)
+		top += thick
+	end
+	drum(parent, "BrazierLip", at(top), size * 1.1, size * 0.07, metal, IRON)
+	for i = 0, 3 do
+		local turn = CFrame.new(at(top)) * CFrame.Angles(0, math.rad(45 + i * 90), 0)
+		prop(parent, {
+			Name = "BrazierClaw",
+			Material = metal,
+			Color = IRON,
+			Size = Vector3.new(0.1, 0.42, 0.14) * size,
+			CFrame = turn * CFrame.new(0, 0.12 * size, -0.53 * size) * CFrame.Angles(math.rad(14), 0, 0),
+			CastShadow = false,
+		})
+	end
+	local neon = Enum.Material.Neon
+	local coals = drum(parent, "BrazierCoals", at(top + size * 0.03), size * 0.86, size * 0.08, neon, PALETTE.lava)
+	flame(parent, at(top), size)
 	fire(coals, size * 1.2)
 end
 
@@ -711,21 +861,10 @@ local function bridge(parent: Instance, axis: Axis)
 			CFrame = frame * CFrame.new(side * 6.4, 0.45, 0),
 		})
 		local post = frame * CFrame.new(side * 6.4, 0, -length / 2 + 0.6)
-		part(parent, {
-			Name = "BridgePost",
-			Material = Enum.Material.Basalt,
-			Color = PALETTE.rock,
-			Size = Vector3.new(1.4, 4, 1.4),
-			CFrame = post + Vector3.new(0, 2, 0),
-		})
-		prop(parent, {
-			Name = "BridgeGem",
-			Material = Enum.Material.Neon,
-			Color = axis.color,
-			Size = Vector3.new(1, 1, 1),
-			CFrame = (post + Vector3.new(0, 4.7, 0)) * CFrame.Angles(math.rad(45), 0, math.rad(45)),
-			CastShadow = false,
-		})
+		local at, basalt = post.Position, Enum.Material.Basalt
+		drum(parent, "BridgeFoot", at + Vector3.new(0, 0.5, 0), 2, 1, basalt, PALETTE.rockDark, true)
+		drum(parent, "BridgePost", at + Vector3.new(0, 2, 0), 1.3, 4, basalt, PALETTE.rock, true)
+		lantern(parent, at + Vector3.new(0, 4.9, 0), 1.05, axis.color)
 	end
 end
 
@@ -972,14 +1111,7 @@ local function lobbyGate(parent: Instance, center: Vector3)
 			Size = Vector3.new(2.2, 9, 2.2),
 			Position = base + Vector3.new(0, 4.5, 0),
 		})
-		local brazier = prop(parent, {
-			Name = "Brazier",
-			Material = Enum.Material.Neon,
-			Color = PALETTE.orange,
-			Size = Vector3.new(2.6, 0.8, 2.6),
-			Position = base + Vector3.new(0, 9.4, 0),
-		})
-		fire(brazier, 4)
+		firePost(parent, base + Vector3.new(0, 9, 0), 0.4, 3.2)
 	end
 end
 
@@ -1157,21 +1289,20 @@ local function garland(parent: Instance, a: Vector3, b: Vector3, sag: number)
 			CastShadow = false,
 		})
 		if i < count then
-			local lantern = prop(parent, {
+			local bulb = ovoid(parent, {
 				Name = "Lantern",
 				Material = Enum.Material.Neon,
 				Color = LANTERN_COLORS[(i % #LANTERN_COLORS) + 1],
-				Size = Vector3.new(0.7, 0.9, 0.7),
+				Size = Vector3.new(0.8, 1, 0.8),
 				Position = point - Vector3.new(0, 0.55, 0),
-				CastShadow = false,
 			})
 			if i % 4 == 0 then
 				local light = Instance.new("PointLight")
-				light.Color = lantern.Color
+				light.Color = bulb.Color
 				light.Range = 10
 				light.Brightness = 0.52
 				light.Shadows = false
-				light.Parent = lantern
+				light.Parent = bulb
 			end
 		end
 		previous = point
@@ -1182,21 +1313,15 @@ end
 local function floatingLantern(parent: Instance, position: Vector3, color: Color3)
 	local model = Instance.new("Model")
 	model.Name = "FloatingLantern"
-	local body = prop(model, {
+	local body = ovoid(model, {
 		Name = "Body",
 		Material = Enum.Material.Neon,
 		Color = color,
-		Size = Vector3.new(1.2, 1.6, 1.2),
+		Size = Vector3.new(1.7, 1.9, 1.7),
 		Position = position,
-		CastShadow = false,
 	})
-	prop(model, {
-		Name = "Cap",
-		Material = Enum.Material.Metal,
-		Color = Color3.fromRGB(50, 40, 46),
-		Size = Vector3.new(1.4, 0.3, 1.4),
-		Position = position + Vector3.new(0, 0.95, 0),
-	})
+	drum(model, "Cap", position + Vector3.new(0, 0.92, 0), 0.9, 0.2, Enum.Material.Metal, IRON)
+	drum(model, "Cap", position - Vector3.new(0, 0.92, 0), 0.8, 0.2, Enum.Material.Metal, IRON)
 	local light = Instance.new("PointLight")
 	light.Color = color
 	light.Range = 9
@@ -1210,37 +1335,77 @@ end
 
 -- Puesto de mercado: mostrador, toldo de rayas, cartel y mercancía.
 type StallGoods = "potions" | "crystals" | "eggs" | "forge"
--- Tendero de cada puesto: nombre, colores de la ropa y del sombrero.
+-- Cada puesto: nombre del tendero, icono del cartel, colores de la ropa y del sombrero.
 -- stylua: ignore
 local KEEPERS: { [string]: { name: string, icon: string, robe: Color3, hat: Color3 } } = {
-	potions = { name = "Zara la Alquimista", icon = "🧙", robe = Color3.fromRGB(110, 50, 170), hat = PALETTE.purple },
+	potions = { name = "Zara la Alquimista", icon = "🧪", robe = Color3.fromRGB(110, 50, 170), hat = PALETTE.purple },
 	crystals = { name = "Cuarzo el Joyero", icon = "💎", robe = Color3.fromRGB(30, 90, 150), hat = PALETTE.blue },
 	forge = { name = "Brasa la Herrera", icon = "⚒️", robe = Color3.fromRGB(120, 60, 30), hat = PALETTE.orange },
 	eggs = { name = "Nido el Criador", icon = "🥚", robe = Color3.fromRGB(150, 120, 40), hat = PALETTE.yellow },
 }
 local KEEPER_IDLE = "rbxassetid://507766388"
 
--- Cartel flotante con el icono y el nombre (se ve desde lejos para encontrar el puesto).
-local function floatingLabel(parent: BasePart, text: string, color: Color3, offset: Vector3, size: Vector2, far: number)
-	local gui = Instance.new("BillboardGui")
-	gui.Name = "StallLabel"
-	gui.Size = UDim2.fromOffset(size.X, size.Y)
-	gui.StudsOffsetWorldSpace = offset
-	gui.MaxDistance = far
-	gui.LightInfluence = 0
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.FredokaOne
-	label.TextScaled = true
-	label.Text = text
-	label.TextColor3 = Color3.new(1, 1, 1)
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
-	stroke.Color = color:Lerp(Color3.new(0, 0, 0), 0.6)
-	stroke.Parent = label
-	label.Parent = gui
-	gui.Parent = parent
+-- Texto pintado en una o dos caras de un tablón. Al ser parte del mapa se ve más pequeño de lejos y lo
+-- tapan las cosas de delante, así que los letreros no se amontonan en la pantalla.
+local function boardText(board: BasePart, faces: { Enum.NormalId }, text: string)
+	for _, normal in faces do
+		local gui = Instance.new("SurfaceGui")
+		gui.Name = "BoardText"
+		gui.Face = normal
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 0
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.Text = text
+		label.TextColor3 = Color3.fromRGB(255, 236, 200)
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 3
+		stroke.Color = Color3.fromRGB(30, 18, 12)
+		stroke.Parent = label
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop = UDim.new(0.12, 0)
+		pad.PaddingBottom = UDim.new(0.12, 0)
+		pad.PaddingLeft = UDim.new(0.04, 0)
+		pad.PaddingRight = UDim.new(0.04, 0)
+		pad.Parent = label
+		label.Parent = gui
+		gui.Parent = board
+	end
+end
+
+-- Tablón de madera con marco del color del sitio.
+local function signBoard(parent: Instance, name: string, center: CFrame, size: Vector2, color: Color3): Part
+	local board = prop(parent, {
+		Name = name,
+		Material = Enum.Material.WoodPlanks,
+		Color = Color3.fromRGB(70, 46, 32),
+		Size = Vector3.new(size.X, size.Y, 0.4),
+		CFrame = center,
+	})
+	local dim = color:Lerp(Color3.new(0, 0, 0), 0.35)
+	for _, side in { -1, 1 } do
+		prop(parent, {
+			Name = "SignFrame",
+			Material = Enum.Material.Wood,
+			Color = dim,
+			Size = Vector3.new(size.X + 0.6, 0.3, 0.6),
+			CFrame = center * CFrame.new(0, side * size.Y / 2, 0),
+			CastShadow = false,
+		})
+		prop(parent, {
+			Name = "SignFrame",
+			Material = Enum.Material.Wood,
+			Color = dim,
+			Size = Vector3.new(0.3, size.Y + 0.3, 0.6),
+			CFrame = center * CFrame.new(side * size.X / 2, 0, 0),
+			CastShadow = false,
+		})
+	end
+	return board
 end
 
 local function keeper(parent: Instance, face: CFrame, goods: StallGoods)
@@ -1306,7 +1471,6 @@ local function keeper(parent: Instance, face: CFrame, goods: StallGoods)
 			weld.Part1 = piece
 			weld.Parent = piece
 		end
-		floatingLabel(head, `{info.icon} {info.name}`, info.hat, Vector3.new(0, 2.6, 0), Vector2.new(200, 30), 45)
 	end
 	local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
 	animator.Parent = humanoid
@@ -1462,36 +1626,11 @@ local function stall(parent: Instance, base: Vector3, toward: Vector3, title: st
 			CFrame = face * CFrame.new(x, 7.8, 1.2) * CFrame.Angles(math.rad(-14), 0, 0),
 		})
 	end
-	-- Cartel con el nombre.
-	local sign = prop(parent, {
-		Name = "StallSign",
-		Material = Enum.Material.WoodPlanks,
-		Color = Color3.fromRGB(70, 46, 32),
-		Size = Vector3.new(6, 1.4, 0.3),
-		CFrame = face * CFrame.new(0, 6.3, -1.4),
-	})
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
-	gui.LightInfluence = 0
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.FredokaOne
-	label.TextScaled = true
-	label.Text = title
-	label.TextColor3 = Color3.fromRGB(255, 236, 200)
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 2
-	stroke.Color = Color3.fromRGB(30, 18, 12)
-	stroke.Parent = label
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0.12, 0)
-	pad.PaddingBottom = UDim.new(0.12, 0)
-	pad.Parent = label
-	label.Parent = gui
-	gui.Parent = sign
+	-- Cartel con el nombre, de pie sobre el borde del toldo.
+	local info = KEEPERS[goods]
+	local sign = signBoard(parent, "StallSign", face * CFrame.new(0, 8.6, -1.7), Vector2.new(7.6, 2), color)
+	boardText(sign, { Enum.NormalId.Front, Enum.NormalId.Back }, `{info.icon} {title}`)
+	counter:SetAttribute("Keeper", info.name) -- el aviso de la tienda dice quién atiende
 
 	-- Mercancía sobre el mostrador.
 	local shelf = face * CFrame.new(0, 2.9, 0)
@@ -1556,20 +1695,7 @@ local function stall(parent: Instance, base: Vector3, toward: Vector3, title: st
 		})
 	end
 	-- Farol que ilumina el puesto.
-	local lamp = prop(parent, {
-		Name = "StallLamp",
-		Material = Enum.Material.Neon,
-		Color = PALETTE.yellow,
-		Size = Vector3.new(0.6, 0.8, 0.6),
-		CFrame = face * CFrame.new(0, 7, 0.5),
-		CastShadow = false,
-	})
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 200, 130)
-	light.Range = 14
-	light.Brightness = 0.78
-	light.Shadows = false
-	light.Parent = lamp
+	lantern(parent, (face * CFrame.new(0, 6.1, -0.6)).Position, 0.7, PALETTE.yellow, 14)
 	-- Cajas y barriles a los lados.
 	for _, x in { -5.2, 5.2 } do
 		if not (goods == "forge" and x > 0) then
@@ -1590,14 +1716,9 @@ local function stall(parent: Instance, base: Vector3, toward: Vector3, title: st
 		Size = Vector3.new(1.8, 1.4, 1.4),
 		CFrame = face * CFrame.new(-5.2, 2.5, 1) * CFrame.Angles(0, 0, math.rad(90)),
 	})
-	-- Tendero, escaparate, alfombra y cartel flotante (para encontrar el puesto desde lejos).
+	-- Tendero, escaparate y alfombra.
 	showcase(parent, face, color, goods)
 	stallRug(parent, face, color)
-	local info = KEEPERS[goods]
-	if info then
-		local text = `{info.icon} {string.upper(title)}`
-		floatingLabel(sign, text, color, Vector3.new(0, 4.2, 0), Vector2.new(260, 54), 160)
-	end
 	task.spawn(keeper, parent, face, goods)
 end
 
@@ -1655,7 +1776,7 @@ local function avenue(parent: Instance, axis: Axis)
 	end
 end
 
--- Senda en diagonal: losas sueltas y farolillos bajos a los lados.
+-- Senda en diagonal: losas sueltas y farolas a los lados.
 local function trail(parent: Instance, degrees: number, finish: number, color: Color3)
 	local angle = math.rad(degrees)
 	local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
@@ -1674,26 +1795,12 @@ local function trail(parent: Instance, degrees: number, finish: number, color: C
 				* CFrame.Angles(0, math.rad(rng:NextNumber(-4, 4)), 0),
 		})
 	end
-	for i = 0, 3 do
-		for _, side in { -1, 1 } do
-			local along = from + 11 + i * ((finish - from - 14) / 3)
-			local base = CFrame.lookAt(direction * along, direction * (along + 1)) * CFrame.new(side * 6.4, 0, 0)
-			part(parent, {
-				Name = "TrailPost",
-				Material = Enum.Material.Basalt,
-				Color = PALETTE.rockDark,
-				Size = Vector3.new(0.8, 3.2, 0.8),
-				CFrame = base * CFrame.new(0, 1.6, 0),
-			})
-			prop(parent, {
-				Name = "TrailLamp",
-				Material = Enum.Material.Neon,
-				Color = color,
-				Size = Vector3.new(1.1, 1.1, 1.1),
-				CFrame = base * CFrame.new(0, 3.8, 0) * CFrame.Angles(math.rad(45), 0, math.rad(45)),
-				CastShadow = false,
-			})
-		end
+	-- Farolas alternadas a cada lado, con el farol colgando hacia el camino.
+	for i = 0, 5 do
+		local side = if i % 2 == 0 then -1 else 1
+		local along = from + 11 + i * ((finish - from - 14) / 5)
+		local base = CFrame.lookAt(direction * along, direction * (along + 1)) * CFrame.new(side * 7, 0, 0)
+		streetLamp(parent, base * CFrame.Angles(0, math.rad(side * 90), 0), color, 14)
 	end
 end
 
@@ -1718,7 +1825,7 @@ local function districtFloor(parent: Instance, center: Vector3, radius: number, 
 	})
 end
 
--- Arco de entrada de un sitio, con su nombre flotando encima (se lee desde la plaza).
+-- Arco de entrada de un sitio, con su nombre en un tablón encima (se lee desde la plaza).
 local function districtArch(parent: Instance, base: Vector3, width: number, title: string, color: Color3)
 	local face = CFrame.lookAt(base, Vector3.new(0, base.Y, 0))
 	for _, side in { -1, 1 } do
@@ -1753,7 +1860,7 @@ local function districtArch(parent: Instance, base: Vector3, width: number, titl
 			CFrame = face * CFrame.new(side * (width / 2 + 1), 16, 0) * CFrame.Angles(0, 0, math.rad(side * -18)),
 		})
 	end
-	local beam = prop(parent, {
+	prop(parent, {
 		Name = "ArchBeam",
 		Material = Enum.Material.Basalt,
 		Color = PALETTE.rockDark,
@@ -1768,46 +1875,78 @@ local function districtArch(parent: Instance, base: Vector3, width: number, titl
 		CFrame = face * CFrame.new(0, 13.2, 0),
 		CastShadow = false,
 	})
-	floatingLabel(beam, title, color, Vector3.new(0, 4.5, 0), Vector2.new(260, 48), 230)
+	local sign = signBoard(parent, "ArchSign", face * CFrame.new(0, 16.4, 0), Vector2.new(width - 1, 3.2), color)
+	boardText(sign, { Enum.NormalId.Front, Enum.NormalId.Back }, title)
 end
 
--- Seta: las que brillan dan luz.
+-- Una seta: tallo que se ensancha abajo, faldilla, láminas y sombrero de dos capas con manchas pegadas.
+local function toadstool(parent: Instance, base: Vector3, scale: number, glowing: boolean, dots: number)
+	local own = Random.new(math.floor(math.abs(base.X * 13 + base.Z * 7))) -- no gasta el azar de la lobby
+	local lean = CFrame.new(base)
+		* CFrame.Angles(0, own:NextNumber(0, 6.28), 0)
+		* CFrame.Angles(math.rad(own:NextNumber(3, 9)), 0, 0)
+	local smooth = Enum.Material.SmoothPlastic
+	local cream = Color3.fromRGB(232, 218, 194)
+	local cap = if glowing then Color3.fromRGB(44, 98, 150) else Color3.fromRGB(176, 46, 44)
+	local function piece(name: string, size: Vector3, y: number, color: Color3, material: Enum.Material?): Part
+		return ovoid(parent, {
+			Name = name,
+			Material = material or smooth,
+			Color = color,
+			Size = size * scale,
+			CFrame = lean * CFrame.new(0, y * scale, 0),
+		})
+	end
+	piece("MushroomFoot", Vector3.new(1.05, 1.2, 1.05), 0.4, cream:Lerp(Color3.new(0, 0, 0), 0.12))
+	piece("MushroomStem", Vector3.new(0.72, 2.5, 0.72), 1.15, cream)
+	piece("MushroomSkirt", Vector3.new(1.15, 0.24, 1.15), 1.5, cream:Lerp(Color3.new(0, 0, 0), 0.06))
+	local gills = piece(
+		"MushroomGills",
+		Vector3.new(2.5, 0.7, 2.5),
+		2.02,
+		if glowing then Color3.fromRGB(120, 220, 255) else Color3.fromRGB(214, 180, 150),
+		if glowing then Enum.Material.Neon else nil
+	)
+	piece("MushroomEdge", Vector3.new(3.1, 0.9, 3.1), 2.25, cap:Lerp(Color3.new(0, 0, 0), 0.18))
+	local dome = Vector3.new(2.7, 2, 2.7)
+	piece("MushroomCap", dome, 2.45, cap)
+	-- Manchas: óvalos aplastados sobre la superficie del sombrero, cada uno de un tamaño.
+	for i = 1, dots do
+		local around = i * 2.4 + own:NextNumber(-0.25, 0.25)
+		local up = math.rad(if i == 1 then 82 else 22 + (i % 3) * 18)
+		local dir = Vector3.new(math.cos(around) * math.cos(up), math.sin(up), math.sin(around) * math.cos(up))
+		local surface = dir * dome / 2
+		local normal = (dir / dome).Unit
+		local size = own:NextNumber(0.38, 0.72)
+		ovoid(parent, {
+			Name = "MushroomDot",
+			Material = if glowing then Enum.Material.Neon else smooth,
+			Color = if glowing then Color3.fromRGB(150, 230, 255) else Color3.fromRGB(240, 230, 214),
+			Size = Vector3.new(size, size, 0.16) * scale,
+			CFrame = lean
+				* CFrame.new(Vector3.new(0, 2.45, 0) * scale)
+				* CFrame.lookAt(surface * scale, (surface + normal) * scale),
+		})
+	end
+	return gills
+end
+
+-- Grupo de setas: una grande y una o dos pequeñas al lado. Las que brillan dan luz.
 local function mushroom(parent: Instance, base: Vector3, scale: number, glowing: boolean)
-	prop(parent, {
-		Name = "MushroomStem",
-		Shape = Enum.PartType.Cylinder,
-		Material = Enum.Material.SmoothPlastic,
-		Color = Color3.fromRGB(245, 235, 215),
-		Size = Vector3.new(1.6 * scale, 0.7 * scale, 0.7 * scale),
-		CFrame = CFrame.new(base + Vector3.new(0, 0.8 * scale, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-	})
-	local cap = prop(parent, {
-		Name = "MushroomCap",
-		Shape = Enum.PartType.Ball,
-		Material = if glowing then Enum.Material.Neon else Enum.Material.SmoothPlastic,
-		Color = if glowing then Color3.fromRGB(90, 200, 255) else Color3.fromRGB(225, 60, 60),
-		Size = Vector3.one * 2 * scale,
-		Position = base + Vector3.new(0, 1.7 * scale, 0),
-	})
+	local gills = toadstool(parent, base, scale, glowing, 7)
+	local turn = base.X + base.Z
+	toadstool(parent, base + Vector3.new(math.cos(turn), 0, math.sin(turn)) * 1.9 * scale, scale * 0.5, glowing, 4)
+	if scale > 1.1 then
+		local side = Vector3.new(math.cos(turn + 2), 0, math.sin(turn + 2)) * 1.7 * scale
+		toadstool(parent, base + side, scale * 0.34, glowing, 3)
+	end
 	if glowing then
 		local light = Instance.new("PointLight")
-		light.Color = cap.Color
+		light.Color = Color3.fromRGB(90, 200, 255)
 		light.Range = 10
 		light.Brightness = 0.65
 		light.Shadows = false
-		light.Parent = cap
-	else
-		for i = 0, 2 do
-			local angle = i / 3 * math.pi * 2
-			prop(parent, {
-				Name = "MushroomDot",
-				Shape = Enum.PartType.Ball,
-				Material = Enum.Material.SmoothPlastic,
-				Color = Color3.new(1, 1, 1),
-				Size = Vector3.one * 0.5 * scale,
-				Position = cap.Position + Vector3.new(math.cos(angle) * 0.6, 0.65, math.sin(angle) * 0.6) * scale,
-			})
-		end
+		light.Parent = gills
 	end
 end
 
@@ -1939,20 +2078,8 @@ local function house(parent: Instance, base: Vector3, scale: number, roof: Color
 		Size = Vector3.new(2.8, 5, 0.4) * scale,
 		CFrame = face * CFrame.new(0, 1 + 2.5 * scale, -deep / 2 - 0.1),
 	})
-	local lamp = prop(parent, {
-		Name = "HouseLamp",
-		Material = Enum.Material.Neon,
-		Color = PALETTE.yellow,
-		Size = Vector3.new(0.7, 0.9, 0.7),
-		CFrame = face * CFrame.new(0, 1.8 + 5 * scale, -deep / 2 - 0.7),
-		CastShadow = false,
-	})
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 180, 100)
-	light.Range = 18
-	light.Brightness = 0.91
-	light.Shadows = false
-	light.Parent = lamp
+	local porch = face * CFrame.new(2.2 * scale, 1.2 + 5 * scale, -deep / 2 - 0.8)
+	lantern(parent, porch.Position, 0.8, PALETTE.orange, 18)
 	local chimney = part(parent, {
 		Name = "Chimney",
 		Material = Enum.Material.Cobblestone,
@@ -2389,14 +2516,7 @@ local function camp(parent: Instance)
 			Size = Vector3.new(0.4, 0.4, 10.4),
 			CFrame = face * CFrame.new(0, 6.9, 0),
 		})
-		prop(parent, {
-			Name = "TentGlow",
-			Material = Enum.Material.Neon,
-			Color = PALETTE.yellow,
-			Size = Vector3.new(0.7, 0.9, 0.7),
-			CFrame = face * CFrame.new(0, 5.6, -3.6),
-			CastShadow = false,
-		})
+		lantern(parent, (face * CFrame.new(0, 5.4, -3.9)).Position, 0.7, PALETTE.yellow, 10)
 	end
 	for _, degrees in { 108, 162 } do
 		local angle = math.rad(degrees)
