@@ -1,12 +1,14 @@
 --!strict
 -- TowerItems: los objetos de una ronda de Torres del Caos (Bloques, Empujón, Plataforma, Escudo,
--- Escalera y Bomba).
+-- Escalera, Bomba, Arpón y Gancho).
 -- Son Tools sin mango; al usarlas, el servidor valida TODO (que sigues en la ronda, el tiempo entre
 -- usos, dónde va cada bloque y a quién empujas). Una instancia por ronda, que vive con la arena.
 -- Aquí se engancharán los objetos y eventos del futuro Chaos Engine.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
+local MovementRules = require(ReplicatedStorage.Shared.MovementRules)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 
 local TowerItems = {}
@@ -34,6 +36,9 @@ export type TowerItems = {
 }
 
 local BOMB_COLOR = Color3.fromRGB(255, 140, 40)
+local HARPOON_COLOR = Color3.fromRGB(255, 70, 90)
+local GRAPPLE_COLOR = Color3.fromRGB(90, 220, 255)
+local ROPE_SECONDS = 0.45
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
@@ -255,6 +260,118 @@ function TowerItems._push(self: any, player: Player, root: BasePart): boolean
 	return true
 end
 
+-- ===== Arpón y Gancho =====
+
+-- Piezas sobre las que se puede aterrizar con el Gancho (su cara de arriba).
+local LANDABLE = { Tower = true, Block = true, Island = true, Slab = true }
+
+local function pointOf(position: Vector3): TowerRound.Point
+	return { x = position.X, y = position.Y, z = position.Z }
+end
+
+-- Cuerda visible un instante entre dos piezas (Beam: se replica a todos).
+function TowerItems._rope(self: any, from: BasePart, to: BasePart, color: Color3)
+	local a0 = Instance.new("Attachment")
+	a0.Name = "RopeStart"
+	a0.Parent = from
+	local a1 = Instance.new("Attachment")
+	a1.Name = "RopeEnd"
+	a1.Parent = to
+	local beam = Instance.new("Beam")
+	beam.Name = "HarpoonRope"
+	beam.Attachment0 = a0
+	beam.Attachment1 = a1
+	beam.Color = ColorSequence.new(color)
+	beam.LightEmission = 1
+	beam.Width0 = 0.35
+	beam.Width1 = 0.2
+	beam.FaceCamera = true
+	beam.Segments = 12
+	beam.CurveSize0 = 1.5
+	beam.Parent = a0
+	task.delay(ROPE_SECONDS, function()
+		beam:Destroy()
+		a0:Destroy()
+		a1:Destroy()
+	end)
+end
+
+-- Arpón: trae volando al rival que apuntas hasta un poco delante de ti. El escudo lo para.
+function TowerItems._harpoon(self: any, player: Player, root: BasePart): boolean
+	local look = root.CFrame.LookVector
+	local points: { TowerRound.Point } = {}
+	local targets: { Player } = {}
+	for _, other in self._deps.alivePlayers() do
+		local otherRoot = if other ~= player then rootOf(other) else nil
+		if otherRoot and math.abs(otherRoot.Position.Y - root.Position.Y) <= TowerRound.HARPOON_RANGE then
+			table.insert(points, pointOf(otherRoot.Position))
+			table.insert(targets, other)
+		end
+	end
+	local index = TowerRound.pickTarget(
+		root.Position.X,
+		root.Position.Z,
+		look.X,
+		look.Z,
+		points,
+		TowerRound.HARPOON_MIN,
+		TowerRound.HARPOON_RANGE,
+		TowerRound.HARPOON_AIM
+	)
+	local notify = self._deps.notify
+	if index == nil then
+		notify(player, "🔱 No apuntas a nadie: gira hacia un rival")
+		return false -- no se gasta: el tiempo entre usos ya evita el spam
+	end
+	local target = targets[index]
+	local targetRoot = rootOf(target) :: BasePart
+	self:_rope(root, targetRoot, HARPOON_COLOR)
+	if self:isShielded(target) then
+		notify(player, `{target.DisplayName} tiene escudo: el arpón rebota`)
+		return true
+	end
+	local landing = TowerRound.harpoonLanding(pointOf(root.Position), points[index])
+	local v = TowerRound.launchVelocity(points[index], landing, Workspace.Gravity, MovementRules.PUSH_SECONDS)
+	self._deps.knockback(target, Vector3.new(v.x, v.y, v.z))
+	notify(target, `🔱 ¡{player.DisplayName} te ha arponeado!`)
+	notify(player, `🔱 Has arponeado a {target.DisplayName}`)
+	return true
+end
+
+-- Gancho: te lanza encima de la torre, bloque o islote que apuntas.
+function TowerItems._grapple(self: any, player: Player, root: BasePart): boolean
+	local look = root.CFrame.LookVector
+	local lift = root.Position.Y - feetY(player, root) + 0.5 -- de los pies a la HumanoidRootPart
+	local points: { TowerRound.Point } = {}
+	local parts: { BasePart } = {}
+	for _, item in self._arena:GetDescendants() do
+		if item:IsA("BasePart") and LANDABLE[item.Name] and item.CanCollide then
+			local top = item.Position + Vector3.new(0, item.Size.Y / 2 + lift, 0)
+			table.insert(points, pointOf(top))
+			table.insert(parts, item)
+		end
+	end
+	local index = TowerRound.pickTarget(
+		root.Position.X,
+		root.Position.Z,
+		look.X,
+		look.Z,
+		points,
+		TowerRound.GRAPPLE_MIN,
+		TowerRound.GRAPPLE_RANGE,
+		TowerRound.GRAPPLE_AIM
+	)
+	if index == nil then
+		self._deps.notify(player, "🪝 No hay dónde engancharse: apunta a una torre o a un bloque")
+		return false
+	end
+	self:_rope(root, parts[index], GRAPPLE_COLOR)
+	local v =
+		TowerRound.launchVelocity(pointOf(root.Position), points[index], Workspace.Gravity, MovementRules.PUSH_SECONDS)
+	self._deps.knockback(player, Vector3.new(v.x, v.y, v.z))
+	return true
+end
+
 function TowerItems._shield(self: any, player: Player)
 	self._shieldUntil[player] = os.clock() + TowerRound.SHIELD_SECONDS
 	local character = player.Character
@@ -302,6 +419,10 @@ function TowerItems._use(self: any, player: Player, tool: Tool, item: TowerRound
 	elseif item.id == "bomba" then
 		self:_bomb(player, root)
 		used = true
+	elseif item.id == "arpon" then
+		used = self:_harpoon(player, root)
+	elseif item.id == "gancho" then
+		used = self:_grapple(player, root)
 	end
 	if not used then
 		return

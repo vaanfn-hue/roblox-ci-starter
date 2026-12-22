@@ -32,6 +32,8 @@ local COLORS: { [string]: Color3 } = {
 	escudo = Color3.fromRGB(70, 190, 255),
 	escalera = Color3.fromRGB(90, 220, 120),
 	bomba = Color3.fromRGB(255, 200, 60),
+	arpon = Color3.fromRGB(255, 70, 90),
+	gancho = Color3.fromRGB(90, 220, 255),
 }
 
 -- Icono plano para la animación de "te ha tocado" (vuela hasta su casilla).
@@ -42,6 +44,8 @@ local GLYPHS: { [string]: string } = {
 	escudo = "🛡️",
 	escalera = "🪜",
 	bomba = "💣",
+	arpon = "🔱",
+	gancho = "🪝",
 }
 
 local KEYS = {
@@ -137,6 +141,42 @@ local function iconModel(itemId: string): Model
 		piece(model, Enum.PartType.Cylinder, Vector3.new(0.4, 0.35, 0.35), Color3.fromRGB(150, 150, 160), fuseFrame)
 		local spark = piece(model, Enum.PartType.Ball, Vector3.one * 0.45, color, CFrame.new(0.15, 1.05, 0))
 		spark.Material = Enum.Material.Neon
+	elseif itemId == "arpon" then
+		-- Arpón: asta de madera en diagonal con punta de metal en forma de flecha.
+		local tilt = CFrame.Angles(0, 0, math.rad(35))
+		local wood = Color3.fromRGB(150, 100, 60)
+		local shaft = piece(model, Enum.PartType.Cylinder, Vector3.new(2.6, 0.22, 0.22), wood, tilt)
+		shaft.Material = Enum.Material.Wood
+		local steel = Color3.fromRGB(210, 215, 230)
+		local tip = tilt * CFrame.new(1.35, 0, 0)
+		local head = tip * CFrame.Angles(0, 0, math.rad(45))
+		piece(model, Enum.PartType.Block, Vector3.new(0.55, 0.55, 0.18), steel, head).Material = Enum.Material.Metal
+		for _, side in { 1, -1 } do
+			local barb = tip * CFrame.new(-0.45, side * 0.28, 0) * CFrame.Angles(0, 0, math.rad(side * 40))
+			local spike = piece(model, Enum.PartType.Block, Vector3.new(0.45, 0.14, 0.14), steel, barb)
+			spike.Material = Enum.Material.Metal
+		end
+		local glow = piece(model, Enum.PartType.Ball, Vector3.one * 0.35, color, tilt * CFrame.new(-1.3, 0, 0))
+		glow.Material = Enum.Material.Neon
+	elseif itemId == "gancho" then
+		-- Gancho de escalada: tres garfios curvos y una anilla con cuerda de neón.
+		local steel = Color3.fromRGB(200, 205, 220)
+		local upright = CFrame.Angles(0, 0, math.rad(90))
+		local stem = piece(model, Enum.PartType.Cylinder, Vector3.new(1.2, 0.25, 0.25), steel, upright)
+		stem.Material = Enum.Material.Metal
+		for i = 0, 2 do
+			local angle = math.rad(i * 120)
+			local base = CFrame.new(0, -0.55, 0) * CFrame.Angles(0, angle, 0)
+			local claw = base * CFrame.new(0.4, -0.05, 0) * CFrame.Angles(0, 0, math.rad(-30))
+			local arm = piece(model, Enum.PartType.Block, Vector3.new(0.75, 0.18, 0.18), steel, claw)
+			arm.Material = Enum.Material.Metal
+			local hook = base * CFrame.new(0.75, 0.25, 0) * CFrame.Angles(0, 0, math.rad(70))
+			local tipPart = piece(model, Enum.PartType.Block, Vector3.new(0.5, 0.16, 0.16), steel, hook)
+			tipPart.Material = Enum.Material.Metal
+		end
+		local ropeFrame = CFrame.new(0.2, 0.95, 0)
+		local rope = piece(model, Enum.PartType.Cylinder, Vector3.new(0.9, 0.12, 0.12), color, ropeFrame)
+		rope.Material = Enum.Material.Neon
 	else
 		piece(model, Enum.PartType.Ball, Vector3.one * 1.4, color, CFrame.new())
 	end

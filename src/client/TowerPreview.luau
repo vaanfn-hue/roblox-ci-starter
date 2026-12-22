@@ -1,7 +1,8 @@
 --!strict
 -- TowerPreview: con un objeto de construir en la mano (Bloques, Plataforma, Escalera) se ve un "fantasma"
 -- de cómo quedaría colocado: azul donde se puede poner y rojo donde no (está ocupado o fuera de la arena).
--- Con la Bomba se ve dónde caerá y hasta dónde llega la explosión.
+-- Con la Bomba se ve dónde caerá y hasta dónde llega la explosión; con el Arpón se resalta en rojo el
+-- rival al que darías y con el Gancho se marca dónde aterrizarías.
 -- Las celdas salen de TowerRound.buildCells, la misma función que usa el servidor para colocarlos.
 -- Solo se ve en tu pantalla: no cambia nada del juego.
 
@@ -19,6 +20,9 @@ local player = Players.LocalPlayer
 local FREE_COLOR = Color3.fromRGB(80, 200, 255)
 local BLOCKED_COLOR = Color3.fromRGB(255, 70, 70)
 local BOMB_COLOR = Color3.fromRGB(255, 190, 60)
+local HARPOON_COLOR = Color3.fromRGB(255, 70, 90)
+local GRAPPLE_COLOR = Color3.fromRGB(90, 220, 255)
+local LANDABLE = { Tower = true, Block = true, Island = true, Slab = true }
 local MAX_GHOSTS = 9
 
 local function ghostPart(parent: Instance): Part
@@ -67,6 +71,104 @@ function TowerPreview.start()
 	blast.Transparency = 1
 	blast.Parent = folder
 
+	local showAim: (itemId: string, root: BasePart, look: Vector3, arena: Instance) -> ()
+	local hideAim: () -> ()
+	-- ----- Arpón (rival resaltado) y Gancho (dónde aterrizas) -----
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "HarpoonAim"
+	highlight.FillColor = HARPOON_COLOR
+	highlight.OutlineColor = HARPOON_COLOR
+	highlight.FillTransparency = 0.6
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.Enabled = false
+	highlight.Parent = folder
+
+	local landingMark = Instance.new("Part")
+	landingMark.Name = "GrapplePreview"
+	landingMark.Shape = Enum.PartType.Cylinder
+	landingMark.Anchored = true
+	landingMark.CanCollide = false
+	landingMark.CanQuery = false
+	landingMark.CanTouch = false
+	landingMark.CastShadow = false
+	landingMark.Material = Enum.Material.Neon
+	landingMark.Color = GRAPPLE_COLOR
+	landingMark.Size = Vector3.new(0.3, 5, 5)
+	landingMark.Transparency = 1
+	landingMark.Parent = folder
+
+	-- Piezas donde se puede aterrizar: se repasan cada poco, no en cada fotograma.
+	local landable: { BasePart } = {}
+	local landableAt = 0
+
+	hideAim = function()
+		highlight.Enabled = false
+		highlight.Adornee = nil
+		landingMark.Transparency = 1
+	end
+
+	showAim = function(itemId: string, root: BasePart, look: Vector3, arena: Instance)
+		if itemId == "arpon" then
+			landingMark.Transparency = 1
+			local points: { TowerRound.Point } = {}
+			local characters: { Model } = {}
+			for _, other in Players:GetPlayers() do
+				local character = other.Character
+				local otherRoot = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+				if other ~= player and otherRoot and other:GetAttribute("InTowerRound") == true then
+					local p = otherRoot.Position
+					table.insert(points, { x = p.X, y = p.Y, z = p.Z })
+					table.insert(characters, character :: Model)
+				end
+			end
+			local index = TowerRound.pickTarget(
+				root.Position.X,
+				root.Position.Z,
+				look.X,
+				look.Z,
+				points,
+				TowerRound.HARPOON_MIN,
+				TowerRound.HARPOON_RANGE,
+				TowerRound.HARPOON_AIM
+			)
+			highlight.Adornee = if index then characters[index] else nil
+			highlight.Enabled = index ~= nil
+			return
+		end
+		highlight.Enabled = false
+		local now = os.clock()
+		if now - landableAt > 0.3 then
+			landableAt = now
+			table.clear(landable)
+			for _, item in arena:GetDescendants() do
+				if item:IsA("BasePart") and LANDABLE[item.Name] and item.CanCollide then
+					table.insert(landable, item)
+				end
+			end
+		end
+		local points: { TowerRound.Point } = {}
+		for _, part in landable do
+			table.insert(points, { x = part.Position.X, y = part.Position.Y + part.Size.Y / 2, z = part.Position.Z })
+		end
+		local index = TowerRound.pickTarget(
+			root.Position.X,
+			root.Position.Z,
+			look.X,
+			look.Z,
+			points,
+			TowerRound.GRAPPLE_MIN,
+			TowerRound.GRAPPLE_RANGE,
+			TowerRound.GRAPPLE_AIM
+		)
+		if index == nil then
+			landingMark.Transparency = 1
+			return
+		end
+		local top = points[index]
+		landingMark.CFrame = CFrame.new(top.x, top.y + 0.2, top.z) * CFrame.Angles(0, 0, math.rad(90))
+		landingMark.Transparency = 0.45
+	end
+
 	local overlap = OverlapParams.new()
 	overlap.FilterType = Enum.RaycastFilterType.Include
 
@@ -108,6 +210,7 @@ function TowerPreview.start()
 		then
 			if showing then
 				hideAll()
+				hideAim()
 				showing = false
 			end
 			return
@@ -116,6 +219,20 @@ function TowerPreview.start()
 
 		local feet = root.Position.Y - root.Size.Y / 2 - humanoid.HipHeight
 		local look = root.CFrame.LookVector
+
+		if itemId == "arpon" or itemId == "gancho" then
+			for _, ghost in ghosts do
+				ghost.Transparency = 1
+				local box = ghost:FindFirstChildOfClass("SelectionBox")
+				if box then
+					box.Visible = false
+				end
+			end
+			blast.Transparency = 1
+			showAim(itemId, root, look, arena)
+			return
+		end
+		hideAim()
 
 		if itemId == "bomba" then
 			for _, ghost in ghosts do

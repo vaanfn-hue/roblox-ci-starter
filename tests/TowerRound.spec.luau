@@ -251,4 +251,62 @@ describe("TowerRound: dónde queda lo que colocas", function()
 	end)
 end)
 
+describe("TowerRound: Arpón y Gancho", function()
+	local function point(x: number, y: number, z: number): TowerRound.Point
+		return { x = x, y = y, z = z }
+	end
+
+	it("apunta al objetivo más centrado dentro del cono y del alcance", function()
+		local points = {
+			point(30, 0, 12), -- a un lado (fuera del cono de 0.9)
+			point(25, 0, 2), -- casi delante
+			point(60, 0, 0), -- delante pero demasiado lejos
+			point(-20, 0, 0), -- detrás
+		}
+		expect(TowerRound.pickTarget(0, 0, 1, 0, points, 4, 45, 0.9)).toBe(2)
+		expect(TowerRound.pickTarget(0, 0, -1, 0, points, 4, 45, 0.9)).toBe(4)
+		expect(TowerRound.pickTarget(0, 0, 0, 1, points, 4, 45, 0.9)).toBe(nil)
+		-- Demasiado cerca no cuenta (el Gancho no te lanza a tu propio bloque).
+		expect(TowerRound.pickTarget(0, 0, 1, 0, { point(3, 0, 0) }, 6, 45, 0.85)).toBe(nil)
+		expect(TowerRound.pickTarget(0, 0, 0, 0, points, 4, 45, 0.9)).toBe(nil)
+	end)
+
+	it("el vuelo calculado acaba donde se apunta (empujón fijo y luego parábola)", function()
+		local gravity, hold = 196.2, 0.25
+		local cases = {
+			{ point(0, 20, 0), point(30, 20, 0) },
+			{ point(0, 20, 0), point(-20, 32, 25) },
+			{ point(0, 40, 0), point(8, 26, -8) },
+		}
+		for _, case in cases do
+			local from, to = case[1], case[2]
+			local v = TowerRound.launchVelocity(from, to, gravity, hold)
+			-- Simulación: `hold` segundos a velocidad fija y luego caída libre hasta pasar `to` en horizontal.
+			local x, y, z = from.x + v.x * hold, from.y + v.y * hold, from.z + v.z * hold
+			local vy = v.y
+			local dt = 1 / 240
+			local total = math.sqrt((to.x - from.x) ^ 2 + (to.z - from.z) ^ 2)
+			local horizontalSpeed = math.sqrt(v.x * v.x + v.z * v.z)
+			local steps = math.floor((total / horizontalSpeed - hold) / dt + 0.5)
+			for _ = 1, steps do
+				x += v.x * dt
+				z += v.z * dt
+				y += vy * dt - 0.5 * gravity * dt * dt
+				vy -= gravity * dt
+			end
+			expect(math.abs(x - to.x) < 0.5).toBe(true)
+			expect(math.abs(z - to.z) < 0.5).toBe(true)
+			expect(math.abs(y - to.y) < 1).toBe(true)
+			expect(math.sqrt(v.x ^ 2 + v.y ^ 2 + v.z ^ 2) <= TowerRound.LAUNCH_MAX_SPEED).toBe(true)
+		end
+	end)
+
+	it("el rival del Arpón cae un poco delante de quien lo lanza", function()
+		local landing = TowerRound.harpoonLanding(point(0, 20, 0), point(30, 15, 40))
+		expect(math.abs(landing.x - 1.8) < 1e-6).toBe(true)
+		expect(math.abs(landing.z - 2.4) < 1e-6).toBe(true)
+		expect(landing.y).toBe(21)
+	end)
+end)
+
 return {}

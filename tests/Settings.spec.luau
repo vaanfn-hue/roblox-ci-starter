@@ -48,3 +48,5 @@ describe("Settings", function()
 		expect(Settings.reducedEffects("low", false)).toBe(true)
 	end)
 end)
+
+return {}
