@@ -47,8 +47,7 @@ function TowerPreview.start()
 
 	local ghosts: { { part: Part, box: SelectionBox } } = {}
 	for i = 1, MAX_GHOSTS do
-		local part =
-			ghostPart(folder, "Ghost", Enum.PartType.Block, Vector3.one * (TowerRound.CELL + 0.02), FREE_COLOR)
+		local part = ghostPart(folder, "Ghost", Enum.PartType.Block, Vector3.one * (TowerRound.CELL + 0.02), FREE_COLOR)
 		local box = Instance.new("SelectionBox")
 		box.Adornee = part
 		box.LineThickness = 0.08
