@@ -176,15 +176,15 @@ local function buildNucleus(r: Round)
 		Material = Enum.Material.Basalt,
 		Color = Color3.fromRGB(58, 40, 44),
 	})
-	-- Borde de neón alrededor de la cara de arriba.
+	-- Borde alrededor de la cara de arriba.
 	for _, side in { Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 0, -1) } do
 		local long = if side.X ~= 0 then Vector3.new(0.6, 0.6, width + 0.6) else Vector3.new(width + 0.6, 0.6, 0.6)
 		part({
 			Name = "Edge",
 			Size = long,
 			Position = Vector3.new(center.X, top, center.Z) + side * (width / 2),
-			Material = Enum.Material.Neon,
-			Color = NUCLEUS_COLOR,
+			Material = Enum.Material.SmoothPlastic,
+			Color = NUCLEUS_COLOR:Lerp(Color3.new(0, 0, 0), 0.2),
 			CanCollide = false,
 			CanQuery = false,
 			CastShadow = false,
@@ -198,7 +198,7 @@ local function buildNucleus(r: Round)
 		CFrame = CFrame.new(center.X, top + 0.05, center.Z) * CFrame.Angles(0, 0, math.rad(90)),
 		Material = Enum.Material.Neon,
 		Color = Color3.fromRGB(255, 200, 90),
-		Transparency = 0.65,
+		Transparency = 0.85,
 		CanCollide = false,
 		CanQuery = false,
 		CastShadow = false,
@@ -219,7 +219,7 @@ local function buildNucleus(r: Round)
 		Size = Vector3.new(2.6, 4.4, 2.6),
 		CFrame = CFrame.new(center.X, top + 9, center.Z) * CFrame.Angles(0, math.rad(45), math.rad(12)),
 		Material = Enum.Material.Neon,
-		Color = NUCLEUS_COLOR,
+		Color = NUCLEUS_COLOR:Lerp(Color3.new(0, 0, 0), 0.5),
 		CanCollide = false,
 		CanQuery = false,
 		CastShadow = false,
@@ -227,7 +227,7 @@ local function buildNucleus(r: Round)
 	local light = Instance.new("PointLight")
 	light.Color = NUCLEUS_COLOR
 	light.Range = 22
-	light.Brightness = 3
+	light.Brightness = 1.8
 	light.Parent = crystal
 	local sparks = Instance.new("ParticleEmitter")
 	sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
@@ -246,7 +246,7 @@ local function buildNucleus(r: Round)
 		CFrame = CFrame.new(center.X, top + 9 + 60, center.Z) * CFrame.Angles(0, 0, math.rad(90)),
 		Material = Enum.Material.Neon,
 		Color = NUCLEUS_COLOR,
-		Transparency = 0.8,
+		Transparency = 0.92,
 		CanCollide = false,
 		CanQuery = false,
 		CastShadow = false,
