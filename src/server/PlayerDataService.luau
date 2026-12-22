@@ -126,8 +126,9 @@ local function progressOf(player: Player): (PlayerStore.Profile?, Progression.Pr
 	return profile, profile.data.progress :: Progression.Progress
 end
 
--- Valida el progreso guardado. Se llama una vez al cargar los datos del jugador.
-function PlayerDataService.loadProgress(player: Player)
+-- Valida el progreso guardado. Va lo primero al cargar: el resto de la carga espera a Roblox (los pases) y,
+-- mientras tanto, otros sistemas ya leen el progreso.
+function PlayerDataService.prepareProgress(player: Player)
 	local profile = PlayerStore.get(player)
 	if profile == nil then
 		return
@@ -136,6 +137,14 @@ function PlayerDataService.loadProgress(player: Player)
 	profile.data.progress = progress
 	if repaired then
 		warn(`[PlayerDataService] progreso de {player.Name} reparado al cargar`)
+	end
+end
+
+-- Publica el progreso ya validado. Se llama una vez al cargar los datos del jugador.
+function PlayerDataService.loadProgress(player: Player)
+	local _, progress = progressOf(player)
+	if progress == nil then
+		return
 	end
 	PlayerDataService.setSettings(player, progress.settings)
 	PlayerDataService.refreshProgress(player)

@@ -521,12 +521,17 @@ SeasonPassUI.start(gui, hud)
 local function hudItem(name: string): GuiObject
 	return hud:WaitForChild(name) :: GuiObject
 end
+local paseItems = { hudItem("SeasonPass") }
+local robuxButton = hud:FindFirstChild("RobuxShop") -- solo existe si hay algo a la venta
+if robuxButton then
+	table.insert(paseItems, robuxButton :: GuiObject)
+end
 UnlocksUI.start(gui, {
 	mejora = { upgrade.button :: GuiObject },
 	misiones = { hudItem("Quests") },
 	mascotas = { petsButton.button :: GuiObject },
 	rebirth = { rebirth.button :: GuiObject, rebirthPill :: GuiObject },
-	pase = { hudItem("SeasonPass") },
+	pase = paseItems,
 	logros = { hudItem("Achievements") },
 })
 

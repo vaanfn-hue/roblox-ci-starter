@@ -66,6 +66,8 @@ PlayerStore.start({
 			warn(`[Server] mascotas de {player.Name} reparadas al cargar`)
 		end
 
+		PlayerDataService.prepareProgress(player)
+
 		-- Pases y recibos de compras con Robux (antes de las ganancias offline: el pase x2 cuenta).
 		MonetizationService.load(player)
 
