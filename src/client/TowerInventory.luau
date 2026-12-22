@@ -36,7 +36,7 @@ local GLYPHS: { [string]: string } = {
 	escalera = "🪜",
 	bomba = "💣",
 	arpon = "🔱",
-	gancho = "🪝",
+	gancho = "⚓",
 	cambiazo = "🔄",
 	agujero = "🌌",
 }

@@ -569,7 +569,7 @@ function TowerItems._grapple(self: any, player: Player, root: BasePart, aim: Vec
 		TowerRound.AIM_SNAP
 	)
 	if index == nil then
-		self._deps.notify(player, "🪝 No hay dónde engancharse: apunta a una torre o a un bloque")
+		self._deps.notify(player, "⚓ No hay dónde engancharse: apunta a una torre o a un bloque")
 		return false
 	end
 	rope(player, "gancho", root, parts[index], GRAPPLE_COLOR)

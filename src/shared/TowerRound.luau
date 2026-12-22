@@ -48,7 +48,7 @@ TowerRound.ITEMS = {
 		name = "Bloques",
 		weight = 28,
 		uses = 12,
-		description = "Mantén pulsado para construir sin parar; apunta para ponerlos donde quieras",
+		description = "Mantén pulsado para construir; apunta para elegir dónde",
 	},
 	{
 		id = "empujon",
@@ -83,21 +83,21 @@ TowerRound.ITEMS = {
 		name = "Bomba",
 		weight = 6,
 		uses = 1,
-		description = "Lánzala donde apuntes: rompe bloques y empuja a quien esté cerca",
+		description = "Lánzala: rompe bloques y empuja a quien esté cerca",
 	},
 	{
 		id = "arpon",
 		name = "Arpón",
 		weight = 6,
 		uses = 2,
-		description = "Dispara al rival que apuntas (hasta 60 studs) y lo trae volando hasta tu torre",
+		description = "Trae volando hasta tu torre al rival que apuntas",
 	},
 	{
 		id = "gancho",
 		name = "Gancho",
 		weight = 6,
 		uses = 2,
-		description = "Engánchate a la torre o bloque que apuntas y sal disparado hasta encima",
+		description = "Sal disparado hasta la torre o el bloque que apuntas",
 	},
 	{
 		id = "cambiazo",
@@ -112,7 +112,7 @@ TowerRound.ITEMS = {
 		name = "Agujero negro",
 		weight = 2,
 		uses = 1,
-		description = "Lánzalo donde apuntes: arrastra a todos los rivales y luego implosiona",
+		description = "Lánzalo: arrastra a los rivales y luego implosiona",
 		rarity = "legendario",
 	},
 } :: { Item }
@@ -668,7 +668,7 @@ TowerRound.MODIFIERS = {
 	{
 		id = "ganchos",
 		name = "Locura de ganchos",
-		emoji = "🪝",
+		emoji = "⚓",
 		description = "Todos empiezan con Arpón y Gancho, y salen muchos más",
 		weight = 12,
 		itemSpeed = 1,
