@@ -1023,6 +1023,11 @@ function RoundService.start(options: Options)
 				setState("Phase", "ronda")
 				setState("Alive", #alivePlayers(r) + (if r.bots then #r.bots:aliveNames() else 0))
 				setState("TimeLeft", TowerRound.ROUND_SECONDS)
+				-- Los valores del segundo 0: si no, se verían los de la ronda anterior.
+				local first = DifficultyManager.levelAt(0)
+				setState("Difficulty", first.name)
+				setState("ItemIn", math.ceil(r.nextItemAt))
+				setState("LavaIn", math.ceil(DifficultyManager.lavaStartsAt() or 0))
 				setState("StartIn", left)
 				return
 			end
