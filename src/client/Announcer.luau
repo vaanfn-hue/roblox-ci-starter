@@ -31,12 +31,12 @@ function Announcer.start(gui: ScreenGui)
 	local card = Theme.panel(gui, {
 		Name = "ChaosAnnouncement",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 128),
 		Size = UDim2.fromOffset(540, 150),
 		BackgroundTransparency = 0.08,
 		Visible = false,
 		ZIndex = 10,
 	})
+	Theme.pinBelowHud(card, gui, 128)
 	local border = card:FindFirstChildOfClass("UIStroke") :: UIStroke
 	border.Thickness = 3
 	border.Transparency = 0
@@ -97,10 +97,10 @@ function Announcer.start(gui: ScreenGui)
 	local active = Theme.panel(gui, {
 		Name = "ChaosActive",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 122),
 		Size = UDim2.fromOffset(360, 34),
 		Visible = false,
 	})
+	Theme.pinBelowHud(active, gui, 122)
 	local activeText = Theme.label(active, {
 		Size = UDim2.fromScale(1, 1),
 		TextColor3 = Theme.colors.yellow,
@@ -159,10 +159,10 @@ function Announcer.start(gui: ScreenGui)
 		-- Entrada: cae desde arriba con rebote.
 		card.Visible = true
 		card.BackgroundTransparency = 0.08
-		card.Position = UDim2.new(0.5, 0, 0, 40)
+		card.Position = Theme.belowHud(gui, 40)
 		local scale = Theme.scaleOf(card)
 		scale.Scale = 0.6
-		Theme.tween(card, 0.4, { Position = UDim2.new(0.5, 0, 0, 128) }, Enum.EasingStyle.Back)
+		Theme.tween(card, 0.4, { Position = Theme.belowHud(gui, 128) }, Enum.EasingStyle.Back)
 		Theme.tween(scale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
 		Theme.pop(icon, 0.3)
 

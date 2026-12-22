@@ -77,6 +77,7 @@ Theme.new("UIListLayout", {
 	Padding = UDim.new(0, 10),
 	SortOrder = Enum.SortOrder.LayoutOrder,
 }, hud)
+Theme.topRow(hud, gui, 10)
 
 local function pill(
 	name: string,

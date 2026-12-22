@@ -756,10 +756,10 @@ function CoinShopUI.start(gui: ScreenGui): (tab: string) -> ()
 	local chips = Theme.new("Frame", {
 		Name = "PotionChips",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 74),
 		Size = UDim2.fromOffset(600, 30),
 		BackgroundTransparency = 1,
 	}, gui)
+	Theme.pinBelowHud(chips, gui, 74)
 	Theme.new("UIListLayout", {
 		FillDirection = Enum.FillDirection.Horizontal,
 		HorizontalAlignment = Enum.HorizontalAlignment.Center,

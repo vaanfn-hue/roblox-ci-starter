@@ -122,10 +122,10 @@ local function makeBar(gui: ScreenGui): (Frame, { [string]: Segment }, TextLabel
 	local bar = Theme.panel(gui, {
 		Name = "TowerStatus",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 70),
 		Size = UDim2.fromOffset(640, 44),
 		Visible = false,
 	})
+	Theme.pinBelowHud(bar, gui, 70)
 	Theme.padding(bar, 5)
 	local row = Theme.new("Frame", { Name = "Row", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, bar)
 	Theme.new("UIListLayout", {

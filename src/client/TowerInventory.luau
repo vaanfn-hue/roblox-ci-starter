@@ -410,10 +410,10 @@ function TowerInventory.start(gui: ScreenGui)
 	local nucleusBar = Theme.panel(gui, {
 		Name = "NucleusBar",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 124), -- bajo el marcador de la ronda
 		Size = UDim2.fromOffset(300, 34),
 		Visible = false,
 	})
+	Theme.pinBelowHud(nucleusBar, gui, 124) -- bajo el marcador de la ronda
 	local fill = Theme.new("Frame", {
 		Name = "Fill",
 		Position = UDim2.fromOffset(4, 4),

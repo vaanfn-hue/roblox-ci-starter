@@ -49,4 +49,26 @@ describe("ScreenFit", function()
 		expect(low.side).toBe(false)
 		expect(low.scale).toBe(1)
 	end)
+
+	it("el marcador sube a la franja de arriba sin tocar los botones de Roblox", function()
+		for _, screen in { { 1736, 823 }, { 1280, 720 }, { 1375, 1032 }, { 685, 338 }, { 750, 402 } } do
+			local width, height = screen[1], screen[2]
+			local scale = ScreenFit.scale(width, height, width, height - 58)
+			local row = ScreenFit.topRow(870, scale, width, { left = 164, right = width, height = 58 })
+			local half = 870 * scale * row.scale / 2
+			expect(row.raise > 0).toBe(true)
+			expect(width / 2 + row.x - half >= 164).toBe(true)
+			expect(width / 2 + row.x + half <= width).toBe(true)
+			-- El marcador de la ronda (en 70) queda bajo los botones y bajo el marcador.
+			local status = 58 + 70 * scale - row.below
+			expect(status >= 58).toBe(true)
+			local hudBottom = 58 + 10 * scale - row.raise + 58 * scale * row.scale
+			expect(status >= hudBottom).toBe(true)
+		end
+	end)
+
+	it("si no hay sitio arriba, el marcador se queda donde estaba", function()
+		expect(ScreenFit.topRow(870, 1, 700, { left = 164, right = 700, height = 58 }).raise).toBe(0)
+		expect(ScreenFit.topRow(870, 1, 1280, { left = 0, right = 1280, height = 0 }).raise).toBe(0)
+	end)
 end)

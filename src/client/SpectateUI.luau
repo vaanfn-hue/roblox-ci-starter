@@ -131,10 +131,10 @@ function SpectateUI.start(gui: ScreenGui, play: PlayUi): () -> ()
 	local ballot = Theme.panel(gui, {
 		Name = "GhostBallot",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 128),
 		Size = UDim2.fromOffset(620, 178),
 		Visible = false,
 	})
+	Theme.pinBelowHud(ballot, gui, 128)
 	local ballotTitle = Theme.title(ballot, {
 		Name = "Title",
 		Position = UDim2.fromOffset(12, 8),

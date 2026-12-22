@@ -516,4 +516,53 @@ function Theme.fit(panel: GuiObject, gui: ScreenGui)
 	onScreenChange(gui, update)
 end
 
+-- Sube el marcador a la franja de los botones de Roblox y avisa (atributo "HudRaise") a lo que cuelga debajo.
+function Theme.topRow(hud: GuiObject, gui: ScreenGui, gap: number)
+	local home = hud.Position
+	local function update()
+		local width = 36 -- lo que sobresale el icono de la moneda, a los dos lados
+		for _, child in hud:GetChildren() do
+			if child:IsA("GuiObject") and child.Visible then
+				width += child.Size.X.Offset + gap
+			end
+		end
+		local _, safe = screenSizes(gui)
+		local scale = autoScaleFor(gui)
+		local inset = GuiService.TopbarInset
+		local free = { left = inset.Min.X, right = math.min(inset.Max.X, safe.X), height = inset.Height }
+		local row = ScreenFit.topRow(width, scale, safe.X, free)
+		Theme.scaleOf(hud).Scale = row.scale
+		hud.Position = home + UDim2.fromOffset(row.x / scale, -row.raise / scale)
+		gui:SetAttribute("HudRaise", row.below / scale)
+	end
+	local function watch(child: Instance)
+		if child:IsA("GuiObject") then
+			child:GetPropertyChangedSignal("Visible"):Connect(update)
+			child:GetPropertyChangedSignal("Size"):Connect(update)
+			update()
+		end
+	end
+	for _, child in hud:GetChildren() do
+		watch(child)
+	end
+	hud.ChildAdded:Connect(watch)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(update)
+	onScreenChange(gui, update)
+end
+
+-- Sitio de algo que va centrado debajo del marcador, a `y` del borde de arriba.
+function Theme.belowHud(gui: ScreenGui, y: number): UDim2
+	local raise = gui:GetAttribute("HudRaise")
+	return UDim2.new(0.5, 0, 0, y - (if type(raise) == "number" then raise else 0))
+end
+
+-- Lo coloca ahí y lo mueve cuando el marcador sube o baja.
+function Theme.pinBelowHud(object: GuiObject, gui: ScreenGui, y: number)
+	local function update()
+		object.Position = Theme.belowHud(gui, y)
+	end
+	gui:GetAttributeChangedSignal("HudRaise"):Connect(update)
+	update()
+end
+
 return Theme

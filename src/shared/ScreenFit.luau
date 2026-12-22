@@ -13,6 +13,10 @@ local DESKTOP_WIDTH, DESKTOP_HEIGHT = 1280, 720
 local COMPACT_WIDTH, COMPACT_HEIGHT = 1040, 460
 local PANEL_MARGIN = 10 -- píxeles libres alrededor de un panel grande
 
+ScreenFit.HUD_TOP = 10 -- dónde empieza el marcador y su alto
+ScreenFit.HUD_HEIGHT = 58
+local BELOW_MAX = 66 -- lo de debajo del marcador empieza en 70: se queda justo bajo los botones de Roblox
+
 function ScreenFit.isCompact(safeHeight: number): boolean
 	return safeHeight > 1 and safeHeight < ScreenFit.COMPACT_HEIGHT
 end
@@ -48,6 +52,28 @@ function ScreenFit.phonePanel(
 	local beside = ScreenFit.panel(size.width, size.height, scale, safe.width - topbarLeft, viewHeight)
 	local side = beside > below
 	return { scale = if side then beside else below, side = side }
+end
+
+export type TopRow = { x: number, scale: number, raise: number, below: number }
+
+-- El marcador (monedas, victorias…) sube a la franja de los botones de Roblox, en el hueco que dejan.
+-- Todo en píxeles: `x` = cuánto se aparta del centro, `raise` = cuánto sube, `below` = cuánto sube lo que
+-- cuelga debajo (sin llegar a meterse bajo los botones). Si no cabe ni encogiéndolo un poco, no se mueve.
+function ScreenFit.topRow(
+	width: number,
+	scale: number,
+	safeWidth: number,
+	free: { left: number, right: number, height: number }
+): TopRow
+	local fit = math.min(1, (free.right - free.left - 8) / (width * scale))
+	if free.height <= 0 or fit < 0.8 then
+		return { x = 0, scale = 1, raise = 0, below = 0 }
+	end
+	local half = width * scale * fit / 2
+	local center = math.clamp(safeWidth / 2, free.left + 4 + half - 0.01, free.right - 4 - half + 0.01)
+	local top = math.max(4, (free.height - ScreenFit.HUD_HEIGHT * scale * fit) / 2)
+	local raise = free.height + ScreenFit.HUD_TOP * scale - top
+	return { x = center - safeWidth / 2, scale = fit, raise = raise, below = math.min(raise, BELOW_MAX * scale) }
 end
 
 return ScreenFit
