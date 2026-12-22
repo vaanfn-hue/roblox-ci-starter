@@ -252,7 +252,7 @@ local function storm(parent: Instance, center: Vector3)
 		Color = ColorSequence.new(Color3.fromRGB(215, 228, 255)),
 		LightEmission = 0.4,
 		Size = NumberSequence.new(1.1),
-		Squash = NumberSequence.new(2.6),
+		Squash = NumberSequence.new(-2.6),
 		Transparency = NumberSequence.new(0.2),
 		Rate = 280,
 		Lifetime = NumberRange.new(1.2, 1.4),
