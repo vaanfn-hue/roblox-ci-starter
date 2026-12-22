@@ -40,7 +40,7 @@ local STYLES: { [string]: Style } = {
 		light = Color3.fromRGB(255, 120, 40),
 		sparks = ColorSequence.new(Color3.fromRGB(255, 230, 120), Color3.fromRGB(255, 70, 20)),
 		smoke = ColorSequence.new(Color3.fromRGB(90, 60, 55), Color3.fromRGB(40, 30, 35)),
-		smokeRate = style.smokeRate,
+		smokeRate = 6,
 	},
 	glaciar = {
 		material = Enum.Material.Ice,
@@ -107,7 +107,7 @@ function LavaService.new(arena: Folder, mapId: string): LavaService
 		Color = style.smoke,
 		Size = NumberSequence.new(6, 16),
 		Transparency = NumberSequence.new(0.6, 1),
-		Rate = 6,
+		Rate = style.smokeRate,
 		Lifetime = NumberRange.new(4, 6),
 		Speed = NumberRange.new(3, 6),
 		RotSpeed = NumberRange.new(-20, 20),
