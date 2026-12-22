@@ -164,7 +164,7 @@ function Shop.buy(state: State, id: string, now: number): (State?, string?)
 	if state.owned[id] then
 		return nil, "tienes"
 	end
-	nextState.owned[id] = true;
+	nextState.owned[id] = true
 	(nextState :: any)[item.slot :: string] = id
 	return nextState, nil
 end
