@@ -178,22 +178,29 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
 
 ### Tiendas de monedas (puestos de la plaza)
 
-Los puestos de **Pociones** y **Cristales** abren un panel (`CoinShopUI`) donde se compra con monedas.
+Cada puesto tiene su tendero (Zara la Alquimista, Cuarzo el Joyero, Brasa la Herrera y Nido el Criador),
+un escaparate con el objeto estrella girando, una alfombra de luz donde ponerse y un cartel que se ve desde
+lejos. Los puestos de **Pociones** y **Cristales** abren un panel (`CoinShopUI`) donde se compra con monedas:
+tarjetas con vista previa 3D y rareza a la izquierda, ficha del objeto girando a la derecha, tu saldo y la
+**oferta del día** (un objeto un 30 % más barato, el mismo para todos, que cambia cada día UTC). Si te
+alejas del puesto, el panel se cierra solo.
+
 El precio son segundos de tus ingresos (sin contar la poción de monedas), con un mínimo de 500.
 
-| Objeto | Tienda | Precio | Qué hace |
-|---|---|---|---|
-| 🧪 Poción de monedas | Pociones | 300 s | x2 monedas durante 10 min |
-| 🍀 Poción de suerte | Pociones | 240 s | huevos: la mejor de dos tiradas durante 10 min |
-| ⚡ Poción de velocidad | Pociones | 150 s | +20 % de velocidad en Torres del Caos durante 10 min |
-| Bloques de cristal / hielo / fuego | Cristales | 900–1800 s | aspecto de tus bloques en la ronda |
-| Rastro de brasas / arcoíris | Cristales | 1200–2700 s | rastro detrás de tu personaje |
+| Objeto | Tienda | Rareza | Precio | Qué hace |
+|---|---|---|---|---|
+| 🧪 Poción de monedas | Pociones | Épico | 300 s | x2 monedas durante 10 min |
+| 🍀 Poción de suerte | Pociones | Raro | 240 s | huevos: la mejor de dos tiradas durante 10 min |
+| ⚡ Poción de velocidad | Pociones | Común | 150 s | +20 % de velocidad en Torres del Caos durante 10 min |
+| 🦘 Poción de salto | Pociones | Común | 150 s | +25 % de salto en Torres del Caos durante 10 min |
+| Bloques de cristal / hielo / obsidiana / magma / neón | Cristales | Común → Legendario | 900–3600 s | aspecto de tus bloques en la ronda |
+| Rastro de brasas / estelar / arcoíris | Cristales | Raro → Legendario | 1200–2700 s | rastro detrás de tu personaje |
 
 - Comprar otra poción igual **alarga** su tiempo, hasta 60 min.
 - Los cristales se compran una vez y se ponen o quitan cuando quieras.
 - Todo lo decide el servidor (`ShopService`) y se guarda con el resto de datos (`progress.shop`).
 - Las pociones activas salen con su cuenta atrás debajo del marcador.
-- Catálogo y precios: `src/shared/Shop.luau`.
+- Catálogo, precios y oferta: `src/shared/Shop.luau`.
 
 ### Bots
 
