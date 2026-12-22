@@ -5,7 +5,8 @@
 -- Efectos que publica como atributos del jugador (los leen otros sistemas):
 --   PotionMultiplier (x2 monedas) → PlayerDataService.incomePerSecond
 --   PotionLuck (suerte) → apertura de huevos
---   BlockSkin (aspecto de los bloques) → TowerItems · Potions (JSON, segundos que quedan) → la interfaz
+--   BlockSkin (aspecto de los bloques) → TowerItems · ToolSkin (skin de los objetos) → ItemModels
+--   Potions (JSON, segundos que quedan) → la interfaz
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -88,6 +89,7 @@ local function publish(player: Player, state: Shop.State)
 	player:SetAttribute("PotionMultiplier", Shop.coinMultiplier(state, now))
 	player:SetAttribute("PotionLuck", Shop.hasEffect(state, "luck", now))
 	player:SetAttribute("BlockSkin", state.skin)
+	player:SetAttribute("ToolSkin", state.tool)
 	local left = {}
 	for id in state.potions do
 		left[id] = Shop.secondsLeft(state, id, now)
@@ -117,7 +119,7 @@ local function info(player: Player, ok: boolean, reason: string?): { [string]: a
 			price = Shop.price(item, income, item.id == deal),
 			fullPrice = Shop.price(item, income),
 			owned = state.owned[item.id] == true,
-			equipped = state.skin == item.id or state.trail == item.id,
+			equipped = item.slot ~= nil and (state :: any)[item.slot] == item.id,
 			secondsLeft = Shop.secondsLeft(state, item.id, now),
 		})
 	end

@@ -3,8 +3,8 @@
 --   · Productos (bolsas de monedas): MarketplaceService.ProcessReceipt. Cada recibo se apunta en los
 --     datos del jugador y se GUARDA antes de responder PurchaseGranted. Si el guardado falla se responde
 --     NotProcessedYet y Roblox lo reintenta: nunca se da dos veces ni se pierde.
---   · Pases (Monedas x2, Bloques dorados): se comprueban al entrar y al comprarlos en el juego, y se
---     publican como atributos del jugador (PassMultiplier, GoldBlocks) que leen el resto de sistemas.
+--   · pases (Monedas x2, Bloques dorados, Pase premium): se comprueban al entrar y al comprarlos en el juego, y se
+--     publican como atributos del jugador (PassMultiplier, GoldBlocks, PremiumPass) que leen el resto de sistemas.
 -- El catálogo y las reglas están en Monetization (src/shared, con tests).
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -46,6 +46,9 @@ end
 local function applyPasses(player: Player, owned: { [string]: boolean })
 	player:SetAttribute("PassMultiplier", Monetization.incomeMultiplier(owned))
 	player:SetAttribute("GoldBlocks", owned.dorados == true)
+	if owned.premium then
+		player:SetAttribute("PremiumPass", true) -- SeasonPassService lo guarda: si Roblox falla otro día, no se pierde
+	end
 end
 
 local function ownedPasses(player: Player): { [string]: boolean }

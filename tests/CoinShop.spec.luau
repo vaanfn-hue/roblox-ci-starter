@@ -73,6 +73,15 @@ describe("Shop: cristales", function()
 		expect(state.skin).toBeNil()
 		state = Shop.equip(state, "cristal") :: Shop.State
 		expect(state.skin).toBe("cristal")
+		state = Shop.buy(state, "sombra", NOW) :: Shop.State
+		expect(state.tool).toBe("sombra")
+		expect(state.skin).toBe("cristal")
+		expect((Shop.sanitize(state, NOW)).tool).toBe("sombra")
+		state = Shop.equip(state, nil, "tool") :: Shop.State
+		expect(state.tool).toBeNil()
+		local premium, needsPass = Shop.buy(state, "imperial", NOW)
+		expect(premium).toBeNil()
+		expect(needsPass).toBe("premium")
 		local _, notOwned = Shop.equip(state, "brasas")
 		expect(notOwned).toBe("no_tienes")
 	end)

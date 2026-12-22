@@ -13,6 +13,7 @@ local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 
 local Effects = require(script.Parent.Effects)
+local ItemModels = require(script.Parent.ItemModels)
 local Sfx = require(script.Parent.Sfx)
 local Theme = require(script.Parent.Theme)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
@@ -24,19 +25,7 @@ local player = Players.LocalPlayer
 local SLOT_WIDTH = 92
 local SLOT_HEIGHT = 104
 
--- Color de cada objeto (casilla, brillo y dibujo).
-local COLORS: { [string]: Color3 } = {
-	bloques = Color3.fromRGB(255, 150, 60),
-	empujon = Color3.fromRGB(255, 80, 80),
-	plataforma = Color3.fromRGB(170, 110, 255),
-	escudo = Color3.fromRGB(70, 190, 255),
-	escalera = Color3.fromRGB(90, 220, 120),
-	bomba = Color3.fromRGB(255, 200, 60),
-	arpon = Color3.fromRGB(255, 70, 90),
-	gancho = Color3.fromRGB(90, 220, 255),
-	cambiazo = Color3.fromRGB(200, 90, 255),
-	agujero = Color3.fromRGB(255, 170, 30),
-}
+local COLORS = ItemModels.COLORS
 
 -- Icono plano para la animación de "te ha tocado" (vuela hasta su casilla).
 local GLYPHS: { [string]: string } = {
@@ -66,151 +55,6 @@ local KEYS = {
 
 -- ===== Dibujos en 3D (ViewportFrame) =====
 
-local function piece(model: Model, shape: Enum.PartType, size: Vector3, color: Color3, cf: CFrame): Part
-	local p = Instance.new("Part")
-	p.Shape = shape
-	p.Size = size
-	p.Color = color
-	p.CFrame = cf
-	p.Anchored = true
-	p.Material = Enum.Material.SmoothPlastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = model
-	return p
-end
-
-local function iconModel(itemId: string): Model
-	local model = Instance.new("Model")
-	local color = COLORS[itemId] or Color3.new(1, 1, 1)
-	if itemId == "bloques" then
-		-- Montón de bloques de piedra.
-		for _, offset in { Vector3.new(-0.55, -0.5, 0), Vector3.new(0.55, -0.5, 0), Vector3.new(0, 0.55, 0) } do
-			local block = piece(model, Enum.PartType.Block, Vector3.one, color, CFrame.new(offset))
-			block.Material = Enum.Material.Slate
-		end
-	elseif itemId == "empujon" then
-		-- Flecha de neón: palo y punta en forma de V.
-		local shaft = piece(model, Enum.PartType.Block, Vector3.new(1.7, 0.4, 0.4), color, CFrame.new(-0.25, 0, 0))
-		shaft.Material = Enum.Material.Neon
-		for _, side in { 1, -1 } do
-			local headFrame = CFrame.new(0.45, side * 0.32, 0) * CFrame.Angles(0, 0, math.rad(-side * 45))
-			local head = piece(model, Enum.PartType.Block, Vector3.new(1, 0.4, 0.4), color, headFrame)
-			head.Material = Enum.Material.Neon
-		end
-	elseif itemId == "plataforma" then
-		-- Losa de 3x3 baldosas.
-		for x = -1, 1 do
-			for z = -1, 1 do
-				local tile = piece(
-					model,
-					Enum.PartType.Block,
-					Vector3.new(0.6, 0.25, 0.6),
-					if (x + z) % 2 == 0 then color else color:Lerp(Color3.new(1, 1, 1), 0.3),
-					CFrame.new(x * 0.64, 0, z * 0.64)
-				)
-				tile.Material = Enum.Material.Slate
-			end
-		end
-	elseif itemId == "escudo" then
-		-- Escudo redondo con borde dorado y una gema.
-		local rim = CFrame.Angles(0, math.rad(90), 0)
-		local gold = Color3.fromRGB(255, 205, 70)
-		piece(model, Enum.PartType.Cylinder, Vector3.new(0.25, 2, 2), gold, rim).Material = Enum.Material.Foil
-		piece(model, Enum.PartType.Cylinder, Vector3.new(0.3, 1.6, 1.6), color, rim)
-		local gem = piece(model, Enum.PartType.Ball, Vector3.one * 0.5, Color3.new(1, 1, 1), CFrame.new(0, 0, -0.2))
-		gem.Material = Enum.Material.Neon
-	elseif itemId == "escalera" then
-		-- Cuatro escalones.
-		for i = 0, 3 do
-			local step = piece(
-				model,
-				Enum.PartType.Block,
-				Vector3.new(0.5, 0.45 * (i + 1), 1),
-				color:Lerp(Color3.new(1, 1, 1), i * 0.1),
-				CFrame.new(-0.75 + i * 0.5, -0.9 + 0.225 * (i + 1), 0)
-			)
-			step.Material = Enum.Material.Slate
-		end
-	elseif itemId == "bomba" then
-		-- Bomba con brillo metálico y mecha encendida.
-		local metal = Color3.fromRGB(70, 66, 86)
-		local body = piece(model, Enum.PartType.Ball, Vector3.one * 1.7, metal, CFrame.new(0, -0.2, 0))
-		body.Material = Enum.Material.SmoothPlastic
-		local white = Color3.new(1, 1, 1)
-		local shine = piece(model, Enum.PartType.Ball, Vector3.one * 0.4, white, CFrame.new(-0.35, 0.2, 0.6))
-		shine.Material = Enum.Material.Neon
-		shine.Transparency = 0.4
-		local fuseFrame = CFrame.new(0, 0.75, 0) * CFrame.Angles(0, 0, math.rad(90))
-		piece(model, Enum.PartType.Cylinder, Vector3.new(0.4, 0.35, 0.35), Color3.fromRGB(150, 150, 160), fuseFrame)
-		local spark = piece(model, Enum.PartType.Ball, Vector3.one * 0.45, color, CFrame.new(0.15, 1.05, 0))
-		spark.Material = Enum.Material.Neon
-	elseif itemId == "arpon" then
-		-- Arpón: asta de madera en diagonal con punta de metal en forma de flecha.
-		local tilt = CFrame.Angles(0, 0, math.rad(35))
-		local wood = Color3.fromRGB(150, 100, 60)
-		local shaft = piece(model, Enum.PartType.Cylinder, Vector3.new(2.6, 0.22, 0.22), wood, tilt)
-		shaft.Material = Enum.Material.Wood
-		local steel = Color3.fromRGB(210, 215, 230)
-		local tip = tilt * CFrame.new(1.35, 0, 0)
-		local head = tip * CFrame.Angles(0, 0, math.rad(45))
-		piece(model, Enum.PartType.Block, Vector3.new(0.55, 0.55, 0.18), steel, head).Material = Enum.Material.Metal
-		for _, side in { 1, -1 } do
-			local barb = tip * CFrame.new(-0.45, side * 0.28, 0) * CFrame.Angles(0, 0, math.rad(side * 40))
-			local spike = piece(model, Enum.PartType.Block, Vector3.new(0.45, 0.14, 0.14), steel, barb)
-			spike.Material = Enum.Material.Metal
-		end
-		local glow = piece(model, Enum.PartType.Ball, Vector3.one * 0.35, color, tilt * CFrame.new(-1.3, 0, 0))
-		glow.Material = Enum.Material.Neon
-	elseif itemId == "gancho" then
-		-- Gancho de escalada: tres garfios curvos y una anilla con cuerda de neón.
-		local steel = Color3.fromRGB(200, 205, 220)
-		local upright = CFrame.Angles(0, 0, math.rad(90))
-		local stem = piece(model, Enum.PartType.Cylinder, Vector3.new(1.2, 0.25, 0.25), steel, upright)
-		stem.Material = Enum.Material.Metal
-		for i = 0, 2 do
-			local angle = math.rad(i * 120)
-			local base = CFrame.new(0, -0.55, 0) * CFrame.Angles(0, angle, 0)
-			local claw = base * CFrame.new(0.4, -0.05, 0) * CFrame.Angles(0, 0, math.rad(-30))
-			local arm = piece(model, Enum.PartType.Block, Vector3.new(0.75, 0.18, 0.18), steel, claw)
-			arm.Material = Enum.Material.Metal
-			local hook = base * CFrame.new(0.75, 0.25, 0) * CFrame.Angles(0, 0, math.rad(70))
-			local tipPart = piece(model, Enum.PartType.Block, Vector3.new(0.5, 0.16, 0.16), steel, hook)
-			tipPart.Material = Enum.Material.Metal
-		end
-		local ropeFrame = CFrame.new(0.2, 0.95, 0)
-		local rope = piece(model, Enum.PartType.Cylinder, Vector3.new(0.9, 0.12, 0.12), color, ropeFrame)
-		rope.Material = Enum.Material.Neon
-	elseif itemId == "cambiazo" then
-		-- Dos flechas opuestas: tú allí, él aquí.
-		for _, side in { 1, -1 } do
-			local tint = if side == 1 then color else Color3.fromRGB(90, 220, 255)
-			local row = CFrame.new(0, side * 0.5, 0) * CFrame.Angles(0, if side == 1 then 0 else math.pi, 0)
-			local shaft = piece(model, Enum.PartType.Block, Vector3.new(1.5, 0.35, 0.35), tint, row)
-			shaft.Material = Enum.Material.Neon
-			for _, edge in { 1, -1 } do
-				local barb = row * CFrame.new(0.6, edge * 0.24, 0) * CFrame.Angles(0, 0, math.rad(-edge * 45))
-				piece(model, Enum.PartType.Block, Vector3.new(0.75, 0.32, 0.35), tint, barb).Material =
-					Enum.Material.Neon
-			end
-		end
-	elseif itemId == "agujero" then
-		-- Esfera negra con dos anillos de luz.
-		local violet = Color3.fromRGB(160, 80, 255)
-		for i, tint in { violet, color } do
-			local tilt = CFrame.Angles(0, 0, math.rad(90 + (if i == 1 then 18 else -24)))
-			local size = 2.7 - i * 0.35
-			local ring = piece(model, Enum.PartType.Cylinder, Vector3.new(0.08, size, size), tint, tilt)
-			ring.Material = Enum.Material.Neon
-			ring.Transparency = 0.25
-		end
-		piece(model, Enum.PartType.Ball, Vector3.one * 1.5, Color3.fromRGB(8, 4, 16), CFrame.new())
-	else
-		piece(model, Enum.PartType.Ball, Vector3.one * 1.4, color, CFrame.new())
-	end
-	return model
-end
-
 local function makeIcon(parent: GuiObject, itemId: string): ViewportFrame
 	local viewport = Theme.new("ViewportFrame", {
 		Name = "Icon",
@@ -223,13 +67,8 @@ local function makeIcon(parent: GuiObject, itemId: string): ViewportFrame
 		LightDirection = Vector3.new(-0.5, -1, -0.7),
 		ZIndex = 12,
 	}, parent) :: ViewportFrame
-	local model = iconModel(itemId)
-	model.WorldPivot = CFrame.new() -- girar desde el centro del dibujo, no desde su primera pieza
-	-- Inclinado hacia la cámara para que se vea la parte de arriba (la plataforma, más: es plana).
-	-- El escudo y la flecha se ven mejor de frente, sin girar.
-	local tilt = if itemId == "plataforma" then 50 else 20
-	local turn = if itemId == "escudo" or itemId == "empujon" then 0 else 35
-	model:PivotTo(CFrame.Angles(math.rad(tilt), math.rad(turn), 0))
+	local model = ItemModels.build(itemId, player:GetAttribute("ToolSkin"))
+	model:PivotTo(ItemModels.pose(itemId))
 	model.Parent = viewport
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 30

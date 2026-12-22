@@ -432,14 +432,16 @@ Cada día (medianoche UTC) salen **3 misiones**, las mismas para todos ese día 
 - **Añadir una misión:** una entrada en `Quests.POOL`. Si es de un tipo nuevo, llama a `PlayerDataService.quest(jugador, "tipo", cantidad)` donde pase.
 - Se guarda en `progress.quests` con el resto de datos del jugador.
 
-## Pase de temporada (gratis)
+## Pase de temporada (gratis y premium)
 
-Un camino de **30 niveles** que se sube jugando, con un premio por nivel (`src/shared/SeasonPass.luau`). No cuesta Robux.
+Un camino de **30 niveles** que se sube jugando, con un premio gratis por nivel (`src/shared/SeasonPass.luau`). Debajo va la **fila premium**, de Robux.
 
 - **Temporadas:** duran 30 días y son iguales para todos (salen de la fecha UTC; la 1 empezó el 21-12-2026). Para mover el inicio, cambia `FIRST_DAY`.
 - **Experiencia:** ronda, victoria, eliminación, Núcleo, orbes, misiones y cofre del día (tabla `SeasonPass.XP`). Comprar mejoras o huevos no da.
 - **Premios:** monedas (en segundos de ingresos), pociones, 4 cosméticos y 2 mascotas que solo salen aquí. Se cobran en el panel 🎟️, uno a uno o todos.
 - **Nada se pierde:** si un premio no cabe (50 mascotas, poción al máximo) se cobra más tarde. Al acabar la temporada, lo ganado sin cobrar se paga solo. Un cosmético que ya tenías se cambia por monedas.
+- **Fila premium** (`SeasonPass.PREMIUM`): 3 mascotas y 8 skins, una al comprarlo (nivel 1) y otra cada 3 niveles. Es un **pase de juego**: se paga una vez y vale para todas las temporadas. Si se compra tarde se cobra de golpe lo ya alcanzado. Un premio que ya se tiene de otra temporada no se repite, así que **conviene cambiar `PREMIUM` en cada temporada**. Quien lo tiene lleva 👑 y su título en dorado.
+- **Sin ventaja en la torre:** las skins solo cambian el aspecto y las mascotas solo multiplican monedas.
 - Los cosméticos exclusivos llevan `exclusive = true` en `Shop.luau`, y las mascotas `egg = "pase"` en `Pets.luau`.
 - Se guarda en `progress.seasonPass`. El simulador de economía no lo tiene en cuenta.
 
@@ -449,11 +451,13 @@ Un camino de **30 niveles** que se sube jugando, con un premio por nivel (`src/s
 |---|---|---|
 | 💰 Monedas x2 | Pase | dobla los ingresos para siempre (también offline y en los premios) |
 | ✨ Bloques dorados | Pase | tus bloques en Torres del Caos son dorados. Solo estético |
+| 👑 Pase premium | Pase | abre la fila premium del pase de temporada, para siempre |
 | 💰 Bolsa de monedas | Producto | 10 minutos de tus ingresos (mínimo 1.000) |
 | 👑 Cofre de monedas | Producto | 1 hora de tus ingresos (mínimo 10.000) |
 
-- **Nada es aleatorio a cambio de Robux** (ni huevos ni cofres sorpresa de pago): así no hacen falta
-  las comprobaciones de `PolicyService` ni enseñar probabilidades que exigen las normas de Roblox.
+- **Los pases dan cosas concretas, nada al azar.** Las bolsas de monedas son distintas: con esas monedas se
+  abren huevos, y Roblox lo cuenta como objeto aleatorio de pago. **Antes de poner sus ids** hay que ocultarlas
+  a quien tenga `ArePaidRandomItemsRestricted` (`PolicyService`) y declararlo en el cuestionario de madurez.
 - **Recibos seguros:** `MonetizationService` apunta cada recibo en los datos del jugador y **los guarda
   antes** de responder `PurchaseGranted`. Si el guardado falla responde `NotProcessedYet` y Roblox lo
   reintenta: una compra nunca se da dos veces ni se pierde.
@@ -462,11 +466,11 @@ Un camino de **30 niveles** que se sube jugando, con un premio por nivel (`src/s
 
 ### Lo que tienes que hacer en Creator Hub
 
-1. Creator Hub → tu experiencia → **Monetización → Pases**: crea "Monedas x2" y "Bloques dorados"
+1. Creator Hub → tu experiencia → **Monetización → Pases**: crea "Monedas x2", "Bloques dorados" y "Pase premium"
    (icono 512×512 y precio). Copia el **id de cada pase**.
 2. **Monetización → Productos para desarrolladores**: crea "Bolsa de monedas" y "Cofre de monedas" y
    copia sus ids.
-3. Pega los 4 ids en `Monetization.PASSES` / `Monetization.PRODUCTS` (campo `id`) y sube el cambio.
+3. Pega los 5 ids en `Monetization.PASSES` / `Monetization.PRODUCTS` (campo `id`) y sube el cambio.
 4. Prueba en Studio: las compras de prueba no cobran Robux.
 ## Lanzamiento
 
@@ -496,7 +500,7 @@ progreso del jugador (`progress.settings`, validado por `src/shared/Settings.lua
 ### Lista de lo que tienes que hacer tú antes de publicar
 
 1. **Iluminación:** Explorer → `Lighting` → *Technology* = **Future** (no se puede poner por script).
-2. **Productos con Robux:** crea los 2 pases y los 2 productos y pega sus ids (ver "Monetización").
+2. **Productos con Robux:** crea los 3 pases y los 2 productos y pega sus ids (ver "Monetización").
 3. **Página del juego** (Creator Hub → tu experiencia → *Configurar*):
    - nombre y descripción (qué es, cómo se juega, que es gratis);
    - **icono** 512×512 y **miniaturas** 1920×1080 (capturas del hub volcánico, una ronda con lava y

@@ -17,6 +17,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Effects = require(script.Parent.Effects)
+local ItemModels = require(script.Parent.ItemModels)
 local Sfx = require(script.Parent.Sfx)
 local Theme = require(script.Parent.Theme)
 local TowerAim = require(script.Parent.TowerAim)
@@ -30,6 +31,7 @@ local BASE_FOV = 70
 local LAUNCH_FOV = 84
 local DANGER_STUDS = 14 -- a esta altura sobre la lava empieza el aviso rojo
 local DUST_COLOR = Color3.fromRGB(150, 130, 120)
+local CHAIN_FLIGHT = 0.12 -- segundos que tarda la punta del arpón o del gancho en llegar
 
 -- Un poco de polvo y chispas en el mundo (más ligero que Effects.worldBurst).
 local function puff(position: Vector3, color: Color3, amount: number)
@@ -91,20 +93,15 @@ end
 -- ----- Agujero negro: anillo que gira, chispas que caen hacia dentro y un zumbido grave -----
 local function dressBlackHole(hole: BasePart)
 	local color = Color3.fromRGB(150, 70, 255)
-	local ring = Instance.new("Part")
-	ring.Name = "HoleRing"
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Anchored = true
-	ring.CanCollide = false
-	ring.CanQuery = false
-	ring.CanTouch = false
-	ring.CastShadow = false
-	ring.Material = Enum.Material.Neon
-	ring.Color = color
-	ring.Transparency = 0.45
-	ring.Size = Vector3.new(0.2, 11, 11)
-	ring.CFrame = CFrame.new(hole.Position) * CFrame.Angles(0, 0, math.rad(75))
-	ring.Parent = hole
+	local rings = Instance.new("Model")
+	rings.Name = "HoleRings"
+	local white, amber = Color3.new(1, 1, 1), ItemModels.COLORS.agujero
+	ItemModels.ring(rings, CFrame.new(), 5.4, 0.5, 26, color, amber, Enum.Material.Neon)
+	ItemModels.ring(rings, CFrame.new(), 4.3, 0.3, 22, white, color, Enum.Material.Neon)
+	ItemModels.ring(rings, CFrame.new(), 3.4, 0.2, 18, amber, white, Enum.Material.Neon)
+	rings.WorldPivot = CFrame.new()
+	rings:PivotTo(CFrame.new(hole.Position) * CFrame.Angles(math.rad(20), 0, math.rad(12)))
+	rings.Parent = hole
 	local light = Instance.new("PointLight")
 	light.Color = color
 	light.Range = 26
@@ -132,9 +129,41 @@ local function dressBlackHole(hole: BasePart)
 	end
 	task.spawn(function()
 		while hole.Parent do
-			ring.CFrame *= CFrame.Angles(0.12, 0.05, 0)
-			RunService.PreRender:Wait()
+			local dt = RunService.PreRender:Wait()
+			rings:PivotTo(rings:GetPivot() * CFrame.Angles(0, dt * 5, 0))
 		end
+	end)
+end
+
+-- ----- Bomba: el modelo entero, girando por el aire, con la mecha echando chispas -----
+local function dressBomb(bomb: BasePart)
+	local model = ItemModels.build("bomba", bomb:GetAttribute("Skin"))
+	model:ScaleTo(1.25)
+	bomb.Transparency = 1
+	local spark = model:FindFirstChild("Spark")
+	if spark then
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparks.Color = ColorSequence.new(Color3.fromRGB(255, 240, 170), Color3.fromRGB(255, 110, 30))
+		sparks.LightEmission = 1
+		sparks.Size = NumberSequence.new(0.5, 0)
+		sparks.Rate = if Effects.reduced then 15 else 50
+		sparks.Lifetime = NumberRange.new(0.2, 0.45)
+		sparks.Speed = NumberRange.new(4, 9)
+		sparks.SpreadAngle = Vector2.new(60, 60)
+		sparks.Parent = spark
+	end
+	model:PivotTo(CFrame.new(bomb.Position))
+	model.Parent = Workspace
+	task.spawn(function()
+		local turn = 0
+		while bomb.Parent do
+			-- En el aire da vueltas; en el suelo se queda de pie hasta que explota.
+			local dt = RunService.PreRender:Wait()
+			turn = if bomb.Anchored then 0 else turn + dt * 9
+			model:PivotTo(CFrame.new(bomb.Position) * CFrame.Angles(turn, turn * 0.4, 0))
+		end
+		model:Destroy()
 	end)
 end
 
@@ -143,8 +172,89 @@ local function watchArena(arena: Instance)
 	arena.ChildAdded:Connect(function(child)
 		if child.Name == "BlackHole" and child:IsA("BasePart") then
 			dressBlackHole(child)
+		elseif child.Name == "Bomb" and child:IsA("BasePart") then
+			dressBomb(child)
 		end
 	end)
+end
+
+-- ----- Escudo: burbuja de energía en vez de las chispas de Roblox -----
+local function dressShield(character: Model, field: ForceField)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root == nil then
+		return
+	end
+	field.Visible = false
+	local bubble = Instance.new("Part")
+	bubble.Name = "ShieldBubble"
+	bubble.Shape = Enum.PartType.Ball
+	bubble.Material = Enum.Material.ForceField
+	bubble.Color = ItemModels.COLORS.escudo
+	bubble.CanCollide = false
+	bubble.CanQuery = false
+	bubble.CanTouch = false
+	bubble.CastShadow = false
+	bubble.Massless = true
+	bubble.Size = Vector3.one * 8
+	bubble.CFrame = root.CFrame
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = root
+	weld.Part1 = bubble
+	weld.Parent = bubble
+	bubble.Parent = character
+	field.Destroying:Once(function()
+		bubble:Destroy()
+	end)
+end
+
+-- Arpón y Gancho: la punta sale disparada con su cadena detrás.
+local function shootChain(beam: Beam, a0: Attachment, a1: Attachment)
+	local itemId = beam:GetAttribute("Item")
+	if itemId ~= "arpon" and itemId ~= "gancho" then
+		return -- el Cambiazo se queda con su rayo de luz
+	end
+	beam.Enabled = false
+	local head = ItemModels.build(itemId, beam:GetAttribute("Skin"))
+	head:ScaleTo(1.2)
+	head.Name = "ChainHead"
+	-- El arpón apunta a +X y el gancho a +Y: los dos, hacia donde van.
+	local aim = if itemId == "arpon" then CFrame.Angles(0, math.rad(90), 0) else CFrame.Angles(math.rad(-90), 0, 0)
+	local chain = Instance.new("Folder")
+	chain.Name = "Chain"
+	local links: { Part } = {}
+	local count = math.clamp(math.floor((a1.WorldPosition - a0.WorldPosition).Magnitude / 1.3), 2, 32)
+	for i = 1, if Effects.reduced then count // 2 else count do
+		local link = Instance.new("Part")
+		link.Name = "ChainLink"
+		link.Anchored = true
+		link.CanCollide = false
+		link.CanQuery = false
+		link.CanTouch = false
+		link.CastShadow = false
+		link.Material = if i % 3 == 0 then Enum.Material.Neon else Enum.Material.Metal
+		link.Color = if i % 3 == 0 then beam.Color.Keypoints[1].Value else Color3.fromRGB(120, 118, 135)
+		link.Size = Vector3.new(0.42, 0.16, 0.9)
+		link.Parent = chain
+		links[i] = link
+	end
+	head.Parent = Workspace
+	chain.Parent = Workspace
+	local started = os.clock()
+	while beam.Parent and a0.Parent and a1.Parent do
+		local from, to = a0.WorldPosition, a1.WorldPosition
+		local flight = math.min(1, (os.clock() - started) / CHAIN_FLIGHT)
+		if (to - from).Magnitude > 0.1 then
+			local now = CFrame.lookAt(from:Lerp(to, flight), to + (to - from))
+			for i, link in links do
+				local at = now.Position:Lerp(from, i / #links)
+				link.CFrame = now.Rotation * CFrame.Angles(0, 0, math.rad((i % 2) * 90)) + at
+			end
+			head:PivotTo(now * aim)
+		end
+		RunService.PreRender:Wait()
+	end
+	head:Destroy()
+	chain:Destroy()
 end
 
 -- ----- Cuerdas del Arpón y del Gancho -----
@@ -157,6 +267,7 @@ local function onCharacterDescendant(item: Instance)
 		if a0 == nil or a1 == nil then
 			return
 		end
+		task.spawn(shootChain, item, a0, a1)
 		local color = item.Color.Keypoints[1].Value
 		Sfx.playAt("harpoon", a0.WorldPosition, 140)
 		Sfx.playAt("chain", a1.WorldPosition, 140, 1.2)
@@ -168,6 +279,11 @@ end
 local function watchPlayer(other: Player)
 	local function onCharacter(character: Model)
 		character.DescendantAdded:Connect(onCharacterDescendant)
+		character.ChildAdded:Connect(function(child)
+			if child.Name == "TowerShield" and child:IsA("ForceField") then
+				dressShield(character, child)
+			end
+		end)
 	end
 	if other.Character then
 		onCharacter(other.Character)

@@ -1,8 +1,9 @@
 --!strict
 -- TowerItems: los objetos de una ronda de Torres del Caos (Bloques, Empujón, Plataforma, Escudo,
 -- Escalera, Bomba, Arpón, Gancho, Cambiazo y Agujero negro).
--- Son Tools sin mango. El cliente (TowerAim) manda a qué punto apunta y el servidor valida TODO: que sigues
--- en la ronda, qué objeto llevas en la mano, el tiempo entre usos, el alcance y a quién le das.
+-- Son Tools sin mango: el modelo de la mano lo dibuja cada cliente (TowerHeld). El cliente (TowerAim)
+-- manda a qué punto apunta y el servidor valida TODO: que sigues en la ronda, qué objeto
+-- llevas en la mano, el tiempo entre usos, el alcance y a quién le das.
 -- Una instancia por ronda, que vive con la arena.
 -- Aquí se engancharán los objetos y eventos del futuro Chaos Engine.
 
@@ -330,7 +331,8 @@ function TowerItems._bomb(self: any, player: Player, root: BasePart, aim: Vector
 	local position = Vector3.new(target.x, target.y, target.z)
 	local launch = TowerRound.launchVelocity(pointOf(from), target, Workspace.Gravity)
 	local bomb = Instance.new("Part")
-	bomb.Name = "Bomb"
+	bomb.Name = "Bomb" -- TowerFeel le pone el modelo
+	bomb:SetAttribute("Skin", player:GetAttribute("ToolSkin"))
 	bomb.Shape = Enum.PartType.Ball
 	bomb.Size = Vector3.one * 2.2
 	bomb.CanCollide = false
@@ -405,7 +407,7 @@ end
 local LANDABLE = { Tower = true, Block = true, Island = true, Slab = true }
 
 -- Cuerda visible un instante entre dos piezas (Beam: se replica a todos).
-local function rope(from: BasePart, to: BasePart, color: Color3)
+local function rope(player: Player, itemId: string, from: BasePart, to: BasePart, color: Color3)
 	local a0 = Instance.new("Attachment")
 	a0.Name = "RopeStart"
 	a0.Parent = from
@@ -414,6 +416,8 @@ local function rope(from: BasePart, to: BasePart, color: Color3)
 	a1.Parent = to
 	local beam = Instance.new("Beam")
 	beam.Name = "HarpoonRope"
+	beam:SetAttribute("Item", itemId) -- TowerFeel dibuja la punta y la cadena
+	beam:SetAttribute("Skin", player:GetAttribute("ToolSkin"))
 	beam.Attachment0 = a0
 	beam.Attachment1 = a1
 	beam.Color = ColorSequence.new(color)
@@ -457,7 +461,7 @@ function TowerItems._harpoon(self: any, player: Player, root: BasePart, aim: Vec
 		notify(player, "🔱 No apuntas a nadie: pon la mira sobre un rival")
 		return false -- no se gasta: el tiempo entre usos ya evita el spam
 	end
-	rope(root, target.root, HARPOON_COLOR)
+	rope(player, "arpon", root, target.root, HARPOON_COLOR)
 	if self:_shieldedTarget(target) then
 		notify(player, `{target.name} tiene escudo: el arpón rebota`)
 		return true
@@ -479,7 +483,7 @@ function TowerItems._swap(self: any, player: Player, root: BasePart, aim: Vector
 		notify(player, "🔄 No apuntas a nadie: pon la mira sobre un rival")
 		return false
 	end
-	rope(root, target.root, SWAP_COLOR)
+	rope(player, "cambiazo", root, target.root, SWAP_COLOR)
 	if self:_shieldedTarget(target) then
 		notify(player, `{target.name} tiene escudo: el cambiazo falla`)
 		return true
@@ -568,7 +572,7 @@ function TowerItems._grapple(self: any, player: Player, root: BasePart, aim: Vec
 		self._deps.notify(player, "🪝 No hay dónde engancharse: apunta a una torre o a un bloque")
 		return false
 	end
-	rope(root, parts[index], GRAPPLE_COLOR)
+	rope(player, "gancho", root, parts[index], GRAPPLE_COLOR)
 	local v = TowerRound.launchVelocity(pointOf(root.Position), points[index], Workspace.Gravity)
 	self._deps.knockback(player, Vector3.new(v.x, v.y, v.z), v.seconds)
 	return true

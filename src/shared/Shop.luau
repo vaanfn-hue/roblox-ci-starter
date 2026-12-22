@@ -3,7 +3,7 @@
 --   · Pociones: efectos temporales (x2 monedas y suerte en los huevos). Ninguna cambia la torre: allí
 --     todos juegan con lo mismo.
 --     Comprar otra igual alarga el tiempo, hasta MAX_POTION_MINUTES.
---   · Cristales: cosméticos para siempre (aspecto de los bloques y rastros detrás del personaje).
+--   · Cristales: cosméticos para siempre (bloques, rastros y skins de los objetos de la torre).
 -- Los precios son segundos de ingresos (como los premios), así valen igual al principio y al final.
 -- El servidor (ShopService) cobra, guarda y aplica los efectos; aquí solo están las reglas.
 
@@ -19,18 +19,20 @@ export type Item = {
 	priceSeconds: number, -- segundos de ingresos que cuesta
 	minutes: number?, -- pociones: lo que dura
 	effect: string?, -- pociones: "coins" | "luck"
-	slot: string?, -- cristales: "skin" | "trail"
-	material: string?, -- aspecto de los bloques (nombre de Enum.Material)
+	slot: string?, -- cristales: "skin" | "trail" | "tool" (skin de los objetos de la torre)
+	material: string?, -- aspecto de los bloques o metal de los objetos (nombre de Enum.Material)
 	color: { number }?, -- RGB
-	color2: { number }?, -- rastros: color final
+	color2: { number }?, -- rastros: color final · objetos: brillo
 	transparency: number?,
 	exclusive: boolean?, -- no se vende: se gana en el pase de temporada (SeasonPass)
+	premium: boolean?, -- además, solo en la fila premium del pase
 }
 
 export type State = {
 	owned: { [string]: boolean },
 	skin: string?,
 	trail: string?,
+	tool: string?,
 	potions: { [string]: number }, -- os.time() en que se acaba cada poción activa
 }
 
@@ -40,6 +42,7 @@ Shop.COIN_MULTIPLIER = 2
 -- Oferta del día: un objeto distinto cada día (el mismo para todos), más barato.
 Shop.DEAL_DISCOUNT = 0.3
 Shop.SECONDS_PER_DAY = 86400
+local SLOTS = { "skin", "trail", "tool" }
 
 -- stylua: ignore
 local ITEMS: { Item } = {
@@ -73,6 +76,9 @@ local ITEMS: { Item } = {
 	{ id = "arcoiris", shop = "cristales", name = "Rastro arcoíris", icon = "🌈", rarity = "legendario",
 		description = "Un rastro de colores detrás de ti", priceSeconds = 2700, slot = "trail",
 		color = { 255, 80, 200 }, color2 = { 80, 220, 255 } },
+	{ id = "sombra", shop = "cristales", name = "Objetos de sombra", icon = "🌘", rarity = "epico",
+		description = "Arpón, gancho, bomba… de acero negro con brillo violeta", priceSeconds = 2400, slot = "tool",
+		material = "Metal", color = { 34, 30, 46 }, color2 = { 175, 90, 255 } },
 	-- Exclusivos del pase de temporada (gratis): no se compran ni salen en la oferta.
 	{ id = "ceniza", shop = "cristales", name = "Rastro de ceniza", icon = "🌫️", rarity = "raro",
 		description = "Ceniza del volcán detrás de ti. Se gana en el pase de temporada", priceSeconds = 3600,
@@ -86,6 +92,32 @@ local ITEMS: { Item } = {
 	{ id = "oro_fundido", shop = "cristales", name = "Bloques de oro fundido", icon = "🏆", rarity = "legendario",
 		description = "Tus bloques, de oro puro. Se ganan en el pase de temporada", priceSeconds = 3600,
 		slot = "skin", material = "Foil", color = { 255, 200, 50 }, exclusive = true },
+	-- Exclusivos de la fila premium del pase (Robux). Solo cambian el aspecto.
+	{ id = "glaciar", shop = "cristales", name = "Objetos glaciares", icon = "🧊", rarity = "epico",
+		description = "Arpón, gancho, bomba… de hielo eterno. Pase premium", priceSeconds = 7200, slot = "tool",
+		material = "Glacier", color = { 165, 215, 245 }, color2 = { 90, 240, 255 }, exclusive = true, premium = true },
+	{ id = "rubi", shop = "cristales", name = "Bloques de rubí", icon = "♦️", rarity = "epico",
+		description = "Tus bloques, de rubí tallado. Pase premium", priceSeconds = 7200, slot = "skin",
+		material = "Foil", color = { 225, 30, 75 }, exclusive = true, premium = true },
+	{ id = "vacio", shop = "cristales", name = "Rastro del vacío", icon = "🕳️", rarity = "epico",
+		description = "La oscuridad se abre detrás de ti. Pase premium", priceSeconds = 7200, slot = "trail",
+		color = { 200, 60, 255 }, color2 = { 20, 0, 60 }, exclusive = true, premium = true },
+	{ id = "erupcion", shop = "cristales", name = "Objetos en erupción", icon = "🌋", rarity = "legendario",
+		description = "Arpón, gancho, bomba… de magma vivo. Pase premium", priceSeconds = 7200, slot = "tool",
+		material = "CrackedLava", color = { 255, 105, 40 }, color2 = { 255, 200, 60 },
+		exclusive = true, premium = true },
+	{ id = "abismo", shop = "cristales", name = "Bloques del abismo", icon = "🔮", rarity = "legendario",
+		description = "Tus bloques, de cristal oscuro. Pase premium", priceSeconds = 7200, slot = "skin",
+		material = "Glass", color = { 95, 25, 190 }, transparency = 0.12, exclusive = true, premium = true },
+	{ id = "real", shop = "cristales", name = "Rastro real", icon = "👑", rarity = "legendario",
+		description = "Un manto de oro detrás de ti. Pase premium", priceSeconds = 7200, slot = "trail",
+		color = { 255, 245, 190 }, color2 = { 255, 165, 20 }, exclusive = true, premium = true },
+	{ id = "imperial", shop = "cristales", name = "Objetos imperiales", icon = "⚜️", rarity = "legendario",
+		description = "Arpón, gancho, bomba… de oro y amatista. Pase premium", priceSeconds = 7200, slot = "tool",
+		material = "Foil", color = { 255, 200, 70 }, color2 = { 205, 80, 255 }, exclusive = true, premium = true },
+	{ id = "plasma", shop = "cristales", name = "Bloques de plasma", icon = "🟦", rarity = "legendario",
+		description = "Tus bloques, de energía pura. Pase premium", priceSeconds = 7200, slot = "skin",
+		material = "Neon", color = { 40, 235, 215 }, exclusive = true, premium = true },
 }
 Shop.ITEMS = ITEMS
 
@@ -114,7 +146,7 @@ function Shop.list(shop: string): { Item }
 end
 
 function Shop.newState(): State
-	return { owned = {}, skin = nil, trail = nil, potions = {} }
+	return { owned = {}, skin = nil, trail = nil, tool = nil, potions = {} }
 end
 
 -- Oferta del día: el objeto rebajado hoy (cambia cada día UTC y es el mismo para todos).
@@ -150,7 +182,7 @@ function Shop.sanitize(raw: any, now: number): (State, boolean)
 			end
 		end
 	end
-	for _, slot in { "skin", "trail" } do
+	for _, slot in SLOTS do
 		local id = raw[slot]
 		local item = Shop.item(id)
 		if item and item.slot == slot and state.owned[id] then
@@ -179,6 +211,7 @@ local function copy(state: State): State
 		owned = table.clone(state.owned),
 		skin = state.skin,
 		trail = state.trail,
+		tool = state.tool,
 		potions = table.clone(state.potions),
 	}
 end
@@ -187,7 +220,7 @@ end
 function Shop.buy(state: State, id: string, now: number): (State?, string?)
 	local item = Shop.item(id)
 	if item and item.exclusive then
-		return nil, "pase"
+		return nil, if item.premium then "premium" else "pase"
 	end
 	return Shop.grant(state, id, now)
 end
@@ -220,7 +253,7 @@ end
 function Shop.equip(state: State, id: string?, slot: string?): (State?, string?)
 	local nextState = copy(state)
 	if id == nil then
-		if slot ~= "skin" and slot ~= "trail" then
+		if slot == nil or table.find(SLOTS, slot) == nil then
 			return nil, "objeto"
 		end
 		(nextState :: any)[slot] = nil

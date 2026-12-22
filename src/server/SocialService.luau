@@ -58,7 +58,7 @@ local function snapshot(player: Player): Social.Snapshot?
 	if type(pets) == "table" and type(pets.owned) == "table" then
 		for _, pet in pets.owned do
 			local kind = Pets.kind(pet.kind)
-			if kind then
+			if kind and kind.egg ~= "premium" then -- los logros no se compran
 				bestTier = math.max(bestTier, Pets.rarityTier(kind))
 			end
 		end
@@ -118,7 +118,8 @@ local function applyTitle(player: Player)
 	end
 	local state = stateOf(player)
 	local achievement = state and state.title and Social.achievement(state.title)
-	if achievement == nil then
+	local premium = player:GetAttribute("PremiumPass") == true
+	if achievement == nil and not premium then
 		return
 	end
 	local tag = Instance.new("BillboardGui")
@@ -132,8 +133,12 @@ local function applyTitle(player: Player)
 	label.BackgroundTransparency = 1
 	label.TextScaled = true
 	label.FontFace = Font.new("rbxasset://fonts/families/FredokaOne.json")
-	label.Text = `{achievement.icon} {achievement.title}`
-	label.TextColor3 = RARITY_COLORS[achievement.rarity] or Color3.new(1, 1, 1)
+	local text = if achievement then `{achievement.icon} {achievement.title}` else "Premium"
+	label.Text = if premium then `👑 {text}` else text
+	label.TextColor3 = if premium
+		then Color3.fromRGB(255, 210, 70)
+		elseif achievement then RARITY_COLORS[achievement.rarity] or Color3.new(1, 1, 1)
+		else Color3.new(1, 1, 1)
 	local stroke = Instance.new("UIStroke")
 	stroke.Thickness = 2
 	stroke.Color = Color3.fromRGB(10, 6, 18)
@@ -456,6 +461,9 @@ function SocialService.load(player: Player)
 		watch(player.Character)
 	end
 	player.CharacterAdded:Connect(watch)
+	player:GetAttributeChangedSignal("PremiumPass"):Connect(function()
+		applyTitle(player)
+	end)
 	checkAchievements(player)
 	task.spawn(claimSeason, player)
 end

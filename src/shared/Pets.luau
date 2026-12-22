@@ -10,7 +10,7 @@ local Pets = {}
 export type Kind = {
 	id: string,
 	name: string,
-	egg: string, -- huevo del que sale ("pase": no sale de ninguno, se gana en el pase de temporada)
+	egg: string, -- huevo del que sale ("pase" y "premium": de ninguno, se ganan en el pase)
 	rarity: string,
 	weight: number, -- peso en el sorteo del huevo (se convierte en % con Pets.odds)
 	bonus: number, -- +X de ingresos cuando está equipada (0.25 = +25 %)
@@ -87,6 +87,10 @@ Pets.KINDS = {
 	-- Pase de temporada (gratis): no salen de ningún huevo
 	{ id = "zorro_estelar", name = "Zorro Estelar", egg = "pase", rarity = "Épica", weight = 1, bonus = 0.60 },
 	{ id = "fenix_caos", name = "Fénix del Caos", egg = "pase", rarity = "Legendaria", weight = 1, bonus = 1.60 },
+	-- Fila premium del pase: tampoco salen de huevos
+	{ id = "lince_magma", name = "Lince de Magma", egg = "premium", rarity = "Épica", weight = 1, bonus = 0.90 },
+	{ id = "leviatan", name = "Leviatán Abisal", egg = "premium", rarity = "Legendaria", weight = 1, bonus = 1.70 },
+	{ id = "emperador", name = "Dragón Emperador", egg = "premium", rarity = "Mítica", weight = 1, bonus = 2.20 },
 } :: { Kind }
 
 local byId: { [string]: Kind } = {}
@@ -213,6 +217,15 @@ function Pets.multiplier(state: State): number
 		end
 	end
 	return total
+end
+
+function Pets.owns(state: State, kindId: string): boolean
+	for _, pet in state.owned do
+		if pet.kind == kindId then
+			return true
+		end
+	end
+	return false
 end
 
 -- Entrega una mascota concreta. Si hay hueco, la equipa sola.

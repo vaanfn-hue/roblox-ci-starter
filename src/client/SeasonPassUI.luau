@@ -1,20 +1,24 @@
 --!strict
--- SeasonPassUI: el pase de temporada gratis.
+-- SeasonPassUI: el pase de temporada, con su fila gratis y su fila premium (pase de juego de Robux).
 --   · Botón 🎟️ en el marcador, con los premios que tienes por cobrar.
 --   · Panel con tu nivel, la barra de experiencia y el camino de 30 premios (se desliza de lado).
+--   · Debajo, los premios premium: se ven siempre y se cobran si tienes el pase premium.
 -- Lo decide todo el servidor (SeasonPassService): llega en el atributo "SeasonPass" y se pide cobrar
 -- con el remoto del mismo nombre.
 
 local HttpService = game:GetService("HttpService")
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Monetization = require(ReplicatedStorage.Shared.Monetization)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local SeasonPass = require(ReplicatedStorage.Shared.SeasonPass)
 local Shop = require(ReplicatedStorage.Shared.Shop)
 local CoinShopUI = require(script.Parent.CoinShopUI)
 local Effects = require(script.Parent.Effects)
 local PetModels = require(script.Parent.PetModels)
+local RobuxShopUI = require(script.Parent.RobuxShopUI)
 local Sfx = require(script.Parent.Sfx)
 local Theme = require(script.Parent.Theme)
 
@@ -23,7 +27,7 @@ local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("SeasonPas
 
 local SeasonPassUI = {}
 
-local CARD = Vector2.new(132, 214)
+local CARD = Vector2.new(132, 178)
 local GAP = 10
 local MIN_XP_POPUP = 10 -- los goteos (Núcleo, orbes) no sacan número flotante
 local REASONS: { [string]: string } = {
@@ -42,24 +46,25 @@ local function detailOf(reward: SeasonPass.Reward): string
 		return `+{math.floor(kind.bonus * 100)} % de ingresos`
 	end
 	local item = Shop.item(reward.id) :: Shop.Item
-	return if item.exclusive then "Exclusivo del pase" else "10 min"
+	if item.effect then
+		return "10 min"
+	end
+	return if item.slot == "tool" then "Skin de objetos" else "Exclusivo del pase"
 end
 
 -- Mascotas y cosméticos en 3D; monedas, con su icono.
-local function preview(parent: Instance, reward: SeasonPass.Reward)
+local function preview(parent: Instance, reward: SeasonPass.Reward, center: UDim2)
 	local place = {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 30),
-		Size = UDim2.fromOffset(92, 92),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = center,
+		Size = UDim2.fromOffset(88, 88),
 		ZIndex = 11,
 	}
 	if reward.kind == "coins" then
-		place.Position = UDim2.new(0.5, 0, 0, 42)
-		Theme.icon(parent, Theme.icons.coin, 68, place)
+		Theme.icon(parent, Theme.icons.coin, 60, place)
 		return
 	elseif reward.kind == "item" then
-		place.Position = UDim2.new(0.5, 0, 0, 14)
-		place.Size = UDim2.fromOffset(122, 122)
+		place.Size = UDim2.fromOffset(112, 112)
 		CoinShopUI.viewport(parent, Shop.item(reward.id) :: Shop.Item, place)
 		return
 	end
@@ -87,53 +92,66 @@ local function preview(parent: Instance, reward: SeasonPass.Reward)
 	model.Parent = frame
 end
 
-local function makeCard(parent: Instance, level: number, reward: SeasonPass.Reward): Card
+-- Tarjeta de un premio. Las premium ocupan desde el premio anterior hasta su nivel (`span` niveles).
+local function makeCard(
+	parent: Instance,
+	level: number,
+	reward: SeasonPass.Reward,
+	span: number,
+	premium: boolean
+): Card
 	local accent = if reward.special then Theme.colors.gold else Theme.colors.purple
+	local step = CARD.X + GAP
+	local wide = span > 1
 	local frame = Theme.new("TextButton", {
-		Name = `Level{level}`,
-		LayoutOrder = level,
-		Size = UDim2.fromOffset(CARD.X, CARD.Y),
+		Name = if premium then `Premium{level}` else `Level{level}`,
+		Position = UDim2.fromOffset((level - span) * step, if premium then CARD.Y + GAP else 0),
+		Size = UDim2.fromOffset(span * step - GAP, CARD.Y),
 		AutoButtonColor = false,
 		Text = "",
 		BackgroundColor3 = Theme.colors.card,
 		ZIndex = 10,
 	}, parent)
 	Theme.corner(frame, 12)
-	Theme.gradient(frame, accent:Lerp(Color3.new(1, 1, 1), 0.5), Color3.fromRGB(150, 140, 180))
+	if premium then
+		Theme.gradient(frame, Color3.fromRGB(255, 205, 120), Color3.fromRGB(150, 70, 190), 20)
+	else
+		Theme.gradient(frame, accent:Lerp(Color3.new(1, 1, 1), 0.5), Color3.fromRGB(150, 140, 180))
+	end
 	local stroke = Theme.stroke(frame, accent, 2, 0.2)
+	-- Las anchas llevan el dibujo a la izquierda y el texto a la derecha; las demás, uno encima del otro.
+	local left = if wide then 136 else 6
 	local number = Theme.title(frame, {
-		Position = UDim2.fromOffset(0, 4),
-		Size = UDim2.new(1, 0, 0, 24),
-		Text = `Nivel {level}`,
+		Position = UDim2.fromOffset(left, if wide then 12 else 2),
+		Size = UDim2.new(1, -left - 6, 0, 22),
+		Text = if premium then `👑 Nivel {level}` else `Nivel {level}`,
 		ZIndex = 11,
-	}, 18)
-	preview(frame, reward)
+	}, 17)
+	preview(frame, reward, if wide then UDim2.new(0, 70, 0.5, 0) else UDim2.new(0.5, 0, 0, 62))
 	Theme.label(frame, {
 		Name = "Reward",
-		Position = UDim2.fromOffset(6, 124),
-		Size = UDim2.new(1, -12, 0, 22),
+		Position = UDim2.fromOffset(left, if wide then 44 else 104),
+		Size = UDim2.new(1, -left - 6, 0, if wide then 26 else 20),
 		Text = reward.name,
 		TextColor3 = if reward.special then Theme.colors.yellow else Theme.colors.text,
 		ZIndex = 11,
-	}, 16)
+	}, if wide then 19 else 15)
 	Theme.label(frame, {
 		Name = "Detail",
-		Position = UDim2.fromOffset(6, 146),
-		Size = UDim2.new(1, -12, 0, 28),
+		Position = UDim2.fromOffset(left, if wide then 72 else 123),
+		Size = UDim2.new(1, -left - 6, 0, 18),
 		Text = detailOf(reward),
-		TextColor3 = Theme.colors.muted,
-		TextWrapped = true,
+		TextColor3 = if premium then Theme.colors.text else Theme.colors.muted,
 		ZIndex = 11,
 	}, 13)
 	local state = Theme.label(frame, {
 		Name = "State",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -7),
-		Size = UDim2.new(1, -16, 0, 28),
+		Position = UDim2.new(0, left, 1, if wide then -46 else -33),
+		Size = UDim2.new(1, -left - (if wide then 14 else 6), 0, 26),
 		BackgroundTransparency = 0,
 		BackgroundColor3 = Theme.colors.dark,
 		ZIndex = 11,
-	}, 16)
+	}, 15)
 	Theme.corner(state, 999)
 	return { frame = frame, state = state, stroke = stroke, level = number }
 end
@@ -175,7 +193,7 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 		Name = "SeasonPassPanel",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(900, 440),
+		Size = UDim2.fromOffset(900, 566),
 		Visible = false,
 		ZIndex = 8,
 	})
@@ -186,13 +204,13 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 	Theme.badge(panel, "🎟️", Theme.colors.gold, 44, { ZIndex = 9 })
 	local title = Theme.title(panel, {
 		Position = UDim2.fromOffset(56, 0),
-		Size = UDim2.new(1, -350, 0, 28),
+		Size = UDim2.new(1, -560, 0, 28),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 9,
 	}, 26)
 	local subtitle = Theme.label(panel, {
 		Position = UDim2.fromOffset(56, 28),
-		Size = UDim2.new(1, -350, 0, 20),
+		Size = UDim2.new(1, -560, 0, 20),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Theme.colors.muted,
 		ZIndex = 9,
@@ -201,8 +219,16 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 		Name = "ClaimAll",
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -54, 0, 0),
-		Size = UDim2.fromOffset(210, 44),
+		Size = UDim2.fromOffset(190, 44),
 		Text = "Cobrar todo",
+		ZIndex = 9,
+	})
+	local buyPremium = Theme.button(panel, Theme.colors.gold, {
+		Name = "BuyPremium",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -254, 0, 0),
+		Size = UDim2.fromOffset(230, 44),
+		Text = "👑 Premium",
 		ZIndex = 9,
 	})
 	local close = Theme.button(panel, Theme.colors.red, {
@@ -243,7 +269,7 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 	local list = Theme.new("ScrollingFrame", {
 		Name = "Track",
 		Position = UDim2.fromOffset(0, 106),
-		Size = UDim2.new(1, 0, 0, CARD.Y + 26),
+		Size = UDim2.new(1, 0, 0, CARD.Y * 2 + GAP + 20),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ScrollBarThickness = 8,
@@ -252,11 +278,6 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 		ScrollingDirection = Enum.ScrollingDirection.X,
 		ZIndex = 9,
 	}, panel) :: ScrollingFrame
-	Theme.new("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		Padding = UDim.new(0, GAP),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-	}, list)
 	Theme.new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4) }, list)
 
 	local xp = SeasonPass.XP
@@ -272,15 +293,19 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 	}, 16)
 
 	local cards: { Card } = {}
+	local premiumCards: { [number]: Card } = {}
+	local premiumPass = Monetization.pass("premium") :: Monetization.Pass
+	local premiumOnSale = premiumPass.id > 0
+	local premiumPrice: number? = nil
 	local busy = false
 
-	local function ask(what: any, from: GuiObject)
+	local function ask(what: any, from: GuiObject, row: string?)
 		if busy then
 			return
 		end
 		busy = true
 		local ok, result = pcall(function()
-			return remote:InvokeServer(what)
+			return remote:InvokeServer(what, row)
 		end)
 		busy = false
 		if not ok or type(result) ~= "table" then
@@ -294,17 +319,20 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 		end
 		Sfx.play("buy")
 		local best: SeasonPass.Reward? = nil
-		for _, level in result.levels do
-			local reward = SeasonPass.REWARDS[level]
-			Theme.pop(cards[level].frame, 0.12)
-			if reward.special then
-				best = reward
+		local function celebrate(levels: { number }, rewards: { [number]: any }, shown: { [number]: Card })
+			for _, level in levels do
+				Theme.pop(shown[level].frame, 0.12)
+				if rewards[level].special then
+					best = rewards[level]
+				end
 			end
 		end
+		celebrate(result.levels, SeasonPass.REWARDS, cards)
+		celebrate(result.premium, SeasonPass.PREMIUM, premiumCards)
 		Effects.burstUI(Effects.centerOf(from), Theme.colors.gold, 22)
 		if best then
 			Sfx.play("legendary")
-			local hint = if best.kind == "pet" then "Póntela en el panel de mascotas" else "Ya lo llevas puesto"
+			local hint = if best.kind == "pet" then "Mírala en el panel de mascotas" else "Ya lo llevas puesto"
 			Effects.bigText(`¡{best.name}!`, Theme.colors.gold, hint)
 		end
 		if result.reason then
@@ -314,12 +342,43 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 	end
 
 	for level, reward in SeasonPass.REWARDS do
-		local card = makeCard(list, level, reward)
+		local card = makeCard(list, level, reward, 1, false)
 		cards[level] = card
 		card.frame.Activated:Connect(function()
 			ask(level, card.frame)
 		end)
 	end
+
+	-- Fila premium. Sin id en Monetization se enseña igual, pero todavía no se puede comprar.
+	local function offerPremium(from: GuiObject)
+		if premiumOnSale then
+			Sfx.play("click")
+			MarketplaceService:PromptGamePassPurchase(player, premiumPass.id)
+		else
+			Effects.floatText(Effects.centerOf(from), "¡Muy pronto!", Theme.colors.yellow)
+		end
+	end
+	local previous = 0
+	for level = 1, SeasonPass.LEVELS do
+		local reward = SeasonPass.PREMIUM[level]
+		if reward then
+			local card = makeCard(list, level, reward, level - previous, true)
+			premiumCards[level] = card
+			previous = level
+			card.frame.Activated:Connect(function()
+				if player:GetAttribute("PremiumPass") == true then
+					ask(level, card.frame, "premium")
+				else
+					offerPremium(card.frame)
+				end
+			end)
+		end
+	end
+	buyPremium.Activated:Connect(function()
+		if player:GetAttribute("PremiumPass") ~= true then
+			offerPremium(buyPremium)
+		end
+	end)
 
 	local lastXp: number? = nil
 	local lastSeason = 0
@@ -331,10 +390,10 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 			return
 		end
 		local level = SeasonPass.levelOf(state.xp)
-		local ready = #SeasonPass.unclaimed(state)
+		local ready = #SeasonPass.unclaimed(state) + #SeasonPass.unclaimed(state, true)
 		local left = SeasonPass.secondsLeft(os.time())
 		local days, hours = left // 86400, left % 86400 // 3600
-		title.Text = `Pase de temporada {state.season} · GRATIS`
+		title.Text = `Pase · Temporada {state.season}`
 		subtitle.Text = `Acaba en {if days > 0 then `{days} días y {hours} h` else `{hours} h`}`
 		levelText.Text = `Nivel {level}`
 		if level >= SeasonPass.LEVELS then
@@ -358,6 +417,23 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 			card.stroke.Thickness = if reached and not claimed then 4 else 2
 			card.level.TextColor3 = if reached then Theme.colors.yellow else Theme.colors.muted
 		end
+		for index, card in premiumCards do
+			local canClaim = state.premium and index <= level and not state.premiumClaimed[index]
+			card.state.Text = if state.premiumClaimed[index]
+				then "✓ Cobrado"
+				elseif canClaim then "¡COBRAR!"
+				elseif state.premium then "🔒"
+				else "🔒 Premium"
+			card.state.BackgroundColor3 = if canClaim then Theme.colors.green else Theme.colors.dark
+			card.stroke.Thickness = if canClaim then 4 else 2
+		end
+		if state.premium then
+			buyPremium.Text = "👑 Premium activo"
+		elseif not premiumOnSale then
+			buyPremium.Text = "👑 Premium · pronto"
+		else
+			buyPremium.Text = if premiumPrice then `👑 Premium · R$ {premiumPrice}` else "👑 Comprar premium"
+		end
 		if lastXp and lastSeason == state.season and state.xp - lastXp >= MIN_XP_POPUP then
 			Theme.pop(open, 0.2)
 			local at = Effects.centerOf(open) + Vector2.new(0, 44)
@@ -372,7 +448,9 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 		local state = readState()
 		if panel.Visible and state then
 			-- Empieza por el primer premio sin cobrar (o el siguiente nivel).
-			local target = SeasonPass.unclaimed(state)[1] or SeasonPass.levelOf(state.xp) + 1
+			local target = SeasonPass.unclaimed(state)[1]
+				or SeasonPass.unclaimed(state, true)[1]
+				or SeasonPass.levelOf(state.xp) + 1
 			list.CanvasPosition = Vector2.new(math.max(0, (target - 3) * (CARD.X + GAP)), 0)
 			refresh()
 		end
@@ -384,6 +462,13 @@ function SeasonPassUI.start(gui: ScreenGui, hud: Frame)
 		ask("all", claimAll)
 	end)
 	player:GetAttributeChangedSignal("SeasonPass"):Connect(refresh)
+	player:GetAttributeChangedSignal("PremiumPass"):Connect(refresh)
+	if premiumOnSale then
+		task.spawn(function()
+			premiumPrice = RobuxShopUI.priceOf(premiumPass.id, Enum.InfoType.GamePass)
+			refresh()
+		end)
+	end
 	refresh()
 end
 

@@ -1,10 +1,11 @@
 --!strict
 -- Monetization: el catálogo de compras con Robux y sus reglas (lógica pura, con tests).
---   · Pases de juego (se compran una vez): Monedas x2 y Bloques dorados (estético).
+--   · Pases de juego (se compran una vez): Monedas x2, Bloques dorados (estético) y Pase
+--     premium (la fila premium del pase de temporada, en todas las temporadas).
 --   · Productos (se compran las veces que se quiera): bolsas de monedas que valen minutos de ingresos,
 --     así sirven igual al principio que al final del juego.
--- Nada es aleatorio a cambio de Robux: así no hacen falta las comprobaciones de PolicyService ni
--- mostrar probabilidades (normas de Roblox para objetos aleatorios de pago).
+-- Los pases dan cosas concretas, nada al azar. OJO con las bolsas de monedas: sirven para abrir huevos, y
+-- Roblox lo cuenta como objeto aleatorio de pago. Antes de ponerles id, ver README ("Monetización").
 --
 -- Los ids salen de Creator Hub (Monetización). Con id = 0 el artículo no se enseña ni se vende:
 -- el juego funciona igual sin crearlos.
@@ -44,6 +45,13 @@ Monetization.PASSES = {
 		name = "Bloques dorados",
 		description = "En Torres del Caos tus bloques son dorados y brillan. Solo estético",
 		icon = "✨",
+	},
+	{
+		key = "premium",
+		id = 0,
+		name = "Pase premium",
+		description = "Abre la fila premium del pase en todas las temporadas: 3 mascotas y 8 skins exclusivas",
+		icon = "👑",
 	},
 } :: { Pass }
 

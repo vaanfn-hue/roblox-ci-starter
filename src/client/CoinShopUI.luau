@@ -15,6 +15,7 @@ local RunService = game:GetService("RunService")
 local Format = require(ReplicatedStorage.Shared.Format)
 local Shop = require(ReplicatedStorage.Shared.Shop)
 local Effects = require(script.Parent.Effects)
+local ItemModels = require(script.Parent.ItemModels)
 local Sfx = require(script.Parent.Sfx)
 local Theme = require(script.Parent.Theme)
 
@@ -40,6 +41,7 @@ local REASONS: { [string]: string } = {
 	lleno = "Ya tienes el máximo de tiempo (60 min)",
 	tienes = "Ya lo tienes",
 	pase = "Se gana en el pase de temporada 🎟️",
+	premium = "Se gana en la fila premium del pase 👑",
 	rapido = "Espera un momento",
 }
 
@@ -83,6 +85,14 @@ end
 
 -- Modelo del objeto, centrado en el origen y de unos 4 studs.
 local function previewModel(item: Shop.Item): Model
+	if item.slot == "tool" then
+		-- Skin de objetos: el arpón, que es donde más se nota.
+		local harpoon = ItemModels.build("arpon", item.id)
+		harpoon:ScaleTo(1.35)
+		harpoon:PivotTo(ItemModels.pose("arpon"))
+		harpoon.WorldPivot = CFrame.new()
+		return harpoon
+	end
 	local model = Instance.new("Model")
 	local color = rgb(item.color, Theme.colors.purple)
 	if item.effect then
@@ -489,9 +499,9 @@ function CoinShopUI.start(gui: ScreenGui): (tab: string) -> ()
 				card.price.TextColor3 = Theme.colors.blue
 				setBadge(card, "TIENES", Theme.colors.blue)
 			elseif item.exclusive then
-				card.price.Text = "🎟️ Pase gratis"
+				card.price.Text = if item.premium then "👑 Pase premium" else "🎟️ Pase gratis"
 				card.price.TextColor3 = Theme.colors.yellow
-				setBadge(card, "🎟️ PASE", Theme.colors.orange)
+				setBadge(card, if item.premium then "👑 PREMIUM" else "🎟️ PASE", Theme.colors.orange)
 			else
 				card.price.Text = `💰 {Format.number(data.price)}`
 				card.price.TextColor3 = if balance >= data.price then Theme.colors.yellow else Theme.colors.red
@@ -535,8 +545,10 @@ function CoinShopUI.start(gui: ScreenGui): (tab: string) -> ()
 			detailStatus.Text = "Ya es tuyo"
 			detailStatus.TextColor3 = Theme.colors.blue
 		elseif item.exclusive then
-			buy.Text = "🎟️ Se gana jugando"
-			detailStatus.Text = "Premio del pase de temporada gratis"
+			buy.Text = if item.premium then "👑 Pase premium" else "🎟️ Se gana jugando"
+			detailStatus.Text = if item.premium
+				then "Premio de la fila premium del pase"
+				else "Premio del pase de temporada gratis"
 			detailStatus.TextColor3 = Theme.colors.yellow
 			Theme.setAccent(buy, Theme.colors.disabled)
 			return
@@ -544,6 +556,7 @@ function CoinShopUI.start(gui: ScreenGui): (tab: string) -> ()
 			buy.Text = `Comprar · 💰 {Format.number(data.price)}`
 			detailStatus.Text = if item.slot == "skin"
 				then "Se ve en tus bloques de la ronda"
+				elseif item.slot == "tool" then "Cambia todos tus objetos de la torre"
 				else "Te sigue a todas partes"
 			detailStatus.TextColor3 = Theme.colors.muted
 		end
@@ -630,7 +643,8 @@ function CoinShopUI.start(gui: ScreenGui): (tab: string) -> ()
 		else
 			if item.exclusive then
 				Sfx.play("error")
-				Effects.floatText(Effects.centerOf(buy), REASONS.pase, Theme.colors.yellow)
+				local why = if item.premium then REASONS.premium else REASONS.pase
+				Effects.floatText(Effects.centerOf(buy), why, Theme.colors.yellow)
 				return
 			end
 			if coins() < data.price then

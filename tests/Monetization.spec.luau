@@ -54,6 +54,7 @@ describe("Monetization", function()
 		expect(Monetization.incomeMultiplier({ dorados = true })).toBe(1)
 		expect(Monetization.incomeMultiplier({ x2 = true })).toBe(Monetization.X2_MULTIPLIER)
 		expect(Monetization.pass("x2") ~= nil and Monetization.pass("dorados") ~= nil).toBe(true)
+		expect(Monetization.pass("premium") ~= nil).toBe(true)
 	end)
 
 	it("un recibo ya entregado no se vuelve a dar", function()

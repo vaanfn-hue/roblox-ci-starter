@@ -29,6 +29,7 @@ local function priceOf(id: number, infoType: Enum.InfoType): number?
 	end
 	return nil
 end
+RobuxShopUI.priceOf = priceOf -- también lo usa el pase de temporada
 
 -- Devuelve una función que abre el panel (la usan los puestos del mercado), o nil si no hay nada a la venta.
 function RobuxShopUI.start(gui: ScreenGui, hud: Frame): (() -> ())?
@@ -174,6 +175,7 @@ function RobuxShopUI.start(gui: ScreenGui, hud: Frame): (() -> ())?
 		local owned = {
 			x2 = type(multiplier) == "number" and multiplier > 1,
 			dorados = player:GetAttribute("GoldBlocks") == true,
+			premium = player:GetAttribute("PremiumPass") == true,
 		}
 		for key, button in passButtons do
 			if owned[key] then
@@ -184,6 +186,7 @@ function RobuxShopUI.start(gui: ScreenGui, hud: Frame): (() -> ())?
 	end
 	player:GetAttributeChangedSignal("PassMultiplier"):Connect(refreshOwned)
 	player:GetAttributeChangedSignal("GoldBlocks"):Connect(refreshOwned)
+	player:GetAttributeChangedSignal("PremiumPass"):Connect(refreshOwned)
 	task.delay(3, refreshOwned) -- después de que lleguen los precios
 
 	local function setOpen(value: boolean)

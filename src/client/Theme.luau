@@ -75,6 +75,9 @@ Theme.petIcon = {
 	quimera = "👑",
 	zorro_estelar = "🌠",
 	fenix_caos = "🔥",
+	lince_magma = "🐯",
+	leviatan = "🐋",
+	emperador = "👑",
 }
 
 -- Icono de cada huevo.

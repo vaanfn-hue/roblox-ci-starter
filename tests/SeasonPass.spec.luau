@@ -50,6 +50,7 @@ describe("SeasonPass: premios", function()
 				local item = Shop.item(reward.id) :: Shop.Item
 				expect(item ~= nil).toBe(true)
 				expect(item.exclusive == true).toBe(reward.special == true)
+				expect(item.premium).toBeNil()
 			elseif reward.kind == "pet" then
 				local kind = Pets.kind(reward.id :: string) :: Pets.Kind
 				expect(kind ~= nil).toBe(true)
@@ -94,6 +95,43 @@ describe("SeasonPass: datos guardados", function()
 		expect(fresh.season).toBe(2)
 		expect(fresh.xp).toBe(0)
 		expect(pending).toEqual({ 1, 3 })
+	end)
+
+	it("premium: se cobra con el pase, tarde también, y se conserva entre temporadas", function()
+		local state = SeasonPass.newState(1)
+		SeasonPass.add(state, "win", 10) -- nivel 3
+		expect(#SeasonPass.unclaimed(state, true)).toBe(0)
+		expect(SeasonPass.claim(state, 1, true)).toBeNil()
+		state.premium = true
+		expect(SeasonPass.unclaimed(state, true)).toEqual({ 1, 3 })
+		expect(SeasonPass.claim(state, 1, true)).toBe(SeasonPass.PREMIUM[1])
+		expect(SeasonPass.claim(state, 1, true)).toBeNil()
+		expect(SeasonPass.claim(state, 2, true)).toBeNil() -- ese nivel no tiene premio premium
+		expect(SeasonPass.claim(state, 6, true)).toBeNil() -- sin alcanzar
+		expect(state.claimed[1]).toBe(false) -- la fila gratis va aparte
+		local same = SeasonPass.sanitize(state, 1)
+		expect(same.premium).toBe(true)
+		expect(same.premiumClaimed[1]).toBe(true)
+		local fresh, _, pending = SeasonPass.sanitize(state, 2)
+		expect(pending).toEqual({ 3 })
+		expect(fresh.premium).toBe(true)
+		expect(fresh.premiumClaimed[1]).toBe(false)
+	end)
+
+	it("premium: solo mascotas y skins exclusivas, sin nada al azar ni monedas", function()
+		local count = 0
+		for level, reward in SeasonPass.PREMIUM do
+			count += 1
+			expect(level >= 1 and level <= SeasonPass.LEVELS).toBe(true)
+			if reward.kind == "pet" then
+				expect((Pets.kind(reward.id :: string) :: Pets.Kind).egg).toBe("premium")
+			else
+				expect(reward.kind).toBe("item")
+				local item = Shop.item(reward.id) :: Shop.Item
+				expect(item.premium == true and item.exclusive == true and item.slot ~= nil).toBe(true)
+			end
+		end
+		expect(count).toBe(11)
 	end)
 
 	it("los datos rotos no dan nada", function()

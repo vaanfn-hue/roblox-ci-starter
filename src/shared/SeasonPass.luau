@@ -1,8 +1,11 @@
 --!strict
--- SeasonPass: pase de temporada GRATIS (lógica pura, con tests).
+-- SeasonPass: pase de temporada (lógica pura, con tests). La fila normal es gratis; la premium, con el
+-- pase de juego "Pase premium" (Robux), que vale para todas las temporadas.
 --   · Cada temporada dura SEASON_DAYS días y es la misma para todos (sale de la fecha UTC).
 --   · Se gana experiencia jugando (XP): rondas, victorias, eliminaciones, Núcleo, orbes y misiones.
 --   · Hay LEVELS niveles, cada uno con un premio que se cobra UNA vez.
+--   · La fila premium (PREMIUM) son solo mascotas y skins, nada al azar ni ventajas en la torre. Los niveles
+--     son los mismos: si lo compras tarde, cobras de golpe lo que ya habías alcanzado.
 --   · Al cambiar de temporada se empieza de cero; lo alcanzado y sin cobrar se devuelve en `pending`
 --     para que el servidor lo pague (nadie pierde un premio que ya se había ganado).
 -- El estado (State) vive en progress.seasonPass; lo aplica SeasonPassService.
@@ -22,6 +25,8 @@ export type State = {
 	season: number,
 	xp: number,
 	claimed: { boolean }, -- una casilla por nivel
+	premium: boolean, -- tiene el pase premium (no se pierde al cambiar de temporada)
+	premiumClaimed: { boolean },
 }
 
 SeasonPass.LEVELS = 30
@@ -87,6 +92,21 @@ SeasonPass.REWARDS = {
 	pet("fenix_caos", "🔥", "Fénix del Caos"),
 } :: { Reward }
 
+-- Fila premium: nivel → premio. Uno al comprarlo (nivel 1) y luego uno cada 3 niveles.
+SeasonPass.PREMIUM = {
+	[1] = pet("lince_magma", "🐯", "Lince de Magma"),
+	[3] = item("glaciar", "🧊", "Objetos glaciares", true),
+	[6] = item("rubi", "♦️", "Bloques de rubí", true),
+	[9] = item("vacio", "🕳️", "Rastro del vacío", true),
+	[12] = item("erupcion", "🌋", "Objetos en erupción", true),
+	[15] = pet("leviatan", "🐋", "Leviatán Abisal"),
+	[18] = item("abismo", "🔮", "Bloques del abismo", true),
+	[21] = item("real", "👑", "Rastro real", true),
+	[24] = item("imperial", "⚜️", "Objetos imperiales", true),
+	[27] = item("plasma", "🟦", "Bloques de plasma", true),
+	[30] = pet("emperador", "👑", "Dragón Emperador"),
+} :: { [number]: Reward }
+
 -- Temporada en curso (1, 2, 3…).
 function SeasonPass.seasonOf(now: number): number
 	local day = math.floor(now / 86400)
@@ -120,14 +140,28 @@ function SeasonPass.levelOf(xp: number): number
 end
 
 function SeasonPass.newState(season: number): State
-	return { season = season, xp = 0, claimed = table.create(SeasonPass.LEVELS, false) }
+	return {
+		season = season,
+		xp = 0,
+		claimed = table.create(SeasonPass.LEVELS, false),
+		premium = false,
+		premiumClaimed = table.create(SeasonPass.LEVELS, false),
+	}
 end
 
--- Niveles alcanzados cuyo premio sigue sin cobrar, de menor a mayor.
-function SeasonPass.unclaimed(state: State): { number }
+-- Niveles alcanzados cuyo premio sigue sin cobrar, de menor a mayor. `premium`: los de la fila premium
+-- (ninguno si no tiene el pase).
+function SeasonPass.unclaimed(state: State, premium: boolean?): { number }
 	local list = {}
+	if premium and not state.premium then
+		return list
+	end
 	for level = 1, SeasonPass.levelOf(state.xp) do
-		if not state.claimed[level] then
+		if premium then
+			if SeasonPass.PREMIUM[level] and not state.premiumClaimed[level] then
+				table.insert(list, level)
+			end
+		elseif not state.claimed[level] then
 			table.insert(list, level)
 		end
 	end
@@ -135,12 +169,13 @@ function SeasonPass.unclaimed(state: State): { number }
 end
 
 -- Convierte lo guardado en un estado válido para `season`. Si era de una temporada anterior, empieza
--- de cero y devuelve los niveles que quedaron sin cobrar. Nunca lanza errores.
-function SeasonPass.sanitize(raw: any, season: number): (State, { number })
+-- de cero y devuelve los niveles que quedaron sin cobrar (los normales y los premium). Nunca lanza errores.
+function SeasonPass.sanitize(raw: any, season: number): (State, { number }, { number })
 	local state = SeasonPass.newState(season)
 	if type(raw) ~= "table" or type(raw.season) ~= "number" or raw.season > season then
-		return state, {}
+		return state, {}, {}
 	end
+	state.premium = raw.premium == true
 	local xp = raw.xp
 	if type(xp) == "number" and xp == xp and xp > 0 then
 		state.xp = math.min(xp, SeasonPass.MAX_XP)
@@ -150,10 +185,17 @@ function SeasonPass.sanitize(raw: any, season: number): (State, { number })
 			state.claimed[level] = raw.claimed[level] == true
 		end
 	end
-	if raw.season ~= season then
-		return SeasonPass.newState(season), SeasonPass.unclaimed(state)
+	if type(raw.premiumClaimed) == "table" then
+		for level = 1, SeasonPass.levelOf(state.xp) do
+			state.premiumClaimed[level] = raw.premiumClaimed[level] == true
+		end
 	end
-	return state, {}
+	if raw.season ~= season then
+		local fresh = SeasonPass.newState(season)
+		fresh.premium = state.premium
+		return fresh, SeasonPass.unclaimed(state), SeasonPass.unclaimed(state, true)
+	end
+	return state, {}, {}
 end
 
 -- Suma la experiencia de `amount` unidades de algo. Devuelve cuántos niveles ha subido.
@@ -168,15 +210,20 @@ function SeasonPass.add(state: State, kind: string, amount: number): number
 end
 
 -- Apunta el premio de un nivel como cobrado. nil si no existe, no se ha alcanzado o ya se cobró.
-function SeasonPass.claim(state: State, level: any): Reward?
+function SeasonPass.claim(state: State, level: any, premium: boolean?): Reward?
 	if type(level) ~= "number" or level % 1 ~= 0 or level < 1 or level > SeasonPass.levelOf(state.xp) then
 		return nil
 	end
-	if state.claimed[level] then
+	if premium and not state.premium then
 		return nil
 	end
-	state.claimed[level] = true
-	return SeasonPass.REWARDS[level]
+	local reward = (if premium then SeasonPass.PREMIUM else SeasonPass.REWARDS)[level]
+	local claimed = if premium then state.premiumClaimed else state.claimed
+	if reward == nil or claimed[level] then
+		return nil
+	end
+	claimed[level] = true
+	return reward
 end
 
 -- Monedas (antes del multiplicador de rebirth) de un premio de `seconds` segundos de ingresos.
