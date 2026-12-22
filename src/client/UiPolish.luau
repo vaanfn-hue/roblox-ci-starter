@@ -31,8 +31,9 @@ end
 function UiPolish.start(gui: ScreenGui)
 	local backdrop = Theme.new("Frame", {
 		Name = "ModalBackdrop",
-		Size = UDim2.new(1, 0, 1, 80),
-		Position = UDim2.fromOffset(0, -80), -- también por detrás de la barra de Roblox
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.new(1, 600, 1, 600), -- de sobra: también tapa la barra de Roblox y los bordes del móvil
+		Position = UDim2.fromScale(0.5, 0.5),
 		BackgroundColor3 = Color3.fromRGB(8, 4, 14),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,

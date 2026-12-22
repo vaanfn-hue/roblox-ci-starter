@@ -455,12 +455,6 @@ local function screenSizes(gui: ScreenGui?): (Vector2, Vector2)
 	return view, safe
 end
 
--- ¿Es una pantalla de móvil? (Se mira al construir la interfaz.)
-function Theme.isCompact(): boolean
-	local _, safe = screenSizes(nil)
-	return ScreenFit.isCompact(safe.Y)
-end
-
 local function onScreenChange(gui: ScreenGui, update: () -> ())
 	local function watch()
 		local camera = Workspace.CurrentCamera
@@ -472,6 +466,14 @@ local function onScreenChange(gui: ScreenGui, update: () -> ())
 	Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watch)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 	watch()
+end
+
+-- Avisa de si es una pantalla de móvil, ahora y cada vez que cambie (al arrancar aún no se sabe el tamaño).
+function Theme.onCompact(gui: ScreenGui, callback: (boolean) -> ())
+	onScreenChange(gui, function()
+		local _, safe = screenSizes(gui)
+		callback(ScreenFit.isCompact(safe.Y))
+	end)
 end
 
 local function autoScaleFor(gui: ScreenGui): number

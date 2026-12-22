@@ -142,59 +142,52 @@ type ActionButton = {
 
 local BADGE_TEXT_LEFT = 70 -- dónde empieza el texto a la derecha del icono
 
-local function makeActionButton(
-	name: string,
-	order: number,
-	width: number,
-	height: number,
-	glyph: string,
-	accent: Color3
-): ActionButton
-	local button = Theme.button(actions, accent, {
-		Name = name,
-		LayoutOrder = order,
-		Size = UDim2.fromOffset(width, height),
-	})
-	local compact = width < 120
-	local badge = Theme.badge(button, glyph, accent, if compact then 42 else 50, {
-		AnchorPoint = if compact then Vector2.new(0.5, 0) else Vector2.new(0, 0.5),
-		Position = if compact then UDim2.new(0.5, 0, 0, 6) else UDim2.new(0, 10, 0.5, 0),
-	})
-	local textLeft = if compact then 6 else BADGE_TEXT_LEFT
-	local middle = height / 2
-	local title = Theme.title(button, {
-		Name = "Title",
-		Position = if compact then UDim2.fromOffset(4, 50) else UDim2.fromOffset(textLeft, middle - 33),
-		Size = if compact then UDim2.new(1, -8, 0, 20) else UDim2.new(1, -textLeft - 10, 0, 32),
-		TextXAlignment = if compact then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left,
-	}, if compact then 18 else 30)
-	local detail = Theme.label(button, {
-		Name = "Price",
-		Position = if compact then UDim2.fromOffset(4, 69) else UDim2.fromOffset(textLeft, middle + 1),
-		Size = if compact then UDim2.new(1, -8, 0, 16) else UDim2.new(1, -textLeft - 10, 0, 22),
-		TextXAlignment = if compact then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left,
-		TextColor3 = Color3.fromRGB(255, 246, 210),
-	}, if compact then 14 else 22)
-	local hint = Theme.keycap(button)
-	return { button = button, badge = badge, title = title, detail = detail, hint = hint, accent = accent }
+local function setMaxText(label: TextLabel, size: number)
+	local limit = label:FindFirstChildOfClass("UITextSizeConstraint")
+	if limit then
+		limit.MaxTextSize = size
+	end
 end
 
--- En móvil los botones de los lados son cuadrados: la barra queda en el centro, lejos de los pulgares.
-local compactBar = Theme.isCompact()
-local SIDE_WIDTH = if compactBar then 96 else 214
-local SIDE_HEIGHT = if compactBar then 96 else 88
-local upgrade = makeActionButton(
-	"BuyUpgradeButton",
-	1,
-	if compactBar then 96 else 230,
-	SIDE_HEIGHT,
-	Theme.icons.upgrade,
-	COLOR_UPGRADE
-)
+-- Coloca lo de dentro de un botón: estrecho (icono arriba y texto debajo) o ancho (texto a la derecha).
+local function layoutButton(ui: ActionButton, width: number, height: number)
+	local narrow = width < 120
+	local middle = height / 2
+	local align = if narrow then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
+	ui.button.Size = UDim2.fromOffset(width, height)
+	ui.badge.Size = if narrow then UDim2.fromOffset(42, 42) else UDim2.fromOffset(50, 50)
+	ui.badge.AnchorPoint = if narrow then Vector2.new(0.5, 0) else Vector2.new(0, 0.5)
+	ui.badge.Position = if narrow then UDim2.new(0.5, 0, 0, 6) else UDim2.new(0, 10, 0.5, 0)
+	ui.title.Position = if narrow then UDim2.fromOffset(4, 50) else UDim2.fromOffset(BADGE_TEXT_LEFT, middle - 33)
+	ui.title.Size = if narrow then UDim2.new(1, -8, 0, 20) else UDim2.new(1, -BADGE_TEXT_LEFT - 10, 0, 32)
+	ui.title.TextXAlignment = align
+	setMaxText(ui.title, if narrow then 18 else 30)
+	ui.detail.Position = if narrow then UDim2.fromOffset(4, 69) else UDim2.fromOffset(BADGE_TEXT_LEFT, middle + 1)
+	ui.detail.Size = if narrow then UDim2.new(1, -8, 0, 16) else UDim2.new(1, -BADGE_TEXT_LEFT - 10, 0, 22)
+	ui.detail.TextXAlignment = align
+	setMaxText(ui.detail, if narrow then 14 else 22)
+end
+
+local function makeActionButton(name: string, order: number, glyph: string, accent: Color3): ActionButton
+	local button = Theme.button(actions, accent, { Name = name, LayoutOrder = order })
+	local badge = Theme.badge(button, glyph, accent, 50)
+	local title = Theme.title(button, { Name = "Title" }, 30)
+	local detail = Theme.label(button, { Name = "Price", TextColor3 = Color3.fromRGB(255, 246, 210) }, 22)
+	return {
+		button = button,
+		badge = badge,
+		title = title,
+		detail = detail,
+		hint = Theme.keycap(button),
+		accent = accent,
+	}
+end
+
+local upgrade = makeActionButton("BuyUpgradeButton", 1, Theme.icons.upgrade, COLOR_UPGRADE)
 -- Lo principal del juego, en el centro y más grande que lo demás. El texto lo pone SpectateUI.
-local play = makeActionButton("PlayButton", 2, 280, 112, "⚔️", COLOR_PLAY)
-local rebirth = makeActionButton("RebirthButton", 3, SIDE_WIDTH, SIDE_HEIGHT, Theme.icons.rebirth, COLOR_REBIRTH)
-local petsButton = makeActionButton("PetsButton", 4, 96, SIDE_HEIGHT, Theme.icons.paw, COLOR_PETS)
+local play = makeActionButton("PlayButton", 2, "⚔️", COLOR_PLAY)
+local rebirth = makeActionButton("RebirthButton", 3, Theme.icons.rebirth, COLOR_REBIRTH)
+local petsButton = makeActionButton("PetsButton", 4, Theme.icons.paw, COLOR_PETS)
 petsButton.title.Text = "Mascotas"
 petsButton.detail.Text = "x1"
 
@@ -202,8 +195,8 @@ petsButton.detail.Text = "x1"
 local progressTrack = Theme.new("Frame", {
 	Name = "ProgressTrack",
 	AnchorPoint = Vector2.new(0, 1),
-	Position = if compactBar then UDim2.new(0, 10, 1, -4) else UDim2.new(0, BADGE_TEXT_LEFT, 1, -10),
-	Size = if compactBar then UDim2.new(1, -20, 0, 6) else UDim2.new(1, -BADGE_TEXT_LEFT - 14, 0, 8),
+	Position = UDim2.new(0, BADGE_TEXT_LEFT, 1, -10),
+	Size = UDim2.new(1, -BADGE_TEXT_LEFT - 14, 0, 8),
 	BackgroundColor3 = Theme.colors.dark,
 	BackgroundTransparency = 0.4,
 	BorderSizePixel = 0,
@@ -217,6 +210,20 @@ local progressBar = Theme.new("Frame", {
 }, progressTrack)
 Theme.corner(progressBar, 4)
 Theme.gradient(progressBar, Theme.colors.yellow, Theme.colors.orange, 0)
+
+-- En móvil los botones de los lados son cuadrados: la barra queda en el centro, lejos de los pulgares.
+local compactBar = false
+local function layoutBar(compact: boolean)
+	compactBar = compact
+	local side = if compact then 96 else 88
+	layoutButton(upgrade, if compact then 96 else 230, side)
+	layoutButton(play, if compact then 250 else 280, if compact then 100 else 112)
+	layoutButton(rebirth, if compact then 96 else 214, side)
+	layoutButton(petsButton, 96, side)
+	progressTrack.Position = if compact then UDim2.new(0, 10, 1, -4) else UDim2.new(0, BADGE_TEXT_LEFT, 1, -10)
+	progressTrack.Size = if compact then UDim2.new(1, -20, 0, 6) else UDim2.new(1, -BADGE_TEXT_LEFT - 14, 0, 8)
+end
+layoutBar(false)
 
 gui.Parent = player:WaitForChild("PlayerGui")
 
@@ -370,6 +377,13 @@ local function refresh()
 		setEnabledLook(rebirth, ready)
 	end
 end
+
+Theme.onCompact(gui, function(compact)
+	if compact ~= compactBar then
+		layoutBar(compact)
+		refresh()
+	end
+end)
 
 -- Contador de monedas animado, con "+X" flotante cuando entra un premio grande.
 local shownCoins = coinsValue.Value

@@ -187,10 +187,12 @@ function TutorialUI.start(gui: ScreenGui)
 		end
 	end
 
+	local compact = false
 	local function refresh()
 		local index = currentStep()
 		local step = Tutorial.step(index)
-		panel.Visible = step ~= nil
+		-- En móvil taparía media ronda: vuelve a salir en la plaza.
+		panel.Visible = step ~= nil and not (compact and player:GetAttribute("InTowerRound") == true)
 		if step == nil then
 			clearGlow()
 			return
@@ -290,7 +292,7 @@ function TutorialUI.start(gui: ScreenGui)
 
 	player:GetAttributeChangedSignal("TutorialStep"):Connect(refresh)
 	player:GetAttributeChangedSignal("TowerQueued"):Connect(refreshGuide)
-	player:GetAttributeChangedSignal("InTowerRound"):Connect(refreshGuide)
+	player:GetAttributeChangedSignal("InTowerRound"):Connect(refresh)
 	player:GetAttributeChangedSignal("TowerRounds"):Connect(refreshProgress)
 	task.spawn(function()
 		local stats = player:WaitForChild("leaderstats")
@@ -307,6 +309,11 @@ function TutorialUI.start(gui: ScreenGui)
 		if glowStroke then
 			glowStroke.Transparency = 0.2 + math.sin(os.clock() * 5) * 0.2
 		end
+	end)
+
+	Theme.onCompact(gui, function(isCompact)
+		compact = isCompact
+		refresh()
 	end)
 
 	refresh()

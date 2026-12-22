@@ -202,6 +202,13 @@ local function resolve(itemId: string, root: BasePart, humanoid: Humanoid, arena
 		end
 		if aiming and itemId ~= "escalera" then
 			local cell = aimedCell(ray, hit, root, feet)
+			if itemId == "bloques" and not isFree(cell, arena) then
+				-- Casilla ocupada (un puente ya hecho): la siguiente libre en esa dirección.
+				local p = root.Position
+				cell = TowerRound.buildCells(itemId, p.X, feet, p.Z, look.X, look.Z, function(other)
+					return isFree(other, arena)
+				end)[1]
+			end
 			state.cells = if itemId == "bloques" then { cell } else TowerRound.platformCells(cell)
 			state.point = vectorOf(cell)
 		else

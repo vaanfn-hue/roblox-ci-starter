@@ -24,7 +24,7 @@ local player = Players.LocalPlayer
 
 local SLOT_WIDTH = 92
 local SLOT_HEIGHT = 104
-local THUMB_SPACE = 480 -- lo que ocupan a los lados los controles táctiles
+local THUMB_SPACE = 600 -- lo que ocupan a los lados los controles táctiles
 
 local COLORS = ItemModels.COLORS
 
