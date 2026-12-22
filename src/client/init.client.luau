@@ -345,9 +345,7 @@ local function refresh()
 		setEnabledLook(rebirth, true, COLOR_CONFIRM)
 	else
 		rebirth.title.Text = `REBIRTH {multiplierText(w.rebirths + 1)}`
-		rebirth.detail.Text = if ready
-			then "¡Listo! Pulsa"
-			else `{Format.number(w.coins)} / {Format.number(cost)}`
+		rebirth.detail.Text = if ready then "¡Listo! Pulsa" else `{Format.number(w.coins)} / {Format.number(cost)}`
 		setEnabledLook(rebirth, ready)
 	end
 end
