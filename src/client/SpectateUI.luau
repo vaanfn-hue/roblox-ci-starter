@@ -54,7 +54,7 @@ local function targets(): { Target }
 end
 
 -- El botón grande de la barra de abajo (lo crea init.client).
-export type PlayUi = { button: TextButton, title: TextLabel, detail: TextLabel }
+export type PlayUi = { button: TextButton, badge: Frame, title: TextLabel, detail: TextLabel }
 
 -- Devuelve la función que entra o sale de la cola, para el botón y su tecla.
 function SpectateUI.start(gui: ScreenGui, play: PlayUi): () -> ()
