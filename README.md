@@ -176,6 +176,25 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
   vale lo mismo al principio que al final del juego. Quien se va del juego a mitad de ronda no cobra.
 - Al acabar, quienes han jugado ven un **panel de resultados** (puesto, tiempo aguantado y premio).
 
+### Tiendas de monedas (puestos de la plaza)
+
+Los puestos de **Pociones** y **Cristales** abren un panel (`CoinShopUI`) donde se compra con monedas.
+El precio son segundos de tus ingresos (sin contar la poción de monedas), con un mínimo de 500.
+
+| Objeto | Tienda | Precio | Qué hace |
+|---|---|---|---|
+| 🧪 Poción de monedas | Pociones | 300 s | x2 monedas durante 10 min |
+| 🍀 Poción de suerte | Pociones | 240 s | huevos: la mejor de dos tiradas durante 10 min |
+| ⚡ Poción de velocidad | Pociones | 150 s | +20 % de velocidad en Torres del Caos durante 10 min |
+| Bloques de cristal / hielo / fuego | Cristales | 900–1800 s | aspecto de tus bloques en la ronda |
+| Rastro de brasas / arcoíris | Cristales | 1200–2700 s | rastro detrás de tu personaje |
+
+- Comprar otra poción igual **alarga** su tiempo, hasta 60 min.
+- Los cristales se compran una vez y se ponen o quitan cuando quieras.
+- Todo lo decide el servidor (`ShopService`) y se guarda con el resto de datos (`progress.shop`).
+- Las pociones activas salen con su cuenta atrás debajo del marcador.
+- Catálogo y precios: `src/shared/Shop.luau`.
+
 ### Bots
 
 Con pocos jugadores entran **rivales controlados por el juego** hasta completar 4 participantes (como mucho 3 bots). Con 4 jugadores reales no entra ninguno, y basta 1 jugador en la cola para empezar.
