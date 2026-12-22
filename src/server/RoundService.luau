@@ -1003,7 +1003,9 @@ function RoundService.start(options: Options)
 				end
 			end
 		end
-		print(`[RoundService] ronda {r.id} empieza con {#players} jugadores y {#r.botEntries} bots en {map.name} ({arenaDef.name})`)
+		print(
+			`[RoundService] ronda {r.id} empieza con {#players} jugadores y {#r.botEntries} bots en {map.name} ({arenaDef.name})`
+		)
 		for _, player in players do
 			options.notify(player, `{map.icon} {map.name}: {map.description} · Arena {arenaDef.name}`)
 			options.notify(player, `{r.modifier.emoji} Ronda: {r.modifier.name} · {r.modifier.description}`)
