@@ -49,9 +49,19 @@ describe("Pets", function()
 	describe("huevos", function()
 		it("el precio sube con cada huevo abierto", function()
 			local state = Pets.newState()
+			state.hatched = 1 -- el gratis ya lo gastó
 			expect(Pets.eggPrice(state)).toBe(Pets.EGG_PRICE)
 			state.eggs.basico = 10
 			expect(Pets.eggPrice(state)).toBe(math.floor(Pets.EGG_PRICE * Pets.EGG_PRICE_GROWTH ^ 10))
+		end)
+
+		it("el primer huevo Básico es gratis, y solo uno", function()
+			local state = Pets.newState()
+			expect(Pets.eggPrice(state)).toBe(0)
+			expect(Pets.isFree(state, "hielo")).toBe(false)
+			local s = Pets.hatch(state, 0) :: Pets.State
+			expect(Pets.isFree(s)).toBe(false)
+			expect(Pets.eggPrice(s) >= Pets.EGG_PRICE).toBe(true)
 		end)
 
 		it("abrir un huevo añade la mascota, la equipa si hay hueco y no toca el estado original", function()

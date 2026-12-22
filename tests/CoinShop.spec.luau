@@ -43,11 +43,9 @@ describe("Shop: pociones", function()
 		expect(reason).toBe("lleno")
 	end)
 
-	it("efectos: x2 monedas, velocidad y suerte solo mientras duran", function()
+	it("efectos: x2 monedas y suerte solo mientras duran", function()
 		local state = Shop.buy(Shop.newState(), "monedas", NOW) :: Shop.State
-		state = Shop.buy(state, "velocidad", NOW) :: Shop.State
 		expect(Shop.coinMultiplier(state, NOW + 10)).toBe(2)
-		expect(Shop.speedBonus(state, NOW + 10)).toBe(Shop.SPEED_BONUS)
 		expect(Shop.hasEffect(state, "luck", NOW)).toBe(false)
 		expect(Shop.coinMultiplier(state, NOW + 601)).toBe(1)
 		expect(Shop.luckyRoll(0.2, 0.9)).toBe(0.9)
@@ -100,12 +98,15 @@ describe("Shop: oferta del día y rareza", function()
 		expect(count).toBe(#Shop.FOR_SALE)
 	end)
 
-	it("la oferta rebaja el precio y la poción de salto da su bonus", function()
+	it("la oferta rebaja el precio", function()
 		local item = Shop.item("neon") :: Shop.Item
 		expect(Shop.price(item, 100, true)).toBe(math.floor(item.priceSeconds * 0.7 * 100))
-		local state = Shop.buy(Shop.newState(), "salto", NOW) :: Shop.State
-		expect(Shop.jumpBonus(state, NOW + 1)).toBe(Shop.JUMP_BONUS)
-		expect(Shop.jumpBonus(state, NOW + 601)).toBe(0)
+	end)
+
+	it("ninguna poción cambia la torre", function()
+		for _, item in Shop.list("pociones") do
+			expect(item.effect == "coins" or item.effect == "luck").toBe(true)
+		end
 	end)
 end)
 

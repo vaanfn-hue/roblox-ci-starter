@@ -1,6 +1,7 @@
 --!strict
 -- Shop: las tiendas de monedas de la plaza (lógica pura, con tests).
---   · Pociones: efectos temporales (x2 monedas, suerte en los huevos, velocidad y salto en Torres del Caos).
+--   · Pociones: efectos temporales (x2 monedas y suerte en los huevos). Ninguna cambia la torre: allí
+--     todos juegan con lo mismo.
 --     Comprar otra igual alarga el tiempo, hasta MAX_POTION_MINUTES.
 --   · Cristales: cosméticos para siempre (aspecto de los bloques y rastros detrás del personaje).
 -- Los precios son segundos de ingresos (como los premios), así valen igual al principio y al final.
@@ -17,7 +18,7 @@ export type Item = {
 	rarity: "comun" | "raro" | "epico" | "legendario",
 	priceSeconds: number, -- segundos de ingresos que cuesta
 	minutes: number?, -- pociones: lo que dura
-	effect: string?, -- pociones: "coins" | "luck" | "speed" | "jump"
+	effect: string?, -- pociones: "coins" | "luck"
 	slot: string?, -- cristales: "skin" | "trail"
 	material: string?, -- aspecto de los bloques (nombre de Enum.Material)
 	color: { number }?, -- RGB
@@ -36,8 +37,6 @@ export type State = {
 Shop.MIN_PRICE = 500
 Shop.MAX_POTION_MINUTES = 60
 Shop.COIN_MULTIPLIER = 2
-Shop.SPEED_BONUS = 0.2
-Shop.JUMP_BONUS = 0.25
 -- Oferta del día: un objeto distinto cada día (el mismo para todos), más barato.
 Shop.DEAL_DISCOUNT = 0.3
 Shop.SECONDS_PER_DAY = 86400
@@ -50,12 +49,6 @@ local ITEMS: { Item } = {
 	{ id = "suerte", shop = "pociones", name = "Poción de suerte", icon = "🍀", rarity = "raro",
 		description = "Huevos: más mascotas raras durante 10 min", priceSeconds = 240, minutes = 10, effect = "luck",
 		color = { 70, 220, 110 } },
-	{ id = "velocidad", shop = "pociones", name = "Poción de velocidad", icon = "⚡", rarity = "comun",
-		description = "+20 % de velocidad en Torres del Caos durante 10 min", priceSeconds = 150, minutes = 10,
-		effect = "speed", color = { 40, 190, 255 } },
-	{ id = "salto", shop = "pociones", name = "Poción de salto", icon = "🦘", rarity = "comun",
-		description = "+25 % de salto en Torres del Caos durante 10 min", priceSeconds = 150, minutes = 10,
-		effect = "jump", color = { 255, 120, 200 } },
 	{ id = "cristal", shop = "cristales", name = "Bloques de cristal", icon = "💎", rarity = "comun",
 		description = "Tus bloques, de cristal azul brillante", priceSeconds = 900, slot = "skin",
 		material = "Glass", color = { 110, 200, 255 }, transparency = 0.25 },
@@ -276,14 +269,6 @@ end
 
 function Shop.coinMultiplier(state: State, now: number): number
 	return if Shop.hasEffect(state, "coins", now) then Shop.COIN_MULTIPLIER else 1
-end
-
-function Shop.speedBonus(state: State, now: number): number
-	return if Shop.hasEffect(state, "speed", now) then Shop.SPEED_BONUS else 0
-end
-
-function Shop.jumpBonus(state: State, now: number): number
-	return if Shop.hasEffect(state, "jump", now) then Shop.JUMP_BONUS else 0
 end
 
 -- Tirada de huevo con suerte: la mejor de dos (los números altos son las mascotas más raras).

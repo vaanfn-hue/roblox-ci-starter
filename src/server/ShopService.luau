@@ -4,7 +4,7 @@
 -- jugador) y se aplican los efectos. El cliente solo pide: todo lo decide el servidor.
 -- Efectos que publica como atributos del jugador (los leen otros sistemas):
 --   PotionMultiplier (x2 monedas) → PlayerDataService.incomePerSecond
---   PotionLuck (suerte) → apertura de huevos · PotionSpeed y PotionJump → rondas de Torres del Caos
+--   PotionLuck (suerte) → apertura de huevos
 --   BlockSkin (aspecto de los bloques) → TowerItems · Potions (JSON, segundos que quedan) → la interfaz
 
 local HttpService = game:GetService("HttpService")
@@ -87,8 +87,6 @@ local function publish(player: Player, state: Shop.State)
 	local now = os.time()
 	player:SetAttribute("PotionMultiplier", Shop.coinMultiplier(state, now))
 	player:SetAttribute("PotionLuck", Shop.hasEffect(state, "luck", now))
-	player:SetAttribute("PotionSpeed", Shop.speedBonus(state, now))
-	player:SetAttribute("PotionJump", Shop.jumpBonus(state, now))
 	player:SetAttribute("BlockSkin", state.skin)
 	local left = {}
 	for id in state.potions do

@@ -55,15 +55,10 @@ export type ProgressHooks = {
 	finish: (player: Player, previousStreak: number, won: boolean, survived: number) -> Progression.Summary?,
 }
 
--- Más velocidad y salto durante la ronda (0.2 = +20 %).
-export type Boosts = { speed: number, jump: number }
-
 export type Options = {
 	rewards: RewardService.RewardService,
 	progress: ProgressHooks,
 	notify: (player: Player, message: string) -> (),
-	-- Pociones de velocidad y salto. Las mascotas no dan ventaja en la torre: gana quien juega mejor.
-	boosts: ((player: Player) -> Boosts)?,
 	-- Misiones diarias: avisa de eliminaciones ("kill") y segundos en el Núcleo ("nucleus").
 	quest: ((player: Player, kind: string, amount: number) -> ())?,
 }
@@ -425,22 +420,18 @@ function RoundService.start(options: Options)
 		end
 	end
 
-	-- ===== Velocidad y salto de la ronda =====
+	-- ===== Velocidad de la ronda =====
 
-	-- Más velocidad y salto mientras dura la ronda. El servidor cambia el Humanoid: MovementGuard usa
+	-- Más velocidad mientras dura la ronda, la misma para todos: ni mascotas ni pociones dan ventaja. El servidor cambia el Humanoid: MovementGuard usa
 	-- ese mismo valor como límite, así que el cambio no dispara la vigilancia.
 	local function applyMove(r: Round, player: Player)
 		local humanoid = humanoidOf(player)
 		if humanoid == nil then
 			return
 		end
-		local boosts: Boosts = if options.boosts then options.boosts(player) else { speed = 0, jump = 0 }
 		r.baseMove[player] =
 			{ walk = humanoid.WalkSpeed, jumpHeight = humanoid.JumpHeight, jumpPower = humanoid.JumpPower }
-		humanoid.WalkSpeed *= 1 + TowerRound.WALK_BONUS + boosts.speed
-		-- La altura del salto crece con el cuadrado de la fuerza: se aplica el % a la altura.
-		humanoid.JumpHeight *= 1 + boosts.jump
-		humanoid.JumpPower *= math.sqrt(1 + boosts.jump)
+		humanoid.WalkSpeed *= 1 + TowerRound.WALK_BONUS
 	end
 
 	local function restoreMove(r: Round, player: Player)

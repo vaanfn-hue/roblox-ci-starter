@@ -348,13 +348,14 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 			local short = (string.gsub(egg.name, "^Huevo ", ""))
 			short = (string.gsub(short, "^del? ", ""))
 			short = (string.gsub(short, "^la ", ""))
-			local price = Format.number(Pets.eggPrice(s, egg.id))
+			local price = if Pets.isFree(s, egg.id) then "GRATIS" else Format.number(Pets.eggPrice(s, egg.id))
 			tab.Text = `{icon} {short}\n{price}`
 			Theme.setAccent(tab, if egg.id == selectedEgg then Theme.colors.blue else Theme.colors.panelLight)
 		end
 		local egg = Pets.egg(selectedEgg) :: Pets.Egg
 		local price = Pets.eggPrice(s, egg.id)
-		hatchButton.Text = `{Theme.eggIcon[egg.id] or "🥚"} Abrir · 💰 {Format.number(price)}`
+		local cost = if Pets.isFree(s, egg.id) then "GRATIS" else `💰 {Format.number(price)}`
+		hatchButton.Text = `{Theme.eggIcon[egg.id] or "🥚"} Abrir · {cost}`
 		local can = options.coins.Value >= price and #s.owned < Pets.MAX_OWNED
 		Theme.setAccent(hatchButton, if can then Theme.colors.green else Theme.colors.disabled)
 	end

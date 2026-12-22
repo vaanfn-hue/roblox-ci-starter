@@ -172,8 +172,6 @@ El precio son segundos de tus ingresos (sin contar la poción de monedas), con u
 |---|---|---|---|---|
 | 🧪 Poción de monedas | Pociones | Épico | 300 s | x2 monedas durante 10 min |
 | 🍀 Poción de suerte | Pociones | Raro | 240 s | huevos: la mejor de dos tiradas durante 10 min |
-| ⚡ Poción de velocidad | Pociones | Común | 150 s | +20 % de velocidad en Torres del Caos durante 10 min |
-| 🦘 Poción de salto | Pociones | Común | 150 s | +25 % de salto en Torres del Caos durante 10 min |
 | Bloques de cristal / hielo / obsidiana / magma / neón | Cristales | Común → Legendario | 900–3600 s | aspecto de tus bloques en la ronda |
 | Rastro de brasas / estelar / arcoíris | Cristales | Raro → Legendario | 1200–2700 s | rastro detrás de tu personaje |
 
@@ -379,7 +377,7 @@ Cinco objetivos con premio para que un jugador nuevo sepa qué hacer desde el pr
 | 2 | Compra tu primera mejora | el botón de mejora brilla | 25 · 30 s |
 | 3 | Consigue 5 mejoras | ídem, con barra de progreso | 60 · 60 s |
 | 4 | Juega 3 rondas | el botón JUGAR brilla, con barra de progreso | 300 · 120 s |
-| 5 | Abre tu primer huevo | el botón de mascotas brilla | 1000 · 300 s |
+| 5 | Abre tu primer huevo | gratis; el botón de mascotas brilla | 1000 · 300 s |
 
 - **Pasos y premios:** `src/shared/Tutorial.luau` (con tests). Para añadir un paso, una entrada en
   `Tutorial.STEPS` con su comprobación `done`.
@@ -515,7 +513,7 @@ progreso del jugador (`progress.settings`, validado por `src/shared/Settings.lua
 ## Mascotas y torre
 
 Las mascotas multiplican los ingresos y se lucen en la ronda, pero **no dan ventaja en Torres del Caos**: un
-jugador nuevo y uno veterano empiezan igual. Solo cambian la velocidad y el salto las pociones de la tienda.
+jugador nuevo y uno veterano empiezan igual. Las pociones tampoco: solo dan monedas o suerte en los huevos. El primer huevo Básico es gratis.
 Hay cinco huevos, todos en el Santuario de la lobby: Básico, Hielo, Bosque, Lava y Tormenta.
 
 ## Simulador de economía

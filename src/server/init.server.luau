@@ -221,7 +221,9 @@ petsRemote.OnServerInvoke = function(player: Player, action: any, petId: any): P
 		if nextPets then
 			profile.data.wallet = nextWallet
 			refreshLeaderstats(player, nextWallet)
-			Analytics.spent(player, price, nextWallet.coins, "Shop", `Egg_{egg.id}`)
+			if price > 0 then
+				Analytics.spent(player, price, nextWallet.coins, "Shop", `Egg_{egg.id}`)
+			end
 			PlayerDataService.quest(player, "egg")
 			if pet then
 				local kind = Pets.kind(pet.kind)
@@ -301,14 +303,6 @@ RoundService.start({
 		begin = PlayerDataService.beginTowerRound,
 		finish = PlayerDataService.finishTowerRound,
 	},
-	-- Pociones de velocidad y salto de la tienda (atributos que solo escribe el servidor).
-	boosts = function(player: Player)
-		local function potion(name: string): number
-			local value = player:GetAttribute(name)
-			return if type(value) == "number" and value > 0 and value <= 1 then value else 0
-		end
-		return { speed = potion("PotionSpeed"), jump = potion("PotionJump") }
-	end,
 	quest = PlayerDataService.quest,
 	notify = function(player: Player, message: string)
 		notifyRemote:FireClient(player, message)

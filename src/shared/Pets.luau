@@ -164,8 +164,16 @@ function Pets.eggCount(state: State, eggId: string?): number
 	return state.eggs[eggId or Pets.DEFAULT_EGG] or 0
 end
 
+-- El primer huevo de cada jugador es gratis (solo el Básico): así prueba las mascotas desde el principio.
+function Pets.isFree(state: State, eggId: string?): boolean
+	return state.hatched == 0 and (eggId or Pets.DEFAULT_EGG) == Pets.DEFAULT_EGG
+end
+
 function Pets.eggPrice(state: State, eggId: string?): number
 	local egg = eggById[eggId or Pets.DEFAULT_EGG] :: Egg
+	if Pets.isFree(state, egg.id) then
+		return 0
+	end
 	return math.floor(egg.price * egg.growth ^ Pets.eggCount(state, egg.id))
 end
 
