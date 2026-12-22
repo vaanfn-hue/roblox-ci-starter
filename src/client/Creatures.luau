@@ -2,6 +2,7 @@
 -- Creatures: las mascotas que usan un modelo con esqueleto (StoreAssets) en vez de piezas. Aquí se elige qué
 -- criatura es cada mascota y se mueven sus huesos (alas, patas, cola…) con CreatureMotion.
 
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -124,6 +125,17 @@ function Creatures.build(kindId: string): Model?
 		RunService.PreRender:Connect(step)
 	end
 	return model
+end
+
+-- Descarga las criaturas en segundo plano al entrar: si no, la primera vez tardan unos segundos en verse.
+function Creatures.preload()
+	local assets = ReplicatedStorage:FindFirstChild("StoreAssets")
+	local folder = if assets then assets:FindFirstChild("Creatures") else nil
+	if folder then
+		task.spawn(function()
+			ContentProvider:PreloadAsync(folder:GetChildren())
+		end)
+	end
 end
 
 return Creatures

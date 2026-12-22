@@ -9,6 +9,19 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local StoreAssets = {}
 
+-- Con la luz de la lobby las texturas del pack salen quemadas: cada objeto lleva su tinte.
+local TINTS: { [string]: Color3 } = {
+	Chest = Color3.fromRGB(160, 146, 136),
+	Coins = Color3.fromRGB(215, 140, 50),
+	Crate = Color3.fromRGB(128, 118, 106),
+	Egg = Color3.fromRGB(215, 190, 200),
+	Gems = Color3.fromRGB(200, 170, 230),
+	MoneyBag = Color3.fromRGB(150, 138, 84),
+	Pedestal = Color3.fromRGB(118, 104, 130),
+	Portal = Color3.fromRGB(135, 120, 165),
+	Trophy = Color3.fromRGB(215, 130, 40),
+}
+
 local function find(group: string, name: string): Instance?
 	local root = ReplicatedStorage:FindFirstChild("StoreAssets")
 	local folder = if root then root:FindFirstChild(group) else nil
@@ -33,6 +46,11 @@ function StoreAssets.prop(name: string, height: number, ground: CFrame): MeshPar
 	prop.CanCollide = false
 	prop.CanTouch = false
 	prop.CanQuery = false
+	local surface = prop:FindFirstChildOfClass("SurfaceAppearance")
+	local tint = TINTS[name]
+	if surface and tint then
+		surface.Color = tint
+	end
 	return prop
 end
 

@@ -1131,9 +1131,9 @@ local function towerPortal(parent: Instance, ground: Vector3)
 	end
 	local veil = prop(parent, {
 		Name = "PortalVeil",
-		Material = Enum.Material.ForceField,
-		Color = PALETTE.purple,
-		Transparency = 0.25,
+		Material = Enum.Material.Neon,
+		Color = Color3.fromRGB(120, 50, 200),
+		Transparency = 0.55,
 		Size = Vector3.new(8, 11, 0.4),
 		CFrame = face * CFrame.new(0, 5.9, 0),
 		CastShadow = false,

@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local PetFollow = require(ReplicatedStorage.Shared.PetFollow)
+local Creatures = require(script.Parent.Creatures)
 local PetModels = require(script.Parent.PetModels)
 
 local PetWorld = {}
@@ -125,6 +126,7 @@ local function update(dt: number)
 end
 
 function PetWorld.start()
+	Creatures.preload()
 	folder = Instance.new("Folder")
 	folder.Name = "PetModels"
 	folder.Parent = Workspace

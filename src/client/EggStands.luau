@@ -46,7 +46,9 @@ local function stand(folder: Folder, egg: Pets.Egg, spot: Vector3, onOpen: (stri
 		Material = Enum.Material.Slate,
 		Color = Color3.fromRGB(58, 50, 62),
 	})
-	local stone = StoreAssets.prop("Pedestal", PEDESTAL_TOP + 0.1, CFrame.new(spot + Vector3.new(0, 0.4, 0)))
+	local ground = spot + Vector3.new(0, 0.4, 0)
+	local front = Vector3.new(LobbyLayout.SANCTUARY.X, ground.Y, LobbyLayout.SANCTUARY.Z)
+	local stone = StoreAssets.prop("Pedestal", PEDESTAL_TOP + 0.1, CFrame.lookAt(ground, front))
 	if stone then
 		-- La piedra es del pack de la tienda; la base queda invisible y es la que choca.
 		stone.Name = "Stone"
