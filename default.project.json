@@ -454,6 +454,9 @@
         },
         "SaveSettings": {
           "$className": "RemoteEvent"
+        },
+        "Shop": {
+          "$className": "RemoteFunction"
         }
       },
       "TowerGame": {

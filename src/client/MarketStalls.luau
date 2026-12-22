@@ -3,15 +3,12 @@
 -- los marca con la etiqueta "MarketStall" y el atributo "Goods"). Al acercarte sale un aviso y cada puesto
 -- abre su tienda:
 --   Huevos → panel de mascotas con el Huevo Básico · Forja → compra una mejora
---   Pociones → tienda de Robux (bolsas de monedas) · Cristales → tienda de Robux (pases)
+--   Pociones y Cristales → tiendas de monedas (CoinShopUI): pociones temporales y cosméticos
 -- Aquí solo se abre la interfaz: comprar lo sigue decidiendo el servidor.
 
 local CollectionService = game:GetService("CollectionService")
-local Workspace = game:GetService("Workspace")
 
-local Effects = require(script.Parent.Effects)
 local Sfx = require(script.Parent.Sfx)
-local Theme = require(script.Parent.Theme)
 
 local MarketStalls = {}
 
@@ -20,8 +17,8 @@ export type Handlers = {
 	forge: () -> (),
 	-- Texto del precio de la siguiente mejora, para el aviso de la Forja.
 	forgePrice: () -> string,
-	-- nil si la tienda de Robux todavía no tiene nada a la venta.
-	robuxShop: (() -> ())?,
+	-- Abre la tienda de monedas en una pestaña ("pociones" o "cristales").
+	coinShop: (tab: string) -> (),
 }
 
 local LABELS: { [string]: { action: string, object: string } } = {
@@ -30,13 +27,6 @@ local LABELS: { [string]: { action: string, object: string } } = {
 	potions = { action = "Abrir tienda", object = "Pociones" },
 	crystals = { action = "Abrir tienda", object = "Cristales" },
 }
-
-local function soon()
-	local camera = Workspace.CurrentCamera
-	local center = if camera then camera.ViewportSize / 2 else Vector2.new(400, 300)
-	Sfx.play("error")
-	Effects.floatText(center, "¡Abre pronto!", Theme.colors.yellow)
-end
 
 function MarketStalls.start(handlers: Handlers)
 	local function attach(counter: Instance)
@@ -71,13 +61,8 @@ function MarketStalls.start(handlers: Handlers)
 				handlers.forge()
 				prompt.ObjectText = `Forja · 💰 {handlers.forgePrice()}`
 			else
-				local open = handlers.robuxShop
-				if open then
-					Sfx.play("click")
-					open()
-				else
-					soon()
-				end
+				Sfx.play("click")
+				handlers.coinShop(if goods == "crystals" then "cristales" else "pociones")
 			end
 		end)
 	end

@@ -8,6 +8,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Shop = require(ReplicatedStorage.Shared.Shop)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 
 local TowerItems = {}
@@ -149,7 +150,9 @@ end
 
 function TowerItems._placeBlock(self: any, player: Player, x: number, y: number, z: number): boolean
 	local color = self._colors[player] or Color3.fromRGB(200, 200, 200)
-	return self:_makeBlock(color, player:GetAttribute("GoldBlocks") == true, x, y, z)
+	local skin = Shop.item(player:GetAttribute("BlockSkin"))
+	local look = if skin and skin.slot == "skin" then skin else nil
+	return self:_makeBlock(color, player:GetAttribute("GoldBlocks") == true, x, y, z, look)
 end
 
 -- Bloque de un bot (mismas reglas que los de los jugadores).
@@ -162,7 +165,15 @@ function TowerItems.isFree(self: any, x: number, y: number, z: number): boolean
 	return TowerRound.canBuild(x, y, z) and not self._cells[TowerRound.cellKey(x, y, z)]
 end
 
-function TowerItems._makeBlock(self: any, color: Color3, gold: boolean, x: number, y: number, z: number): boolean
+function TowerItems._makeBlock(
+	self: any,
+	color: Color3,
+	gold: boolean,
+	x: number,
+	y: number,
+	z: number,
+	skin: Shop.Item?
+): boolean
 	if not TowerRound.canBuild(x, y, z) or self._blockCount >= TowerRound.MAX_BLOCKS then
 		return false
 	end
@@ -184,6 +195,14 @@ function TowerItems._makeBlock(self: any, color: Color3, gold: boolean, x: numbe
 		block.Color = Color3.fromRGB(255, 196, 60)
 		block.Material = Enum.Material.Foil
 		block.Reflectance = 0.25
+	end
+	if skin then
+		-- Cristal de la tienda: el aspecto que haya comprado (gana al pase dorado).
+		local rgb = skin.color or { 255, 255, 255 }
+		block.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+		block.Material = (Enum.Material :: any)[skin.material or "Slate"] or Enum.Material.Slate
+		block.Reflectance = 0
+		block.Transparency = skin.transparency or 0
 	end
 	block.TopSurface = Enum.SurfaceType.Smooth
 	block.BottomSurface = Enum.SurfaceType.Smooth

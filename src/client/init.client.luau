@@ -16,6 +16,7 @@ local PetsUI = require(script.PetsUI)
 local PetWorld = require(script.PetWorld)
 local EggStands = require(script.EggStands)
 local LobbyClient = require(script.LobbyClient)
+local CoinShopUI = require(script.CoinShopUI)
 local MarketStalls = require(script.MarketStalls)
 local RoundResultsUI = require(script.RoundResultsUI)
 local TutorialUI = require(script.TutorialUI)
@@ -448,7 +449,8 @@ RoundResultsUI.start(gui)
 TutorialUI.start(gui)
 
 -- Tienda de Robux (solo aparece cuando hay pases o productos con id en Monetization).
-local openRobuxShop = RobuxShopUI.start(gui, hud)
+RobuxShopUI.start(gui, hud) -- botón 🛒 (solo si hay algo a la venta con Robux)
+local openCoinShop = CoinShopUI.start(gui)
 SettingsUI.start(gui, hud)
 
 -- Logros y títulos (lo desbloqueado lo decide el servidor).
@@ -571,5 +573,5 @@ MarketStalls.start({
 	forgePrice = function()
 		return Format.number(Economy.nextUpgradePrice(wallet()))
 	end,
-	robuxShop = openRobuxShop,
+	coinShop = openCoinShop,
 })

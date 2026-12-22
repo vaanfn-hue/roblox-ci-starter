@@ -53,12 +53,17 @@ function PlayerDataService.passMultiplier(player: Player): number
 	return attributeMultiplier(player, "PassMultiplier", 10)
 end
 
+-- Poción de monedas de la tienda (la publica ShopService). Solo mientras dura.
+function PlayerDataService.potionMultiplier(player: Player): number
+	return attributeMultiplier(player, "PotionMultiplier", 10)
+end
+
 -- Bonus por jugar con amigos en el servidor (lo publica SocialService). No cuenta fuera del juego.
 function PlayerDataService.friendMultiplier(player: Player): number
 	return attributeMultiplier(player, "FriendBonus", 2)
 end
 
--- Ingresos por segundo base del jugador con sus mascotas, el pase y los amigos (sin el bonus de zona,
+-- Ingresos por segundo base del jugador con sus mascotas, el pase, los amigos y las pociones (sin el bonus de zona,
 -- que depende de dónde esté), antes del multiplicador de rebirth. nil si sus datos no están cargados.
 function PlayerDataService.incomePerSecond(player: Player): number?
 	local profile = PlayerStore.get(player)
@@ -69,6 +74,7 @@ function PlayerDataService.incomePerSecond(player: Player): number?
 		* Pets.multiplier(profile.data.pets)
 		* PlayerDataService.passMultiplier(player)
 		* PlayerDataService.friendMultiplier(player)
+		* PlayerDataService.potionMultiplier(player)
 end
 
 -- Lo engancha SocialService: cada victoria cuenta para el ranking semanal.

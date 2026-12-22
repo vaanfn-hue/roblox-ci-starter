@@ -11,7 +11,7 @@ local Theme = require(script.Parent.Theme)
 
 local UiPolish = {}
 
-local PANELS = { "PetsPanel", "AchievementsPanel", "QuestsPanel", "SettingsPanel", "RobuxShopPanel" }
+local PANELS = { "PetsPanel", "AchievementsPanel", "QuestsPanel", "SettingsPanel", "RobuxShopPanel", "CoinShopPanel" }
 local OPEN_TWEEN = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local FADE_TWEEN = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 

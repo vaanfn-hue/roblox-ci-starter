@@ -7,6 +7,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local PetPowers = require(ReplicatedStorage.Shared.PetPowers)
+local Shop = require(ReplicatedStorage.Shared.Shop)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 local Zones = require(ReplicatedStorage.Shared.Zones)
@@ -22,6 +23,7 @@ local MonetizationService = require(script.MonetizationService)
 local LobbyService = require(script.LobbyService)
 local SocialService = require(script.SocialService)
 local QuestService = require(script.QuestService)
+local ShopService = require(script.ShopService)
 local WorldDressing = require(script.WorldDressing)
 
 -- Ambiente y decoración (solo visual).
@@ -99,6 +101,7 @@ PlayerStore.start({
 		PlayerDataService.loadProgress(player)
 		SocialService.load(player)
 		QuestService.load(player)
+		ShopService.load(player)
 		TutorialService.load(player)
 		checkDaily(player)
 	end,
@@ -224,7 +227,12 @@ petsRemote.OnServerInvoke = function(player: Player, action: any, petId: any): P
 		if nextWallet == nil then
 			return petsResponse(false, "dinero", pets)
 		end
-		nextPets, pet, reason = Pets.hatch(pets, rng:NextNumber(), egg.id)
+		-- Poción de suerte: la mejor de dos tiradas.
+		local roll = rng:NextNumber()
+		if player:GetAttribute("PotionLuck") == true then
+			roll = Shop.luckyRoll(roll, rng:NextNumber())
+		end
+		nextPets, pet, reason = Pets.hatch(pets, roll, egg.id)
 		if nextPets then
 			profile.data.wallet = nextWallet
 			refreshLeaderstats(player, nextWallet)
@@ -389,7 +397,13 @@ RoundService.start({
 	},
 	-- Poderes de las mascotas equipadas: el atributo lo escribe solo el servidor (ver más arriba).
 	powers = function(player: Player)
-		return PetPowers.total(Pets.decodeEquipped(player:GetAttribute("EquippedPets")))
+		local totals = PetPowers.total(Pets.decodeEquipped(player:GetAttribute("EquippedPets")))
+		-- Poción de velocidad de la tienda (atributo del servidor), además de las mascotas.
+		local potion = player:GetAttribute("PotionSpeed")
+		if type(potion) == "number" and potion > 0 and potion <= 1 then
+			totals.speed += potion
+		end
+		return totals
 	end,
 	quest = PlayerDataService.quest,
 	notify = function(player: Player, message: string)
@@ -453,6 +467,13 @@ SocialService.start({
 PlayerDataService.onWin = SocialService.recordWin
 
 -- Misiones diarias: 3 retos al día con premio y cofre por racha.
+ShopService.start({
+	remote = ReplicatedStorage.Remotes.Shop :: RemoteFunction,
+	notify = function(player: Player, message: string)
+		notifyRemote:FireClient(player, message)
+	end,
+})
+
 QuestService.start({
 	notify = function(player: Player, message: string)
 		notifyRemote:FireClient(player, message)
