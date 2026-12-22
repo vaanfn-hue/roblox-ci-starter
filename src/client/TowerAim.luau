@@ -7,6 +7,7 @@
 --     servidor lo confirma después: así no se nota la espera.
 -- Aquí solo se decide a qué punto apuntas; el servidor (TowerItems.use) lo valida y decide el resultado.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -590,8 +591,9 @@ function TowerAim.start()
 			placedAt = now
 			placeTouchButtons()
 		end
-		aimButton.Visible = ready and touch
-		useButton.Visible = ready and touch
+		local showButtons = ready and touch and GuiService.TouchControlsEnabled -- con un panel abierto, no
+		aimButton.Visible = showButtons
+		useButton.Visible = showButtons
 		aimButton.BackgroundTransparency = if aiming then 0 else 0.25
 		hint.Visible = ready and not aiming and not touch
 		hint.Text = if input == Enum.PreferredInput.Gamepad

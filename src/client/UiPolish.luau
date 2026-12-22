@@ -5,6 +5,7 @@
 --   · Animación al abrir: el panel crece un poco y aparece.
 -- No cambia cómo se abre ni se cierra cada panel: solo escucha su Visible.
 
+local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 
 local Theme = require(script.Parent.Theme)
@@ -49,6 +50,8 @@ function UiPolish.start(gui: ScreenGui)
 				anyOpen = true
 			end
 		end
+		-- En móvil el botón de saltar quedaba encima de "Comprar": con un panel abierto se esconden los controles.
+		GuiService.TouchControlsEnabled = not anyOpen
 		if anyOpen then
 			backdrop.Visible = true
 			TweenService:Create(backdrop, FADE_TWEEN, { BackgroundTransparency = 0.45 }):Play()
