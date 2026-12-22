@@ -39,6 +39,7 @@ local REASONS: { [string]: string } = {
 	dinero = "No tienes monedas suficientes",
 	lleno = "Ya tienes el máximo de tiempo (60 min)",
 	tienes = "Ya lo tienes",
+	pase = "Se gana en el pase de temporada 🎟️",
 	rapido = "Espera un momento",
 }
 
@@ -169,6 +170,8 @@ local function viewport(parent: Instance, item: Shop.Item, props: { [string]: an
 	model.Parent = frame
 	return frame, model
 end
+
+CoinShopUI.viewport = viewport -- también lo usa el pase de temporada
 
 -- ===== Panel =====
 
@@ -485,6 +488,10 @@ function CoinShopUI.start(gui: ScreenGui): (tab: string) -> ()
 				card.price.Text = "Tienes"
 				card.price.TextColor3 = Theme.colors.blue
 				setBadge(card, "TIENES", Theme.colors.blue)
+			elseif item.exclusive then
+				card.price.Text = "🎟️ Pase gratis"
+				card.price.TextColor3 = Theme.colors.yellow
+				setBadge(card, "🎟️ PASE", Theme.colors.orange)
 			else
 				card.price.Text = `💰 {Format.number(data.price)}`
 				card.price.TextColor3 = if balance >= data.price then Theme.colors.yellow else Theme.colors.red
@@ -527,6 +534,12 @@ function CoinShopUI.start(gui: ScreenGui): (tab: string) -> ()
 			buy.Text = "Ponérmelo"
 			detailStatus.Text = "Ya es tuyo"
 			detailStatus.TextColor3 = Theme.colors.blue
+		elseif item.exclusive then
+			buy.Text = "🎟️ Se gana jugando"
+			detailStatus.Text = "Premio del pase de temporada gratis"
+			detailStatus.TextColor3 = Theme.colors.yellow
+			Theme.setAccent(buy, Theme.colors.disabled)
+			return
 		else
 			buy.Text = `Comprar · 💰 {Format.number(data.price)}`
 			detailStatus.Text = if item.slot == "skin"
@@ -615,6 +628,11 @@ function CoinShopUI.start(gui: ScreenGui): (tab: string) -> ()
 		elseif item.slot and data.owned then
 			result = ask("equip", item.id)
 		else
+			if item.exclusive then
+				Sfx.play("error")
+				Effects.floatText(Effects.centerOf(buy), REASONS.pase, Theme.colors.yellow)
+				return
+			end
 			if coins() < data.price then
 				Sfx.play("error")
 				Theme.pop(buy, -0.06)

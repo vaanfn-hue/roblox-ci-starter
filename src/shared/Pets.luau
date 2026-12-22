@@ -10,7 +10,7 @@ local Pets = {}
 export type Kind = {
 	id: string,
 	name: string,
-	egg: string, -- huevo del que sale
+	egg: string, -- huevo del que sale ("pase": no sale de ninguno, se gana en el pase de temporada)
 	rarity: string,
 	weight: number, -- peso en el sorteo del huevo (se convierte en % con Pets.odds)
 	bonus: number, -- +X de ingresos cuando está equipada (0.25 = +25 %)
@@ -85,6 +85,9 @@ Pets.KINDS = {
 	{ id = "aguila", name = "Águila Tormenta", egg = "tormenta", rarity = "Rara", weight = 12, bonus = 1.30 },
 	{ id = "dragon_rayo", name = "Dragón Rayo", egg = "tormenta", rarity = "Épica", weight = 5, bonus = 1.90 },
 	{ id = "quimera", name = "Quimera de la Tormenta", egg = "tormenta", rarity = "Mítica", weight = 1, bonus = 2.50 },
+	-- Pase de temporada (gratis): no salen de ningún huevo
+	{ id = "zorro_estelar", name = "Zorro Estelar", egg = "pase", rarity = "Épica", weight = 1, bonus = 0.60 },
+	{ id = "fenix_caos", name = "Fénix del Caos", egg = "pase", rarity = "Legendaria", weight = 1, bonus = 1.60 },
 } :: { Kind }
 
 local byId: { [string]: Kind } = {}
@@ -102,8 +105,10 @@ for _, egg in Pets.EGGS do
 end
 for _, kind in Pets.KINDS do
 	byId[kind.id] = kind
-	table.insert(kindsByEgg[kind.egg], kind)
-	weightByEgg[kind.egg] += kind.weight
+	if eggById[kind.egg] then
+		table.insert(kindsByEgg[kind.egg], kind)
+		weightByEgg[kind.egg] += kind.weight
+	end
 end
 
 function Pets.kind(id: string): Kind?
@@ -203,25 +208,36 @@ function Pets.multiplier(state: State): number
 	return total
 end
 
--- Abre un huevo (el dinero y la zona los comprueba quien llama). Si hay hueco, la equipa sola.
-function Pets.hatch(state: State, r: number, eggId: string?): (State?, Pet?, string?)
-	local id = eggId or Pets.DEFAULT_EGG
-	if eggById[id] == nil then
-		return nil, nil, "huevo"
+-- Entrega una mascota concreta. Si hay hueco, la equipa sola.
+function Pets.grant(state: State, kindId: string): (State?, Pet?, string?)
+	if byId[kindId] == nil then
+		return nil, nil, "mascota"
 	end
 	if #state.owned >= Pets.MAX_OWNED then
 		return nil, nil, "lleno"
 	end
 	local nextState = copy(state)
-	local pet = { id = nextState.nextId, kind = Pets.roll(r, id).id }
+	local pet = { id = nextState.nextId, kind = kindId }
 	table.insert(nextState.owned, pet)
 	nextState.nextId += 1
-	nextState.hatched += 1
-	nextState.eggs[id] = (nextState.eggs[id] or 0) + 1
 	if #nextState.equipped < Pets.MAX_EQUIPPED then
 		table.insert(nextState.equipped, pet.id)
 	end
 	return nextState, pet, nil
+end
+
+-- Abre un huevo (el dinero y la zona los comprueba quien llama).
+function Pets.hatch(state: State, r: number, eggId: string?): (State?, Pet?, string?)
+	local id = eggId or Pets.DEFAULT_EGG
+	if eggById[id] == nil then
+		return nil, nil, "huevo"
+	end
+	local nextState, pet, reason = Pets.grant(state, Pets.roll(r, id).id)
+	if nextState then
+		nextState.hatched += 1
+		nextState.eggs[id] = (nextState.eggs[id] or 0) + 1
+	end
+	return nextState, pet, reason
 end
 
 function Pets.setEquipped(state: State, petId: number, equip: boolean): (State?, string?)

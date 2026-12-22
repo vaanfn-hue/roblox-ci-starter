@@ -458,6 +458,9 @@
         "Shop": {
           "$className": "RemoteFunction"
         },
+        "SeasonPass": {
+          "$className": "RemoteFunction"
+        },
         "GhostVote": {
           "$className": "RemoteEvent"
         },

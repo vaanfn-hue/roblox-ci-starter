@@ -90,14 +90,14 @@ describe("Shop: oferta del día y rareza", function()
 		expect(Shop.item(today) ~= nil).toBe(true)
 		expect(Shop.dailyDeal(NOW + 10)).toBe(today)
 		local seen = {}
-		for day = 0, #Shop.ITEMS - 1 do
+		for day = 0, #Shop.FOR_SALE - 1 do
 			seen[Shop.dailyDeal(day * Shop.SECONDS_PER_DAY + 5)] = true
 		end
 		local count = 0
 		for _ in seen do
 			count += 1
 		end
-		expect(count).toBe(#Shop.ITEMS)
+		expect(count).toBe(#Shop.FOR_SALE)
 	end)
 
 	it("la oferta rebaja el precio y la poción de salto da su bonus", function()

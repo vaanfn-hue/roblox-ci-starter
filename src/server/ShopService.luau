@@ -162,6 +162,21 @@ local function buy(player: Player, id: any, options: Options): (boolean, string?
 	return true, nil
 end
 
+-- Entrega un objeto sin cobrarlo (premios del pase de temporada).
+function ShopService.grant(player: Player, id: string): (boolean, string?)
+	local profile, state = stateOf(player)
+	if profile == nil or state == nil then
+		return false, "datos"
+	end
+	local nextState, reason = Shop.grant(state, id, os.time())
+	if nextState == nil then
+		return false, reason
+	end
+	profile.data.progress.shop = nextState
+	publish(player, nextState)
+	return true, nil
+end
+
 local function equip(player: Player, id: any, slot: any): (boolean, string?)
 	local profile, state = stateOf(player)
 	if profile == nil or state == nil then

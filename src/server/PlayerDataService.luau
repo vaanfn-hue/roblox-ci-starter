@@ -82,11 +82,22 @@ PlayerDataService.onWin = nil :: ((player: Player) -> ())?
 -- Misiones diarias (QuestService): cada sistema avisa aquí cuando pasa algo que cuenta.
 PlayerDataService.onQuest = nil :: ((player: Player, kind: string, amount: number) -> ())?
 
+-- Pase de temporada (SeasonPassService): recibe lo mismo que las misiones, más las misiones hechas.
+PlayerDataService.onActivity = nil :: ((player: Player, kind: string, amount: number) -> ())?
+
+function PlayerDataService.activity(player: Player, kind: string, amount: number?)
+	local onActivity = PlayerDataService.onActivity
+	if onActivity then
+		onActivity(player, kind, amount or 1)
+	end
+end
+
 function PlayerDataService.quest(player: Player, kind: string, amount: number?)
 	local onQuest = PlayerDataService.onQuest
 	if onQuest then
 		onQuest(player, kind, amount or 1)
 	end
+	PlayerDataService.activity(player, kind, amount)
 end
 
 -- Suma monedas base (Economy.earn aplica el multiplicador de rebirth) y devuelve las que se han

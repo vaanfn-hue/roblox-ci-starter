@@ -23,6 +23,7 @@ export type Daily = {
 -- social: logros, título y temporada. Aquí solo se conserva; lo valida Social.sanitize en el servidor.
 -- quests: misiones diarias; aquí solo se conservan, las valida Quests.sanitize en el servidor.
 -- shop: pociones y cristales de las tiendas de monedas; los valida Shop.sanitize en el servidor.
+-- seasonPass: pase de temporada; lo valida SeasonPass.sanitize en el servidor.
 export type Progress = {
 	tower: TowerStats,
 	daily: Daily,
@@ -31,6 +32,7 @@ export type Progress = {
 	settings: any,
 	quests: any,
 	shop: any,
+	seasonPass: any,
 }
 
 -- Lo que se cuenta al jugador al acabar una ronda.
@@ -59,6 +61,7 @@ function Progression.default(): Progress
 		settings = nil,
 		quests = nil,
 		shop = nil,
+		seasonPass = nil,
 	}
 end
 
@@ -136,6 +139,11 @@ function Progression.sanitize(raw: any): (Progress, boolean)
 	if type(raw.shop) == "table" then
 		result.shop = raw.shop
 	elseif raw.shop ~= nil then
+		repaired = true
+	end
+	if type(raw.seasonPass) == "table" then
+		result.seasonPass = raw.seasonPass
+	elseif raw.seasonPass ~= nil then
 		repaired = true
 	end
 	return result, repaired

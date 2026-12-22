@@ -23,6 +23,7 @@ export type Item = {
 	color: { number }?, -- RGB
 	color2: { number }?, -- rastros: color final
 	transparency: number?,
+	exclusive: boolean?, -- no se vende: se gana en el pase de temporada (SeasonPass)
 }
 
 export type State = {
@@ -79,13 +80,31 @@ local ITEMS: { Item } = {
 	{ id = "arcoiris", shop = "cristales", name = "Rastro arcoíris", icon = "🌈", rarity = "legendario",
 		description = "Un rastro de colores detrás de ti", priceSeconds = 2700, slot = "trail",
 		color = { 255, 80, 200 }, color2 = { 80, 220, 255 } },
+	-- Exclusivos del pase de temporada (gratis): no se compran ni salen en la oferta.
+	{ id = "ceniza", shop = "cristales", name = "Rastro de ceniza", icon = "🌫️", rarity = "raro",
+		description = "Ceniza del volcán detrás de ti. Se gana en el pase de temporada", priceSeconds = 3600,
+		slot = "trail", color = { 200, 190, 200 }, color2 = { 60, 40, 50 }, exclusive = true },
+	{ id = "meteorito", shop = "cristales", name = "Bloques de meteorito", icon = "☄️", rarity = "epico",
+		description = "Tus bloques, de roca del espacio. Se ganan en el pase de temporada", priceSeconds = 3600,
+		slot = "skin", material = "CrackedLava", color = { 130, 70, 255 }, exclusive = true },
+	{ id = "aurora", shop = "cristales", name = "Rastro de aurora", icon = "🌠", rarity = "epico",
+		description = "Una aurora boreal detrás de ti. Se gana en el pase de temporada", priceSeconds = 3600,
+		slot = "trail", color = { 80, 255, 170 }, color2 = { 150, 80, 255 }, exclusive = true },
+	{ id = "oro_fundido", shop = "cristales", name = "Bloques de oro fundido", icon = "🏆", rarity = "legendario",
+		description = "Tus bloques, de oro puro. Se ganan en el pase de temporada", priceSeconds = 3600,
+		slot = "skin", material = "Foil", color = { 255, 200, 50 }, exclusive = true },
 }
 Shop.ITEMS = ITEMS
 
 local byId: { [string]: Item } = {}
+local forSale: { Item } = {}
 for _, item in Shop.ITEMS do
 	byId[item.id] = item
+	if not item.exclusive then
+		table.insert(forSale, item)
+	end
 end
+Shop.FOR_SALE = forSale
 
 function Shop.item(id: any): Item?
 	return if type(id) == "string" then byId[id] else nil
@@ -108,7 +127,7 @@ end
 -- Oferta del día: el objeto rebajado hoy (cambia cada día UTC y es el mismo para todos).
 function Shop.dailyDeal(now: number): string
 	local day = math.floor(now / Shop.SECONDS_PER_DAY)
-	return ITEMS[(day * 7) % #ITEMS + 1].id
+	return forSale[(day * 7) % #forSale + 1].id
 end
 
 -- Precio en monedas con los ingresos por segundo del jugador (sin pociones). deal: rebajado por la oferta.
@@ -171,8 +190,17 @@ local function copy(state: State): State
 	}
 end
 
--- Compra (sin cobrar: eso lo hace el servidor). Una poción se alarga; un cristal se queda y se equipa.
+-- Compra (sin cobrar: eso lo hace el servidor). Los exclusivos del pase no se venden.
 function Shop.buy(state: State, id: string, now: number): (State?, string?)
+	local item = Shop.item(id)
+	if item and item.exclusive then
+		return nil, "pase"
+	end
+	return Shop.grant(state, id, now)
+end
+
+-- Entrega un objeto. Una poción se alarga; un cristal se queda y se equipa.
+function Shop.grant(state: State, id: string, now: number): (State?, string?)
 	local item = Shop.item(id)
 	if item == nil then
 		return nil, "objeto"

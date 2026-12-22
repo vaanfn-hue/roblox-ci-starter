@@ -99,6 +99,7 @@ local function record(player: Player, kind: string, amount: number)
 			local paid = pay(player, quest.rewardSeconds, "Quest")
 			notify(player, `📜 ¡Misión cumplida! {quest.icon} {quest.text}: +{Format.number(paid)} monedas`)
 			player:SetAttribute("QuestDone", `{state.day}:{index}`)
+			PlayerDataService.activity(player, "quest")
 		end
 	end
 	if #completed > 0 then
@@ -108,6 +109,7 @@ local function record(player: Player, kind: string, amount: number)
 			local days = if streak > 1 then ` · racha de {streak} días` else ""
 			notify(player, `🎁 ¡Cofre de misiones! +{Format.number(paid)} monedas{days}`)
 			player:SetAttribute("QuestChest", state.day)
+			PlayerDataService.activity(player, "chest")
 		end
 	end
 	-- El Núcleo suma décimas de segundo: solo se publica cuando cambia lo que se ve.

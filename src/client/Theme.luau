@@ -73,6 +73,8 @@ Theme.petIcon = {
 	aguila = "🌪️",
 	dragon_rayo = "🌩️",
 	quimera = "👑",
+	zorro_estelar = "🌠",
+	fenix_caos = "🔥",
 }
 
 -- Icono de cada huevo.

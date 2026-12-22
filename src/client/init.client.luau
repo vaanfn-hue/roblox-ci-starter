@@ -24,6 +24,7 @@ local RobuxShopUI = require(script.RobuxShopUI)
 local SettingsUI = require(script.SettingsUI)
 local AchievementsUI = require(script.AchievementsUI)
 local QuestsUI = require(script.QuestsUI)
+local SeasonPassUI = require(script.SeasonPassUI)
 local Sfx = require(script.Sfx)
 local Theme = require(script.Theme)
 local TowerClient = require(script.TowerClient)
@@ -462,6 +463,7 @@ SettingsUI.start(gui, hud)
 -- Logros y títulos (lo desbloqueado lo decide el servidor).
 AchievementsUI.start(gui, hud, remotes:WaitForChild("SetTitle") :: RemoteEvent)
 QuestsUI.start(gui, hud)
+SeasonPassUI.start(gui, hud)
 
 local petsPanel = PetsUI.mount(gui, {
 	coins = coinsValue,

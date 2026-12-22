@@ -251,6 +251,31 @@ local LOOKS: { [string]: Look } = {
 		extra = "lava",
 		glow = Color3.fromRGB(255, 70, 180),
 	},
+	-- Pase de temporada
+	zorro_estelar = {
+		plan = "quad",
+		size = 1.6,
+		body = Color3.fromRGB(60, 44, 130),
+		accent = Color3.fromRGB(150, 235, 255),
+		belly = Color3.fromRGB(190, 180, 255),
+		ears = "pointy",
+		tail = "fluffy",
+		eyes = Color3.fromRGB(170, 245, 255),
+		extra = "moon",
+		glow = Color3.fromRGB(130, 170, 255),
+	},
+	fenix_caos = {
+		plan = "bird",
+		size = 2,
+		body = Color3.fromRGB(110, 30, 150),
+		accent = Color3.fromRGB(255, 170, 40),
+		belly = Color3.fromRGB(255, 120, 90),
+		wings = "flame",
+		tail = "flame",
+		eyes = Color3.fromRGB(255, 240, 140),
+		extra = "crest",
+		glow = Color3.fromRGB(255, 90, 160),
+	},
 	-- Huevo de la Tormenta
 	libelula = {
 		plan = "bug",

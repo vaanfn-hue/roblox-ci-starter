@@ -63,6 +63,9 @@ PetPowers.BY_KIND = {
 	aguila = { kind = "salto", amount = 0.3 },
 	dragon_rayo = { kind = "velocidad", amount = 0.18 },
 	quimera = { kind = "suerte", amount = 0.5 },
+	-- Pase de temporada
+	zorro_estelar = { kind = "velocidad", amount = 0.14 },
+	fenix_caos = { kind = "vida" },
 } :: { [string]: Power }
 
 local ICONS: { [PowerKind]: string } = {

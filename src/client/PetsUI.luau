@@ -474,6 +474,8 @@ function PetsUI.mount(gui: ScreenGui, options: Options): Handle
 		if open then
 			panel.Visible = true
 			render()
+			-- Por si ha llegado una mascota por otro lado (pase de temporada).
+			task.spawn(request, "get")
 			local scale = Theme.scaleOf(panel)
 			scale.Scale = 0.85
 			Theme.tween(scale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)

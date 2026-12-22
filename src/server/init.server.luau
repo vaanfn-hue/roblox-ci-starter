@@ -24,6 +24,7 @@ local LobbyService = require(script.LobbyService)
 local SocialService = require(script.SocialService)
 local QuestService = require(script.QuestService)
 local ShopService = require(script.ShopService)
+local SeasonPassService = require(script.SeasonPassService)
 local WorldDressing = require(script.WorldDressing)
 
 -- Ambiente y decoración (solo visual).
@@ -102,6 +103,7 @@ PlayerStore.start({
 		SocialService.load(player)
 		QuestService.load(player)
 		ShopService.load(player)
+		SeasonPassService.load(player)
 		TutorialService.load(player)
 		checkDaily(player)
 	end,
@@ -483,6 +485,15 @@ QuestService.start({
 	notify = function(player: Player, message: string)
 		notifyRemote:FireClient(player, message)
 	end,
+})
+
+-- Pase de temporada gratis: experiencia por jugar y un premio por nivel.
+SeasonPassService.start({
+	remote = ReplicatedStorage.Remotes.SeasonPass :: RemoteFunction,
+	notify = function(player: Player, message: string)
+		notifyRemote:FireClient(player, message)
+	end,
+	petsChanged = refreshPetMultiplier,
 })
 
 -- Hub con vida: pantalla de la ronda en directo, estatuas de los campeones y erupción de la caldera.

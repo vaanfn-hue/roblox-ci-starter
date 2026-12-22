@@ -450,6 +450,17 @@ Cada día (medianoche UTC) salen **3 misiones**, las mismas para todos ese día 
 - **Añadir una misión:** una entrada en `Quests.POOL`. Si es de un tipo nuevo, llama a `PlayerDataService.quest(jugador, "tipo", cantidad)` donde pase.
 - Se guarda en `progress.quests` con el resto de datos del jugador.
 
+## Pase de temporada (gratis)
+
+Un camino de **30 niveles** que se sube jugando, con un premio por nivel (`src/shared/SeasonPass.luau`). No cuesta Robux.
+
+- **Temporadas:** duran 30 días y son iguales para todos (salen de la fecha UTC; la 1 empezó el 21-12-2026). Para mover el inicio, cambia `FIRST_DAY`.
+- **Experiencia:** ronda, victoria, eliminación, Núcleo, orbes, misiones y cofre del día (tabla `SeasonPass.XP`). Comprar mejoras o huevos no da.
+- **Premios:** monedas (en segundos de ingresos), pociones, 4 cosméticos y 2 mascotas que solo salen aquí. Se cobran en el panel 🎟️, uno a uno o todos.
+- **Nada se pierde:** si un premio no cabe (50 mascotas, poción al máximo) se cobra más tarde. Al acabar la temporada, lo ganado sin cobrar se paga solo. Un cosmético que ya tenías se cambia por monedas.
+- Los cosméticos exclusivos llevan `exclusive = true` en `Shop.luau`, y las mascotas `egg = "pase"` en `Pets.luau`.
+- Se guarda en `progress.seasonPass`. El simulador de economía no lo tiene en cuenta.
+
 ## Monetización (Robux)
 
 | Artículo | Tipo | Qué da |
