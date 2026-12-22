@@ -41,7 +41,7 @@ export type RoundContext = {
 	alivePlayers: () -> { Player },
 	isAlive: (player: Player) -> boolean,
 	-- Empuja a un jugador; el servidor comprueba que se aplica (MovementGuard).
-	knockback: (player: Player, velocity: Vector3) -> (),
+	knockback: (player: Player, velocity: Vector3, seconds: number?) -> (),
 }
 
 -- Progreso guardado del jugador (PlayerDataService). nil = sus datos no están cargados.
@@ -505,8 +505,8 @@ function RoundService.start(options: Options)
 				return alivePlayers(r)
 			end,
 			notify = options.notify,
-			knockback = function(player, velocity)
-				r.guard:push(player, velocity)
+			knockback = function(player, velocity, seconds)
+				r.guard:push(player, velocity, seconds)
 			end,
 		})
 
@@ -619,8 +619,8 @@ function RoundService.start(options: Options)
 			isAlive = function(player)
 				return r.alive[player] == true
 			end,
-			knockback = function(player, velocity)
-				r.guard:push(player, velocity)
+			knockback = function(player, velocity, seconds)
+				r.guard:push(player, velocity, seconds)
 			end,
 		}
 		RoundService.roundStarted:fire(r.id, players, context)

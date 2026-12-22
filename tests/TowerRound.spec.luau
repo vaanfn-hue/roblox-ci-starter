@@ -273,33 +273,23 @@ describe("TowerRound: Arpón y Gancho", function()
 		expect(TowerRound.pickTarget(0, 0, 0, 0, points, 4, 45, 0.9)).toBe(nil)
 	end)
 
-	it("el vuelo calculado acaba donde se apunta (empujón fijo y luego parábola)", function()
-		local gravity, hold = 196.2, 0.25
+	it("el vuelo calculado acaba donde se apunta (horizontal fijo y parábola vertical)", function()
+		local gravity = 196.2
 		local cases = {
 			{ point(0, 20, 0), point(30, 20, 0) },
 			{ point(0, 20, 0), point(-20, 32, 25) },
 			{ point(0, 40, 0), point(8, 26, -8) },
+			{ point(0, 0, 0), point(5, 45, 0) },
 		}
 		for _, case in cases do
 			local from, to = case[1], case[2]
-			local v = TowerRound.launchVelocity(from, to, gravity, hold)
-			-- Simulación: `hold` segundos a velocidad fija y luego caída libre hasta pasar `to` en horizontal.
-			local x, y, z = from.x + v.x * hold, from.y + v.y * hold, from.z + v.z * hold
-			local vy = v.y
-			local dt = 1 / 240
-			local total = math.sqrt((to.x - from.x) ^ 2 + (to.z - from.z) ^ 2)
-			local horizontalSpeed = math.sqrt(v.x * v.x + v.z * v.z)
-			local steps = math.floor((total / horizontalSpeed - hold) / dt + 0.5)
-			for _ = 1, steps do
-				x += v.x * dt
-				z += v.z * dt
-				y += vy * dt - 0.5 * gravity * dt * dt
-				vy -= gravity * dt
-			end
-			expect(math.abs(x - to.x) < 0.5).toBe(true)
-			expect(math.abs(z - to.z) < 0.5).toBe(true)
-			expect(math.abs(y - to.y) < 1).toBe(true)
-			expect(math.sqrt(v.x ^ 2 + v.y ^ 2 + v.z ^ 2) <= TowerRound.LAUNCH_MAX_SPEED).toBe(true)
+			local v = TowerRound.launchVelocity(from, to, gravity)
+			local t = v.seconds
+			expect(t >= TowerRound.LAUNCH_MIN_SECONDS).toBe(true)
+			expect(math.abs(from.x + v.x * t - to.x) < 1e-6).toBe(true)
+			expect(math.abs(from.z + v.z * t - to.z) < 1e-6).toBe(true)
+			expect(math.abs(from.y + v.y * t - 0.5 * gravity * t * t - to.y) < 1e-6).toBe(true)
+			expect(math.sqrt(v.x ^ 2 + v.y ^ 2 + v.z ^ 2) <= TowerRound.LAUNCH_MAX_SPEED + 1e-6).toBe(true)
 		end
 	end)
 

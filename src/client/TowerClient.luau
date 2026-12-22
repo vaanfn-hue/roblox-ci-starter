@@ -17,6 +17,7 @@ local player = Players.LocalPlayer
 local TowerClient = {}
 
 local MAX_PUSH_SPEED = 200
+local MAX_LAUNCH_SECONDS = 3
 
 -- Color de cada nivel de dificultad (DifficultyManager.LEVELS).
 local LEVEL_COLORS: { [string]: Color3 } = {
@@ -32,10 +33,13 @@ local function number(value: any): number
 end
 
 -- Empujón: una velocidad durante un instante (el Humanoid frenaría un cambio de velocidad directo).
-local function applyPush(velocity: any)
+-- Con `seconds` es un lanzamiento (Arpón, Gancho): la velocidad horizontal se mantiene todo el vuelo y la
+-- vertical la lleva la gravedad, para caer justo donde calculó el servidor.
+local function applyPush(velocity: any, seconds: any)
 	if typeof(velocity) ~= "Vector3" or velocity.Magnitude > MAX_PUSH_SPEED then
 		return
 	end
+	local launch = if type(seconds) == "number" then math.clamp(seconds, 0.1, MAX_LAUNCH_SECONDS) else nil
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root == nil then
@@ -49,10 +53,18 @@ local function applyPush(velocity: any)
 	mover.Attachment0 = attachment
 	mover.RelativeTo = Enum.ActuatorRelativeTo.World
 	mover.MaxForce = math.huge
-	mover.VectorVelocity = velocity
+	if launch then
+		mover.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+		mover.PrimaryTangentAxis = Vector3.xAxis
+		mover.SecondaryTangentAxis = Vector3.zAxis
+		mover.PlaneVelocity = Vector2.new(velocity.X, velocity.Z)
+		root.AssemblyLinearVelocity = velocity
+	else
+		mover.VectorVelocity = velocity
+	end
 	mover.Parent = root
 	Effects.shake(0.4, 0.35)
-	task.delay(MovementRules.PUSH_SECONDS, function()
+	task.delay(launch or MovementRules.PUSH_SECONDS, function()
 		mover:Destroy()
 		attachment:Destroy()
 	end)

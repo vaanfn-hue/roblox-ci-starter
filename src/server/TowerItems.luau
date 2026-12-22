@@ -8,7 +8,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local MovementRules = require(ReplicatedStorage.Shared.MovementRules)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 
 local TowerItems = {}
@@ -21,7 +20,7 @@ export type Dependencies = {
 	isAlive: (player: Player) -> boolean,
 	alivePlayers: () -> { Player },
 	notify: (player: Player, message: string) -> (),
-	knockback: (player: Player, velocity: Vector3) -> (), -- empuja y vigila que se aplique
+	knockback: (player: Player, velocity: Vector3, seconds: number?) -> (), -- empuja (o lanza) y vigila
 }
 
 export type TowerItems = {
@@ -331,8 +330,8 @@ function TowerItems._harpoon(self: any, player: Player, root: BasePart): boolean
 		return true
 	end
 	local landing = TowerRound.harpoonLanding(pointOf(root.Position), points[index])
-	local v = TowerRound.launchVelocity(points[index], landing, Workspace.Gravity, MovementRules.PUSH_SECONDS)
-	self._deps.knockback(target, Vector3.new(v.x, v.y, v.z))
+	local v = TowerRound.launchVelocity(points[index], landing, Workspace.Gravity)
+	self._deps.knockback(target, Vector3.new(v.x, v.y, v.z), v.seconds)
 	notify(target, `🔱 ¡{player.DisplayName} te ha arponeado!`)
 	notify(player, `🔱 Has arponeado a {target.DisplayName}`)
 	return true
@@ -366,9 +365,8 @@ function TowerItems._grapple(self: any, player: Player, root: BasePart): boolean
 		return false
 	end
 	rope(root, parts[index], GRAPPLE_COLOR)
-	local v =
-		TowerRound.launchVelocity(pointOf(root.Position), points[index], Workspace.Gravity, MovementRules.PUSH_SECONDS)
-	self._deps.knockback(player, Vector3.new(v.x, v.y, v.z))
+	local v = TowerRound.launchVelocity(pointOf(root.Position), points[index], Workspace.Gravity)
+	self._deps.knockback(player, Vector3.new(v.x, v.y, v.z), v.seconds)
 	return true
 end
 

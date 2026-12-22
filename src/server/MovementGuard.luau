@@ -32,6 +32,7 @@ type PendingPush = {
 	start: Vector3,
 	velocity: Vector3,
 	expected: number,
+	seconds: number?,
 	best: number,
 	deadline: number,
 }
@@ -39,7 +40,7 @@ type PendingPush = {
 type Sample = { position: Vector3, time: number }
 
 export type MovementGuard = {
-	push: (self: MovementGuard, player: Player, velocity: Vector3) -> (),
+	push: (self: MovementGuard, player: Player, velocity: Vector3, seconds: number?) -> (),
 	sample: (self: MovementGuard, players: { Player }) -> (),
 	reset: (self: MovementGuard, player: Player) -> (),
 	forget: (self: MovementGuard, player: Player) -> (),
@@ -76,7 +77,7 @@ function MovementGuard.new(options: Options): MovementGuard
 end
 
 -- Aplica el empujón desde el servidor: toma el control físico del personaje un instante.
-function MovementGuard._enforce(self: any, player: Player, root: BasePart, velocity: Vector3)
+function MovementGuard._enforce(self: any, player: Player, root: BasePart, velocity: Vector3, seconds: number?)
 	self._enforced += 1
 	self._lastPush[player] = os.clock()
 	warn(`[MovementGuard] {player.Name} no aplicó un empujón: lo aplica el servidor`)
@@ -91,9 +92,18 @@ function MovementGuard._enforce(self: any, player: Player, root: BasePart, veloc
 	mover.Attachment0 = attachment
 	mover.RelativeTo = Enum.ActuatorRelativeTo.World
 	mover.MaxForce = math.huge
-	mover.VectorVelocity = velocity
+	if seconds then
+		-- Lanzamiento (Arpón, Gancho): solo se fija la velocidad horizontal; la vertical la lleva la gravedad.
+		mover.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+		mover.PrimaryTangentAxis = Vector3.xAxis
+		mover.SecondaryTangentAxis = Vector3.zAxis
+		mover.PlaneVelocity = Vector2.new(velocity.X, velocity.Z)
+		root.AssemblyLinearVelocity = velocity
+	else
+		mover.VectorVelocity = velocity
+	end
 	mover.Parent = root
-	task.delay(MovementRules.PUSH_SECONDS, function()
+	task.delay(seconds or MovementRules.PUSH_SECONDS, function()
 		mover:Destroy()
 		attachment:Destroy()
 		if tookOwnership and root.Parent and player.Parent then
@@ -126,7 +136,7 @@ function MovementGuard._watchPushes(self: any)
 				table.remove(pending, i) -- se movió: todo bien
 			elseif now >= push.deadline then
 				table.remove(pending, i)
-				self:_enforce(push.player, push.root, push.velocity)
+				self:_enforce(push.player, push.root, push.velocity, push.seconds)
 			end
 		end
 		if #pending == 0 and self._connection then
@@ -136,14 +146,14 @@ function MovementGuard._watchPushes(self: any)
 	end)
 end
 
-function MovementGuard.push(self: any, player: Player, velocity: Vector3)
+function MovementGuard.push(self: any, player: Player, velocity: Vector3, seconds: number?)
 	local root = rootOf(player)
 	if root == nil then
 		return
 	end
 	local now = os.clock()
 	self._lastPush[player] = now
-	self._options.remote:FireClient(player, velocity)
+	self._options.remote:FireClient(player, velocity, seconds)
 	local expected = MovementRules.expectedDistance(velocity.X, velocity.Z)
 	if expected < MovementRules.MIN_EXPECTED then
 		return
@@ -156,6 +166,7 @@ function MovementGuard.push(self: any, player: Player, velocity: Vector3)
 		start = root.Position,
 		velocity = velocity,
 		expected = expected,
+		seconds = seconds,
 		best = -math.huge,
 		deadline = now + wait,
 	})

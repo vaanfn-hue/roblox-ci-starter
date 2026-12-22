@@ -126,7 +126,7 @@ TowerRound.PUSH_LIFT = 30
 -- ===== Arpón y Gancho =====
 -- Los dos apuntan hacia donde mira el personaje (en horizontal): eligen el objetivo más centrado en un
 -- cono delante de ti. El Arpón trae a un rival hasta tu torre; el Gancho te lanza a ti encima de una
--- torre o bloque. Ambos usan un empujón calculado para caer justo en el sitio (ver launchVelocity).
+-- torre o bloque. Ambos usan un lanzamiento calculado para caer justo en el sitio (ver launchVelocity).
 TowerRound.HARPOON_RANGE = 45
 TowerRound.HARPOON_MIN = 4
 TowerRound.HARPOON_AIM = 0.9 -- coseno del cono de apuntado (unos 25°)
@@ -136,6 +136,7 @@ TowerRound.GRAPPLE_MIN = 6
 TowerRound.GRAPPLE_AIM = 0.85 -- unos 30°
 TowerRound.LAUNCH_SPEED = 55 -- velocidad horizontal de referencia del vuelo (studs/s)
 TowerRound.LAUNCH_MAX_SPEED = 190 -- por debajo del tope que acepta el cliente (200)
+TowerRound.LAUNCH_MIN_SECONDS = 0.4
 
 export type Point = { x: number, y: number, z: number }
 
@@ -172,21 +173,21 @@ function TowerRound.pickTarget(
 	return best
 end
 
--- Velocidad del empujón para ir de `from` a `to`. El empujón mantiene la velocidad fija `hold` segundos
--- (sin gravedad) y luego vuela libre: se resuelve el tiempo total para que la parábola acabe en `to`.
-function TowerRound.launchVelocity(from: Point, to: Point, gravity: number, hold: number): Point
+-- Lanzamiento de `from` a `to`: la velocidad horizontal se mantiene fija todo el vuelo (`seconds`) y en vertical
+-- manda la gravedad, así que la parábola acaba justo en `to`. Devuelve la velocidad inicial y la duración.
+export type Launch = { x: number, y: number, z: number, seconds: number }
+
+function TowerRound.launchVelocity(from: Point, to: Point, gravity: number): Launch
 	local dx, dy, dz = to.x - from.x, to.y - from.y, to.z - from.z
 	local distance = math.sqrt(dx * dx + dz * dz)
-	local total = math.max(distance / TowerRound.LAUNCH_SPEED, hold + 0.35)
-	local free = total - hold
-	local vy = (dy + 0.5 * gravity * free * free) / total
-	local velocity = { x = dx / total, y = vy, z = dz / total }
-	local speed = math.sqrt(velocity.x ^ 2 + velocity.y ^ 2 + velocity.z ^ 2)
-	if speed > TowerRound.LAUNCH_MAX_SPEED then
-		local scale = TowerRound.LAUNCH_MAX_SPEED / speed
-		velocity = { x = velocity.x * scale, y = velocity.y * scale, z = velocity.z * scale }
+	local total = math.max(distance / TowerRound.LAUNCH_SPEED, TowerRound.LAUNCH_MIN_SECONDS)
+	local vy = (dy + 0.5 * gravity * total * total) / total
+	-- Muy alto: se alarga el vuelo hasta que la velocidad entra en el tope.
+	while math.sqrt((distance / total) ^ 2 + vy * vy) > TowerRound.LAUNCH_MAX_SPEED and total < 3 do
+		total += 0.05
+		vy = (dy + 0.5 * gravity * total * total) / total
 	end
-	return velocity
+	return { x = dx / total, y = vy, z = dz / total, seconds = total }
 end
 
 -- Dónde cae el rival del Arpón: un poco delante de quien lo lanza, a su altura.
