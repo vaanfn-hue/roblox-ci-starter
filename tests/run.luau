@@ -30,6 +30,7 @@ local SPECS = {
 	"Unlocks.spec.luau",
 	"GhostVote.spec.luau",
 	"SeasonPass.spec.luau",
+	"ScreenFit.spec.luau",
 }
 require("./Economy.spec")
 require("./Simulate.spec")
@@ -54,6 +55,7 @@ require("./Eggs.spec")
 require("./Unlocks.spec")
 require("./GhostVote.spec")
 require("./SeasonPass.spec")
+require("./ScreenFit.spec")
 
 -- Si alguien crea un spec y olvida registrarlo, el CI falla en vez de saltárselo.
 local registered = {}

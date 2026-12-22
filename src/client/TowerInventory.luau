@@ -24,6 +24,7 @@ local player = Players.LocalPlayer
 
 local SLOT_WIDTH = 92
 local SLOT_HEIGHT = 104
+local THUMB_SPACE = 480 -- lo que ocupan a los lados los controles táctiles
 
 local COLORS = ItemModels.COLORS
 
@@ -272,6 +273,13 @@ function TowerInventory.start(gui: ScreenGui)
 			slot.stroke.Thickness = if selected then 4 else 2
 			slot.stroke.Transparency = if selected then 0 else 0.25
 		end
+		-- Muchos objetos en una pantalla estrecha: la fila se encoge para no meterse bajo los pulgares.
+		local count = #visibleSlots()
+		local width = count * (SLOT_WIDTH + 10)
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local auto = gui:FindFirstChild("AutoScale") :: UIScale?
+		local free = gui.AbsoluteSize.X / (if auto then auto.Scale else 1) - (if touch then THUMB_SPACE else 40)
+		Theme.scaleOf(bar).Scale = if width > 0 then math.clamp(free / width, 0.5, 1) else 1
 	end
 
 	-- "¡Te ha tocado!": el icono salta en el centro y vuela hasta su casilla.

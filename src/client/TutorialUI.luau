@@ -8,6 +8,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local Format = require(ReplicatedStorage.Shared.Format)
 local Tutorial = require(ReplicatedStorage.Shared.Tutorial)
@@ -196,7 +197,9 @@ function TutorialUI.start(gui: ScreenGui)
 		end
 		header.Text = `🎯 OBJETIVO {index}/{#Tutorial.STEPS}`
 		title.Text = step.title
-		hint.Text = step.hint
+		-- En pantallas táctiles sobra lo de las teclas.
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		hint.Text = if touch then (string.gsub(step.hint, " %([^()]*tecla %a%)", "")) else step.hint
 		local glyph = badge:FindFirstChild("Glyph") :: TextLabel?
 		if glyph then
 			glyph.Text = step.icon

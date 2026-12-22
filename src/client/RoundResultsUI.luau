@@ -34,6 +34,7 @@ function RoundResultsUI.start(gui: ScreenGui)
 		Visible = false,
 		ZIndex = 12,
 	})
+	Theme.fit(panel, gui)
 	local border = panel:FindFirstChildOfClass("UIStroke") :: UIStroke
 	border.Thickness = 3
 	border.Transparency = 0
@@ -180,9 +181,9 @@ function RoundResultsUI.start(gui: ScreenGui)
 			then ColorSequence.new(Color3.new(1, 1, 1), Theme.colors.yellow)
 			else ColorSequence.new(Color3.new(1, 1, 1), Theme.colors.muted)
 		panel.Visible = true
-		local scale = Theme.scaleOf(panel)
-		scale.Scale = 0.5
-		Theme.tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+		local scale, rest = Theme.scaleOf(panel), Theme.restScale(panel)
+		scale.Scale = rest * 0.5
+		Theme.tween(scale, 0.45, { Scale = rest }, Enum.EasingStyle.Back)
 		if won then
 			Effects.confetti()
 			Effects.flash(Theme.colors.gold, 0.4, 0.8)

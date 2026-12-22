@@ -45,6 +45,7 @@ type Prediction = { part: Part, expires: number }
 
 local current: State? = nil
 local aiming = false
+local tapped: Vector2? = nil -- punto que se acaba de tocar en la pantalla táctil
 local predictions: { [string]: Prediction } = {}
 
 function TowerAim.current(): State?
@@ -132,11 +133,14 @@ end
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
 
--- Rayo de la mira: por el centro si apuntas (o juegas con mando); si no, por el cursor o el dedo.
+-- Rayo de la mira: por el cursor en PC sin apuntar; por el centro si apuntas o juegas con mando o en móvil.
+-- En móvil, si tocas un punto de la pantalla, va a donde has tocado (tapped).
 -- Empieza a la altura del personaje para no chocar con lo que hay entre él y la cámara.
 local function aimRay(camera: Camera, root: BasePart): Ray
 	local spot = camera.ViewportSize / 2
-	if not aiming and UserInputService.PreferredInput ~= Enum.PreferredInput.Gamepad then
+	if tapped then
+		spot = tapped
+	elseif not aiming and UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
 		spot = UserInputService:GetMouseLocation()
 	end
 	local ray = camera:ViewportPointToRay(spot.X, spot.Y)
@@ -312,14 +316,14 @@ local function touchButton(parent: Instance, name: string, text: string, positio
 		Name = name,
 		AnchorPoint = Vector2.new(1, 1),
 		Position = position,
-		Size = UDim2.fromOffset(68, 68),
+		Size = UDim2.fromOffset(72, 72),
 		BackgroundColor3 = color,
 		BackgroundTransparency = 0.25,
 		Text = text,
 		TextSize = 30,
 		Visible = false,
 	}, parent) :: TextButton
-	Theme.corner(button, 34)
+	Theme.corner(button, 60)
 	Theme.stroke(button, Color3.new(1, 1, 1), 2, 0.4)
 	return button
 end
@@ -348,6 +352,23 @@ function TowerAim.start()
 	}, 18)
 	local aimButton = touchButton(screen, "AimButton", "🎯", UDim2.new(1, -24, 1, -190), Theme.colors.blue)
 	local useButton = touchButton(screen, "UseButton", "✊", UDim2.new(1, -104, 1, -190), Theme.colors.orange)
+
+	-- Alrededor del botón de saltar de Roblox, al alcance del pulgar: ✊ a su izquierda y 🎯 encima.
+	local function placeTouchButtons()
+		local playerGui = player:FindFirstChildOfClass("PlayerGui")
+		local touchGui = if playerGui then playerGui:FindFirstChild("TouchGui") else nil
+		local jump = if touchGui then touchGui:FindFirstChild("JumpButton", true) :: GuiObject? else nil
+		if jump == nil or jump.AbsoluteSize.X < 10 then
+			return
+		end
+		local corner = jump.AbsolutePosition - screen.AbsolutePosition
+		local size = math.clamp(jump.AbsoluteSize.X, 72, 100)
+		local middle = jump.AbsoluteSize / 2
+		useButton.Size = UDim2.fromOffset(size, size)
+		useButton.Position = UDim2.fromOffset(corner.X - 16, corner.Y + middle.Y + size / 2)
+		aimButton.Size = UDim2.fromOffset(size, size)
+		aimButton.Position = UDim2.fromOffset(corner.X + middle.X + size / 2, corner.Y - 16)
+	end
 
 	-- ----- Entrada -----
 	local context = Instance.new("InputContext")
@@ -455,13 +476,31 @@ function TowerAim.start()
 		end
 	end)
 
+	-- En táctil, un toque en la pantalla apunta a ese punto solo para ese uso.
+	local function tapAt(spot: Vector2)
+		local tool, character = equipped(), player.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		local arena, camera = Workspace:FindFirstChild("TowerArena"), Workspace.CurrentCamera
+		if tool and root and humanoid and arena and camera then
+			tapped = spot
+			current = resolve(tool:GetAttribute("TowerItem") :: string, root, humanoid, arena, camera)
+			tapped = nil
+		end
+	end
+
 	-- Clic, toque o R2 con el objeto en la mano: Roblox ya avisa (y no cuenta los clics en botones).
 	local connected: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 	local function onCharacter(character: Model)
 		local function onChild(child: Instance)
 			if child:IsA("Tool") and child:GetAttribute("TowerItem") ~= nil and not connected[child] then
 				connected[child] = true
-				child.Activated:Connect(press)
+				child.Activated:Connect(function()
+					if UserInputService.PreferredInput == Enum.PreferredInput.Touch and not aiming then
+						tapAt(UserInputService:GetMouseLocation())
+					end
+					press()
+				end)
 				child.Deactivated:Connect(release)
 			end
 		end
@@ -483,6 +522,7 @@ function TowerAim.start()
 	-- ----- Cámara y personaje -----
 	local turned: Humanoid? = nil -- a quién se le ha quitado el giro automático
 	local settled = true
+	local placedAt = 0
 	local function zoom(dt: number, camera: Camera, humanoid: Humanoid?)
 		if settled and not aiming then
 			return
@@ -521,8 +561,10 @@ function TowerAim.start()
 
 		local wasAiming = aiming
 		aiming = ready and (aimHeld or aimToggled)
+		local input = UserInputService.PreferredInput
+		local touch = input == Enum.PreferredInput.Touch
+		crosshair.Visible = aiming or (ready and touch)
 		if aiming ~= wasAiming then
-			crosshair.Visible = aiming
 			UserInputService.MouseIconEnabled = not aiming
 			if aiming then
 				settled = false
@@ -537,8 +579,10 @@ function TowerAim.start()
 		end
 		zoom(dt, camera, humanoid)
 
-		local input = UserInputService.PreferredInput
-		local touch = input == Enum.PreferredInput.Touch
+		if ready and touch and now - placedAt > 0.5 then
+			placedAt = now
+			placeTouchButtons()
+		end
 		aimButton.Visible = ready and touch
 		useButton.Visible = ready and touch
 		aimButton.BackgroundTransparency = if aiming then 0 else 0.25

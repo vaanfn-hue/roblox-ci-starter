@@ -17,6 +17,7 @@ local PetWorld = require(script.PetWorld)
 local EggStands = require(script.EggStands)
 local LobbyClient = require(script.LobbyClient)
 local LobbyLife = require(script.LobbyLife)
+local LightBudget = require(script.LightBudget)
 local CoinShopUI = require(script.CoinShopUI)
 local MarketStalls = require(script.MarketStalls)
 local RoundResultsUI = require(script.RoundResultsUI)
@@ -178,11 +179,22 @@ local function makeActionButton(
 	return { button = button, badge = badge, title = title, detail = detail, hint = hint, accent = accent }
 end
 
-local upgrade = makeActionButton("BuyUpgradeButton", 1, 230, 88, Theme.icons.upgrade, COLOR_UPGRADE)
+-- En móvil los botones de los lados son cuadrados: la barra queda en el centro, lejos de los pulgares.
+local compactBar = Theme.isCompact()
+local SIDE_WIDTH = if compactBar then 96 else 214
+local SIDE_HEIGHT = if compactBar then 96 else 88
+local upgrade = makeActionButton(
+	"BuyUpgradeButton",
+	1,
+	if compactBar then 96 else 230,
+	SIDE_HEIGHT,
+	Theme.icons.upgrade,
+	COLOR_UPGRADE
+)
 -- Lo principal del juego, en el centro y más grande que lo demás. El texto lo pone SpectateUI.
 local play = makeActionButton("PlayButton", 2, 280, 112, "⚔️", COLOR_PLAY)
-local rebirth = makeActionButton("RebirthButton", 3, 214, 88, Theme.icons.rebirth, COLOR_REBIRTH)
-local petsButton = makeActionButton("PetsButton", 4, 96, 88, Theme.icons.paw, COLOR_PETS)
+local rebirth = makeActionButton("RebirthButton", 3, SIDE_WIDTH, SIDE_HEIGHT, Theme.icons.rebirth, COLOR_REBIRTH)
+local petsButton = makeActionButton("PetsButton", 4, 96, SIDE_HEIGHT, Theme.icons.paw, COLOR_PETS)
 petsButton.title.Text = "Mascotas"
 petsButton.detail.Text = "x1"
 
@@ -190,8 +202,8 @@ petsButton.detail.Text = "x1"
 local progressTrack = Theme.new("Frame", {
 	Name = "ProgressTrack",
 	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, BADGE_TEXT_LEFT, 1, -10),
-	Size = UDim2.new(1, -BADGE_TEXT_LEFT - 14, 0, 8),
+	Position = if compactBar then UDim2.new(0, 10, 1, -4) else UDim2.new(0, BADGE_TEXT_LEFT, 1, -10),
+	Size = if compactBar then UDim2.new(1, -20, 0, 6) else UDim2.new(1, -BADGE_TEXT_LEFT - 14, 0, 8),
 	BackgroundColor3 = Theme.colors.dark,
 	BackgroundTransparency = 0.4,
 	BorderSizePixel = 0,
@@ -323,7 +335,9 @@ local function refresh()
 	local gainText = if gain < 100 then Format.decimal(gain, 1) else Format.number(gain)
 	upgrade.title.Text = `MEJORA {w.upgrades + 1}`
 	if not flashing[upgrade.button] then
-		upgrade.detail.Text = `💰 {Format.number(price)} · +{gainText}/s`
+		upgrade.detail.Text = if compactBar
+			then `💰 {Format.number(price)}`
+			else `💰 {Format.number(price)} · +{gainText}/s`
 		setEnabledLook(upgrade, Economy.canAfford(w, price))
 	end
 
@@ -342,11 +356,17 @@ local function refresh()
 	end
 	if os.clock() < confirmUntil then
 		rebirth.title.Text = "¿SEGURO?"
-		rebirth.detail.Text = "Pierdes monedas y mejoras"
+		rebirth.detail.Text = if compactBar then "Pierdes monedas" else "Pierdes monedas y mejoras"
 		setEnabledLook(rebirth, true, COLOR_CONFIRM)
 	else
-		rebirth.title.Text = `REBIRTH {multiplierText(w.rebirths + 1)}`
-		rebirth.detail.Text = if ready then "¡Listo! Pulsa" else `{Format.number(w.coins)} / {Format.number(cost)}`
+		rebirth.title.Text = if compactBar then "REBIRTH" else `REBIRTH {multiplierText(w.rebirths + 1)}`
+		if ready then
+			rebirth.detail.Text = if compactBar then "¡Listo!" else "¡Listo! Pulsa"
+		else
+			rebirth.detail.Text = if compactBar
+				then Format.number(cost)
+				else `{Format.number(w.coins)} / {Format.number(cost)}`
+		end
 		setEnabledLook(rebirth, ready)
 	end
 end
@@ -507,6 +527,7 @@ EggStands.start(petsPanel.openEgg)
 -- Hub: erupción de la caldera, orbes y música de fondo.
 LobbyClient.start(gui)
 LobbyLife.start()
+LightBudget.start()
 
 petsAction.Pressed:Connect(function()
 	if not UnlocksUI.isOpen("mascotas") then

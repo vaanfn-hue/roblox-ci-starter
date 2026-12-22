@@ -5,8 +5,12 @@
 -- Las medidas están en píxeles para una pantalla de 1280x720; Theme.autoScale lo adapta a móvil,
 -- tablet y PC con un solo UIScale.
 
+local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+
+local ScreenFit = require(ReplicatedStorage.Shared.ScreenFit)
 
 local Theme = {}
 
@@ -258,11 +262,17 @@ function Theme.tween(
 	return tween
 end
 
+-- Escala en reposo: 1, o menos si es un panel que se ha encogido para caber (Theme.fit).
+function Theme.restScale(object: GuiObject): number
+	local rest = object:GetAttribute("RestScale")
+	return if type(rest) == "number" then rest else 1
+end
+
 -- Rebote rápido (al comprar, al recibir algo, al pulsar).
 function Theme.pop(object: GuiObject, amount: number?)
-	local scale = Theme.scaleOf(object)
-	scale.Scale = 1 + (amount or 0.12)
-	Theme.tween(scale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+	local scale, rest = Theme.scaleOf(object), Theme.restScale(object)
+	scale.Scale = rest * (1 + (amount or 0.12))
+	Theme.tween(scale, 0.35, { Scale = rest }, Enum.EasingStyle.Back)
 end
 
 -- Botón con acento de color, borde y animaciones de ratón/toque.
@@ -434,17 +444,24 @@ function Theme.keycap(parent: Instance): TextLabel
 	return key
 end
 
--- Un UIScale para toda la pantalla: 1 en 1280x720, más pequeño en móvil y algo mayor en 4K.
-function Theme.autoScale(gui: ScreenGui)
-	local scale = Theme.new("UIScale", { Name = "AutoScale" }, gui)
-	local function update()
-		local camera = Workspace.CurrentCamera
-		if camera == nil then
-			return
-		end
-		local size = camera.ViewportSize
-		scale.Scale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.5, 1.3)
+-- Tamaño de la pantalla y de la parte libre bajo la barra de Roblox.
+local function screenSizes(gui: ScreenGui?): (Vector2, Vector2)
+	local camera = Workspace.CurrentCamera
+	local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+	local safe = if gui then gui.AbsoluteSize else Vector2.zero
+	if safe.X <= 1 or safe.Y <= 1 then
+		safe = view - (GuiService:GetGuiInset())
 	end
+	return view, safe
+end
+
+-- ¿Es una pantalla de móvil? (Se mira al construir la interfaz.)
+function Theme.isCompact(): boolean
+	local _, safe = screenSizes(nil)
+	return ScreenFit.isCompact(safe.Y)
+end
+
+local function onScreenChange(gui: ScreenGui, update: () -> ())
 	local function watch()
 		local camera = Workspace.CurrentCamera
 		if camera then
@@ -453,7 +470,38 @@ function Theme.autoScale(gui: ScreenGui)
 		update()
 	end
 	Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(watch)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(update)
 	watch()
+end
+
+local function autoScaleFor(gui: ScreenGui): number
+	local view, safe = screenSizes(gui)
+	return ScreenFit.scale(view.X, view.Y, safe.X, safe.Y)
+end
+
+-- Un UIScale para toda la pantalla: 1 en 1280x720, algo mayor en 4K y ajustado aparte en móvil (ScreenFit).
+function Theme.autoScale(gui: ScreenGui)
+	local scale = Theme.new("UIScale", { Name = "AutoScale" }, gui)
+	onScreenChange(gui, function()
+		scale.Scale = autoScaleFor(gui)
+	end)
+end
+
+-- Encoge un panel grande lo justo para que quepa. En móvil aprovecha también la franja de la barra de Roblox.
+function Theme.fit(panel: GuiObject, gui: ScreenGui)
+	local home = panel.Position
+	local function update()
+		local view, safe = screenSizes(gui)
+		local compact = ScreenFit.isCompact(safe.Y)
+		local scale = autoScaleFor(gui)
+		local width, height = panel.Size.X.Offset, panel.Size.Y.Offset
+		local rest = ScreenFit.panel(width, height, scale, safe.X, if compact then view.Y else safe.Y)
+		panel:SetAttribute("RestScale", rest)
+		Theme.scaleOf(panel).Scale = rest
+		panel.Position = if compact then UDim2.new(home.X, UDim.new(0.5, (safe.Y - view.Y) / 2 / scale)) else home
+	end
+	panel:GetPropertyChangedSignal("Size"):Connect(update)
+	onScreenChange(gui, update)
 end
 
 return Theme

@@ -64,11 +64,13 @@ function UiPolish.start(gui: ScreenGui)
 
 	local function watch(panel: GuiObject)
 		table.insert(panels, panel)
+		Theme.fit(panel, gui)
 		local scale = Theme.scaleOf(panel)
 		panel:GetPropertyChangedSignal("Visible"):Connect(function()
 			if panel.Visible then
-				scale.Scale = 0.9
-				TweenService:Create(scale, OPEN_TWEEN, { Scale = 1 }):Play()
+				local rest = Theme.restScale(panel)
+				scale.Scale = rest * 0.9
+				TweenService:Create(scale, OPEN_TWEEN, { Scale = rest }):Play()
 			end
 			refresh()
 		end)
