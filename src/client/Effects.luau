@@ -239,6 +239,11 @@ function Effects.floatText(center: Vector2, text: string, color: Color3)
 		ZIndex = 15,
 	}, 26)
 	Theme.tween(label, 1, { Position = UDim2.fromOffset(center.X, center.Y + 50), TextTransparency = 1 })
+	-- El borde se va con el texto: si no, queda una mancha oscura.
+	local stroke = label:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		Theme.tween(stroke, 1, { Transparency = 1 })
+	end
 	task.delay(1.1, function()
 		label:Destroy()
 	end)

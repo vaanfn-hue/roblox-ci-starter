@@ -18,6 +18,8 @@ local UnlocksUI = {}
 local CHECK_SECONDS = 0.5
 local CALM_SECONDS = 3.2 -- pantalla despejada este rato: deja sitio a "¡ELIMINADO!", la tabla y el objetivo
 
+local TAG_SECONDS = 8
+
 local open: { [string]: boolean } = {}
 
 -- ¿Ya se ve? Los atajos de teclado lo consultan para no usar un botón que aún no está.
@@ -43,6 +45,25 @@ local function snapshot(): Unlocks.Snapshot?
 		rebirths = stat("Rebirths"),
 		tutorialDone = Tutorial.isDone(step),
 	}
+end
+
+-- Etiqueta "¡NUEVO!" pegada a la esquina del botón un rato.
+local function tag(object: GuiObject)
+	local label = Theme.label(object, {
+		Name = "NewTag",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(30, 0),
+		Size = UDim2.fromOffset(70, 22),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Theme.colors.red,
+		Text = "¡NUEVO!",
+		ZIndex = object.ZIndex + 6,
+	}, 14)
+	Theme.corner(label, 8)
+	Theme.pop(label, 0.3)
+	task.delay(TAG_SECONDS, function()
+		label:Destroy()
+	end)
 end
 
 -- `features`: qué elementos de la pantalla enseña cada parte.
@@ -71,10 +92,9 @@ function UnlocksUI.start(gui: ScreenGui, features: { [string]: { GuiObject } })
 		end
 		task.wait() -- la barra se recoloca antes de medir dónde ha quedado
 		for _, object in features[feature] do
-			local center = Effects.centerOf(object)
 			Theme.pop(object, 0.25)
-			Effects.burstUI(center, Theme.colors.yellow, 14)
-			Effects.floatText(center - Vector2.new(0, 20), "¡NUEVO!", Theme.colors.yellow)
+			Effects.burstUI(Effects.centerOf(object), Theme.colors.yellow, 14)
+			tag(object)
 		end
 	end
 
