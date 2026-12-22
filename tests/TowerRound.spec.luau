@@ -199,6 +199,23 @@ describe("TowerRound: tamaño de las torres", function()
 		local width = TowerRound.CELL * TowerRound.TOWER_CELLS
 		expect(TowerRound.TOWER_SPACING - TowerRound.CELL - width >= 12).toBe(true)
 	end)
+
+	it("ningún hueco se cruza de un salto, tampoco de esquina a esquina", function()
+		-- Medido en Studio: con la velocidad de la ronda, un salto perfecto cruza 12 studs y no llega a 13.
+		local width = TowerRound.CELL * TowerRound.TOWER_CELLS
+		for _, arena in TowerRound.ARENAS do
+			for count = 2, TowerRound.MAX_PLAYERS do
+				local towers = TowerRound.layout(arena.id, count).towers
+				for i = 2, #towers do
+					for j = 1, i - 1 do
+						local gapX = math.max(0, math.abs(towers[i].x - towers[j].x) - width)
+						local gapZ = math.max(0, math.abs(towers[i].z - towers[j].z) - width)
+						expect(math.sqrt(gapX * gapX + gapZ * gapZ) >= 13).toBe(true)
+					end
+				end
+			end
+		end
+	end)
 end)
 
 describe("TowerRound: el Núcleo del centro", function()

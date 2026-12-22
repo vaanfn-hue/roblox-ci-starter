@@ -369,8 +369,8 @@ export type Layout = {
 }
 
 local function circle(count: number, minRadius: number): { { x: number, z: number } }
-	-- En línea recta entre vecinas (no por el arco), con 2 studs de margen por el redondeo a la rejilla.
-	local chord = TowerRound.TOWER_SPACING + 2
+	-- En línea recta entre vecinas (no por el arco). El margen es porque en diagonal las esquinas se acercan.
+	local chord = TowerRound.TOWER_SPACING + 7
 	local radius = math.max(minRadius, chord / (2 * math.sin(math.pi / math.max(count, 2))))
 	local list = {}
 	for i = 1, count do
@@ -413,9 +413,10 @@ function TowerRound.layout(arenaId: string, count: number): Layout
 				z = TowerRound.snap(TowerRound.ARENA_Z + spots[i].row * step),
 			})
 		end
-	elseif arenaId == "zigzag" then
+	elseif arenaId == "zigzag" and count < TowerRound.MAX_PLAYERS then
 		-- Dos filas desplazadas, a TOWER_SPACING del centro (ahí está el Núcleo).
-		local stepX = 12
+		-- Con la sala llena las filas no caben sin juntarse demasiado: se usa el círculo.
+		local stepX = spacing / 2
 		local offsetZ = spacing
 		for i = 1, count do
 			table.insert(towers, {
