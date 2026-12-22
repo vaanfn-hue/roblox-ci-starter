@@ -597,6 +597,7 @@ local function spawnOrb(folder: Folder, orb: Eruption.Orb, from: Vector3)
 				player:SetAttribute("OrbCoins", paid)
 				player:SetAttribute("OrbGold", orb.gold)
 				player:SetAttribute("OrbsCollected", (player:GetAttribute("OrbsCollected") or 0) + 1)
+				PlayerDataService.quest(player, "orb")
 				if orb.gold then
 					notify(player, `✨ ¡Orbe dorado! +{Format.number(paid)} monedas`)
 				end

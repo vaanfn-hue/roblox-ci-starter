@@ -56,6 +56,8 @@ export type Options = {
 	notify: (player: Player, message: string) -> (),
 	-- Poderes de las mascotas equipadas (PetPowers). Sin esto, nadie tiene poderes.
 	powers: ((player: Player) -> PetPowers.Totals)?,
+	-- Misiones diarias: avisa de eliminaciones ("kill") y segundos en el Núcleo ("nucleus").
+	quest: ((player: Player, kind: string, amount: number) -> ())?,
 }
 
 -- Velocidad y salto del personaje antes de los poderes, para dejarlos como estaban.
@@ -457,6 +459,9 @@ function RoundService.start(options: Options)
 		r.kills[attacker] = kills
 		feedCount += 1
 		setState("Feed", `{feedCount}|{attacker.UserId}|{attacker.DisplayName}|{victim.DisplayName}|{kills}`)
+		if options.quest then
+			options.quest(attacker, "kill", 1)
+		end
 		if r.alive[attacker] then
 			local bonus = math.floor((TowerRound.killBonus(kills) - 1) * 100 + 0.5)
 			local title = TowerRound.killTitle(kills)
@@ -790,6 +795,9 @@ function RoundService.start(options: Options)
 					local seconds, earned = TowerRound.nucleusTick(r.nucleus[player] or 0, TICK)
 					r.nucleus[player] = seconds
 					player:SetAttribute("NucleusProgress", seconds / TowerRound.NUCLEUS_SECONDS)
+					if options.quest then
+						options.quest(player, "nucleus", TICK)
+					end
 					for _ = 1, earned do
 						r.items:give(player, rollFor(r))
 					end

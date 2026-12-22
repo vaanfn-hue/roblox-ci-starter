@@ -73,6 +73,15 @@ end
 
 -- Lo engancha SocialService: cada victoria cuenta para el ranking semanal.
 PlayerDataService.onWin = nil :: ((player: Player) -> ())?
+-- Misiones diarias (QuestService): cada sistema avisa aquí cuando pasa algo que cuenta.
+PlayerDataService.onQuest = nil :: ((player: Player, kind: string, amount: number) -> ())?
+
+function PlayerDataService.quest(player: Player, kind: string, amount: number?)
+	local onQuest = PlayerDataService.onQuest
+	if onQuest then
+		onQuest(player, kind, amount or 1)
+	end
+end
 
 -- Suma monedas base (Economy.earn aplica el multiplicador de rebirth) y devuelve las que se han
 -- pagado de verdad, o nil si los datos no están cargados. Queda en el perfil: se guarda con él.
@@ -155,6 +164,7 @@ function PlayerDataService.beginTowerRound(player: Player): number?
 	local previous
 	progress.tower, previous = Progression.beginRound(progress.tower)
 	PlayerDataService.refreshProgress(player)
+	PlayerDataService.quest(player, "round")
 	return previous
 end
 
@@ -178,6 +188,7 @@ function PlayerDataService.finishTowerRound(
 		if onWin then
 			onWin(player)
 		end
+		PlayerDataService.quest(player, "win")
 	end
 	return summary
 end

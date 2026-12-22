@@ -1,5 +1,5 @@
 --!strict
--- UiPolish: lo común a todos los paneles grandes (mascotas, logros, ajustes, tienda de Robux).
+-- UiPolish: lo común a todos los paneles grandes (mascotas, logros, misiones, ajustes, tienda de Robux).
 --   · Fondo oscurecido detrás del panel abierto: el marcador y los botones de abajo quedan atenuados
 --     en vez de asomar por encima o por debajo del panel.
 --   · Animación al abrir: el panel crece un poco y aparece.
@@ -11,7 +11,7 @@ local Theme = require(script.Parent.Theme)
 
 local UiPolish = {}
 
-local PANELS = { "PetsPanel", "AchievementsPanel", "SettingsPanel", "RobuxShopPanel" }
+local PANELS = { "PetsPanel", "AchievementsPanel", "QuestsPanel", "SettingsPanel", "RobuxShopPanel" }
 local OPEN_TWEEN = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local FADE_TWEEN = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 

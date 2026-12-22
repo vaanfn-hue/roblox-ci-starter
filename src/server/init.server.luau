@@ -21,6 +21,7 @@ local TutorialService = require(script.TutorialService)
 local MonetizationService = require(script.MonetizationService)
 local LobbyService = require(script.LobbyService)
 local SocialService = require(script.SocialService)
+local QuestService = require(script.QuestService)
 local WorldDressing = require(script.WorldDressing)
 
 -- Ambiente y decoración (solo visual).
@@ -97,6 +98,7 @@ PlayerStore.start({
 		refreshZones(player, zones)
 		PlayerDataService.loadProgress(player)
 		SocialService.load(player)
+		QuestService.load(player)
 		TutorialService.load(player)
 		checkDaily(player)
 	end,
@@ -135,6 +137,7 @@ buyUpgradeRemote.OnServerInvoke = function(player: Player): BuyResult
 	if result.ok and profile then
 		-- Las mejoras se compran muy seguido: se juntan y se envían una vez por minuto.
 		Analytics.accumulate(player, false, "Shop", "Upgrade", result.spent or 0, profile.data.wallet.coins)
+		PlayerDataService.quest(player, "upgrade")
 	end
 	result.spent = nil
 	return result
@@ -226,6 +229,7 @@ petsRemote.OnServerInvoke = function(player: Player, action: any, petId: any): P
 			profile.data.wallet = nextWallet
 			refreshLeaderstats(player, nextWallet)
 			Analytics.spent(player, price, nextWallet.coins, "Shop", `Egg_{egg.id}`)
+			PlayerDataService.quest(player, "egg")
 			if pet then
 				local kind = Pets.kind(pet.kind)
 				Analytics.event(
@@ -387,6 +391,7 @@ RoundService.start({
 	powers = function(player: Player)
 		return PetPowers.total(Pets.decodeEquipped(player:GetAttribute("EquippedPets")))
 	end,
+	quest = PlayerDataService.quest,
 	notify = function(player: Player, message: string)
 		notifyRemote:FireClient(player, message)
 	end,
@@ -446,6 +451,13 @@ SocialService.start({
 	setTitleRemote = ReplicatedStorage.Remotes.SetTitle :: RemoteEvent,
 })
 PlayerDataService.onWin = SocialService.recordWin
+
+-- Misiones diarias: 3 retos al día con premio y cofre por racha.
+QuestService.start({
+	notify = function(player: Player, message: string)
+		notifyRemote:FireClient(player, message)
+	end,
+})
 
 -- Hub con vida: pantalla de la ronda en directo, estatuas de los campeones y erupción de la caldera.
 LobbyService.start({
