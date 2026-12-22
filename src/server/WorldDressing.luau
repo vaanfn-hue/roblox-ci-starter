@@ -2268,12 +2268,65 @@ local function rimSmoke(parent: Instance, center: Vector3)
 	end
 end
 
+-- Rocas flotantes entre las torres y la pared del cráter: suben y bajan despacio, con magma por debajo.
+local function floatingRocks(parent: Instance, center: Vector3)
+	for i = 1, 16 do
+		local angle = (i / 16) * math.pi * 2 + rng:NextNumber(-0.15, 0.15)
+		local radius = rng:NextNumber(96, 122)
+		local y = rng:NextNumber(32, 96)
+		local size = rng:NextNumber(4, 9)
+		local position = center + Vector3.new(math.cos(angle) * radius, y, math.sin(angle) * radius)
+		local model = Instance.new("Model")
+		model.Name = "FloatingRock"
+		local body = prop(model, {
+			Name = "Rock",
+			Material = if i % 3 == 0 then Enum.Material.CrackedLava else Enum.Material.Basalt,
+			Color = Color3.fromRGB(52, 40, 48),
+			Size = Vector3.new(size, size * 0.7, size * 0.9),
+			CFrame = CFrame.new(position) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6.28), 0),
+		})
+		-- Punta de abajo con magma y su brillo.
+		local drip = prop(model, {
+			Name = "Drip",
+			Material = Enum.Material.Neon,
+			Color = PALETTE.lava,
+			Size = Vector3.new(size * 0.5, size * 0.5, size * 0.5),
+			CFrame = CFrame.new(position - Vector3.new(0, size * 0.35, 0))
+				* CFrame.Angles(math.rad(45), 0, math.rad(45)),
+			CastShadow = false,
+		})
+		local light = Instance.new("PointLight")
+		light.Color = PALETTE.lava
+		light.Range = size * 2.5
+		light.Brightness = 1.2
+		light.Shadows = false
+		light.Parent = drip
+		if i % 2 == 0 then
+			emitter(drip, {
+				Texture = "rbxasset://textures/particles/sparkles_main.dds",
+				Color = ColorSequence.new(PALETTE.yellow, PALETTE.lava),
+				LightEmission = 1,
+				Size = NumberSequence.new(0.5, 0),
+				Rate = 3,
+				Lifetime = NumberRange.new(1.5, 2.5),
+				Speed = NumberRange.new(1, 3),
+				Acceleration = Vector3.new(0, -18, 0),
+				EmissionDirection = Enum.NormalId.Bottom,
+			})
+		end
+		model.PrimaryPart = body
+		model.Parent = parent
+		CollectionService:AddTag(model, "ChaosBob")
+	end
+end
+
 local function arenaVolcano(parent: Instance)
 	local center = Vector3.new(TowerRound.ARENA_X, 0, TowerRound.ARENA_Z)
 	craterWalls(center)
 	craterLake(parent, center)
 	lavaFalls(parent, center)
 	rimSmoke(parent, center)
+	floatingRocks(parent, center)
 end
 
 -- ===== Arranque =====

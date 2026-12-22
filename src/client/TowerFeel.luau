@@ -5,7 +5,7 @@
 --   · Empujones: golpe seco y sacudida; lanzamientos: silbido, la cámara se abre durante el vuelo y al
 --     aterrizar hay polvo y un golpe.
 --   · Escudo: sonido al activarse.
---   · Lava cerca: los bordes de la pantalla se ponen rojos y laten, más cuanto más cerca estás.
+--   · Lava cerca: un latido grave que se acelera (la viñeta roja la pone Effects).
 --   · Cuando eliminan a alguien se oye y se ve dónde cae; arriba a la derecha sale quién tiró a quién.
 --   · Al empezar la ronda, un cartel grande con su modificador (Lluvia de objetos, Locura de ganchos…).
 -- Todo respeta Ajustes (volumen de sonidos y efectos reducidos).
@@ -137,40 +137,6 @@ local function watchPlayer(other: Player)
 	end)
 end
 
--- ----- Pantalla roja cerca de la lava -----
-local function makeVignette(gui: ScreenGui): Frame
-	local frame = Theme.new("Frame", {
-		Name = "LavaDanger",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		ZIndex = 0,
-		Visible = false,
-	}, gui)
-	local edges = {
-		{ UDim2.fromScale(1, 0.28), UDim2.fromScale(0, 0), 90 },
-		{ UDim2.fromScale(1, 0.28), UDim2.fromScale(0, 0.72), -90 },
-		{ UDim2.fromScale(0.2, 1), UDim2.fromScale(0, 0), 0 },
-		{ UDim2.fromScale(0.2, 1), UDim2.fromScale(0.8, 0), 180 },
-	}
-	for _, edge in edges do
-		local strip = Theme.new("Frame", {
-			Size = edge[1],
-			Position = edge[2],
-			BackgroundColor3 = Color3.fromRGB(255, 50, 20),
-			BorderSizePixel = 0,
-			ZIndex = 0,
-		}, frame)
-		Theme.new("UIGradient", {
-			Rotation = edge[3],
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-		}, strip)
-	end
-	return frame
-end
-
 -- ----- Modificador de la ronda y avisos de eliminación -----
 local function startRoundAnnouncements(gui: ScreenGui)
 	local state = ReplicatedStorage:WaitForChild("TowerGame")
@@ -235,7 +201,7 @@ local function startRoundAnnouncements(gui: ScreenGui)
 		Theme.label(row, {
 			Size = UDim2.new(1, -16, 1, 0),
 			Position = UDim2.fromOffset(8, 0),
-			Text = `💥 {attacker}  ➜  {victim}`,
+			Text = `💥 {attacker} tiró a {victim}`,
 			TextColor3 = if mine then Theme.colors.gold else Color3.new(1, 1, 1),
 			TextXAlignment = Enum.TextXAlignment.Right,
 		}, 20)
@@ -352,8 +318,7 @@ function TowerFeel.start(gui: ScreenGui)
 		end
 	end)
 
-	-- Lava cerca: borde rojo que late.
-	local vignette = makeVignette(gui)
+	-- Lava cerca: latido grave, más rápido cuanto más cerca (la viñeta roja ya la pone Effects).
 	local lastBeat = 0
 	RunService.PreRender:Connect(function()
 		local arena = Workspace:FindFirstChild("TowerArena")
@@ -361,25 +326,11 @@ function TowerFeel.start(gui: ScreenGui)
 		local character = player.Character
 		local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
 		if lava == nil or root == nil or player:GetAttribute("InTowerRound") ~= true then
-			vignette.Visible = false
 			return
 		end
 		local above = root.Position.Y - (lava.Position.Y + lava.Size.Y / 2)
 		local danger = math.clamp(1 - above / DANGER_STUDS, 0, 1)
-		if danger <= 0 then
-			vignette.Visible = false
-			return
-		end
-		vignette.Visible = true
 		local now = os.clock()
-		local pulse = 0.5 + 0.5 * math.sin(now * (4 + danger * 6))
-		local alpha = 1 - danger * (0.45 + 0.25 * pulse)
-		for _, strip in vignette:GetChildren() do
-			if strip:IsA("Frame") then
-				strip.BackgroundTransparency = alpha
-			end
-		end
-		-- Latido grave, más rápido cuanto más cerca.
 		if danger > 0.35 and now - lastBeat > 1.1 - danger * 0.6 then
 			lastBeat = now
 			Sfx.play("heartbeat", 0.4 + danger * 0.5)

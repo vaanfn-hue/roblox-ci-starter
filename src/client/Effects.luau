@@ -475,18 +475,70 @@ local function onEventLaunched(event: ChaosEvents.Event)
 	end
 end
 
--- ===== Lava: costra agrietada que se mueve y late con la lava del servidor =====
--- (Una capa de neón encima la tapaba y la dejaba como un plano naranja: el brillo va en el color.)
+-- ===== Lava: costra que fluye y late con la lava del servidor =====
+-- Dos capas que se repiten (assets/textures): venas de magma y manchas de brillo, desplazándose en
+-- sentidos distintos. Van en un SurfaceGui sin luz de la escena, así el magma brilla aunque el cráter
+-- esté oscuro.
+
+local LAVA_VEINS = "rbxassetid://132250357911483"
+local LAVA_GLOW = "rbxassetid://101795397017430"
+local LAVA_CANVAS = 1024
+
+type LavaFlow = { gui: SurfaceGui, veins: ImageLabel, glow: ImageLabel, tile: number, glowTile: number, speed: number }
+local lavaFlows: { [SurfaceGui]: LavaFlow } = {}
+
+-- Pone la lava que fluye en la cara de arriba de `part`. `studsPerTile`: tamaño de cada repetición.
+local function flowingLava(part: BasePart, studsPerTile: number)
+	local gui = Theme.new("SurfaceGui", {
+		Name = "LavaFlow",
+		Face = Enum.NormalId.Top,
+		LightInfluence = 0,
+		Brightness = 1.4,
+		SizingMode = Enum.SurfaceGuiSizingMode.FixedSize,
+		CanvasSize = Vector2.new(LAVA_CANVAS, LAVA_CANVAS),
+		ClipsDescendants = true,
+		Adornee = part,
+	}, part)
+	local studs = math.max(part.Size.X, part.Size.Z)
+	local tile = math.max(16, math.floor(LAVA_CANVAS * studsPerTile / studs))
+	local glowTile = math.floor(tile * 1.7)
+	local function layer(image: string, size: number, transparency: number): ImageLabel
+		return Theme.new("ImageLabel", {
+			Size = UDim2.new(1, size, 1, size),
+			BackgroundTransparency = 1,
+			Image = image,
+			ImageTransparency = transparency,
+			ScaleType = Enum.ScaleType.Tile,
+			TileSize = UDim2.fromOffset(size, size),
+		}, gui) :: ImageLabel
+	end
+	local veins = layer(LAVA_VEINS, tile, 0)
+	local glow = layer(LAVA_GLOW, glowTile, 0.1)
+	-- Píxeles por segundo para que la costra avance ~1.2 studs/s.
+	local speed = tile / studsPerTile * 1.2
+	lavaFlows[gui] = { gui = gui, veins = veins, glow = glow, tile = tile, glowTile = glowTile, speed = speed }
+	gui.Destroying:Connect(function()
+		lavaFlows[gui] = nil
+	end)
+end
+
+local function updateLavaFlows(t: number)
+	for _, flow in lavaFlows do
+		local x, y = (t * flow.speed) % flow.tile, (t * flow.speed * 0.45) % flow.tile
+		flow.veins.Position = UDim2.fromOffset(-x, -y)
+		local gx, gy = (t * flow.speed * 1.6) % flow.glowTile, (t * flow.speed * 0.8) % flow.glowTile
+		flow.glow.Position = UDim2.fromOffset(gx - flow.glowTile, gy - flow.glowTile)
+		flow.gui.Brightness = 1.3 + math.sin(t * 2.4) * 0.25
+	end
+end
 
 local function dressLava(lava: BasePart)
 	local crust = fxPart({
 		Name = "LavaCrust",
-		Material = Enum.Material.CrackedLava,
-		Color = Color3.fromRGB(255, 120, 50),
-		Transparency = 0,
+		Transparency = 1,
 		Size = Vector3.new(lava.Size.X, 0.4, lava.Size.Z),
 	})
-	local dim, bright = Color3.fromRGB(235, 100, 40), Color3.fromRGB(255, 150, 70)
+	flowingLava(crust, 34)
 	local connection
 	connection = RunService.PreRender:Connect(function()
 		if lava.Parent == nil then
@@ -497,9 +549,37 @@ local function dressLava(lava: BasePart)
 		local t = os.clock()
 		local top = lava.Position.Y + lava.Size.Y / 2
 		crust.CFrame = CFrame.new(lava.Position.X, top + 0.15 + math.sin(t * 1.3) * 0.12, lava.Position.Z)
-			* CFrame.Angles(0, math.sin(t * 0.1) * 0.02, 0)
-		crust.Color = dim:Lerp(bright, 0.5 + math.sin(t * 2.4) * 0.5)
 	end)
+end
+
+-- La lava fija del mapa (lago del cráter de la arena y mar de lava bajo la isla) también fluye.
+local function dressMapLava()
+	local decor = Workspace:WaitForChild("Decor", 30)
+	if decor == nil then
+		return
+	end
+	local arenaDecor = decor:WaitForChild("Arena", 10)
+	local lake = if arenaDecor then arenaDecor:FindFirstChild("CraterCrust") :: BasePart? else nil
+	if lake then
+		-- Es un cilindro: encima va un cuadrado (las esquinas quedan dentro de las paredes del cráter).
+		lake.Transparency = 1
+		local square = fxPart({
+			Name = "CraterFlow",
+			Transparency = 1,
+			Size = Vector3.new(lake.Size.Y, 0.4, lake.Size.Z),
+			CFrame = CFrame.new(lake.Position + Vector3.new(0, 0.6, 0)),
+		})
+		flowingLava(square, 34)
+	end
+	local sea = decor:FindFirstChild("LavaSea")
+	if sea then
+		for _, crust in sea:GetChildren() do
+			if crust:IsA("BasePart") and crust.Name == "LavaCrust" then
+				crust.Transparency = 1
+				flowingLava(crust, 160)
+			end
+		end
+	end
 end
 
 -- ===== Peligro: viñeta roja y calor cuando la lava está cerca de tus pies =====
@@ -678,11 +758,14 @@ function Effects.start()
 		bobbers[instance] = nil
 	end)
 
+	task.spawn(dressMapLava)
+
 	-- Bucle por frame: giros, flotación, peligro y temblor.
 	local dangerLevel = 0
 	RunService.PreRender:Connect(function(dt)
 		local t = os.clock()
 		local cameraPosition = camera.CFrame.Position
+		updateLavaFlows(t)
 		for _, spinner in spinners do
 			if (spinner.part.Position - cameraPosition).Magnitude < 600 then
 				spinner.part.CFrame = spinner.base

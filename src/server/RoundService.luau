@@ -271,6 +271,79 @@ local function buildNucleus(r: Round)
 	end
 end
 
+-- Decoración de cada torre: runas del color del jugador en las cuatro caras, grietas con magma abajo y
+-- rocas de basalto al pie. Sin colisión ni consultas: no cambia dónde se construye ni dónde se engancha.
+local function decorPart(parent: Instance, props: { [string]: any }): Part
+	local part = Instance.new("Part")
+	part.Name = "TowerDecor"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	for key, value in props do
+		(part :: any)[key] = value
+	end
+	part.Parent = parent
+	return part
+end
+
+local function decorateTower(parent: Instance, x: number, z: number, width: number, bottom: number, color: Color3)
+	local half = width / 2
+	local runeTop = TowerRound.TOWER_TOP - 3
+	local runeBottom = math.max(bottom, TowerRound.lavaStart()) + 2
+	local runeHeight = runeTop - runeBottom
+	for side = 0, 3 do
+		local yaw = side * math.pi / 2
+		local face = CFrame.new(x, 0, z) * CFrame.Angles(0, yaw, 0)
+		-- Runa: una línea vertical con tres rombos.
+		decorPart(parent, {
+			Material = Enum.Material.Neon,
+			Color = color,
+			Transparency = 0.25,
+			Size = Vector3.new(0.35, runeHeight, 0.2),
+			CFrame = face * CFrame.new(0, runeBottom + runeHeight / 2, -half - 0.08),
+		})
+		for i = 1, 3 do
+			local y = runeBottom + runeHeight * (i / 4)
+			decorPart(parent, {
+				Material = Enum.Material.Neon,
+				Color = color,
+				Transparency = 0.1,
+				Size = Vector3.new(1.4, 1.4, 0.2),
+				CFrame = face * CFrame.new(0, y, -half - 0.1) * CFrame.Angles(0, 0, math.rad(45)),
+			})
+		end
+		-- Grietas con magma cerca de la base.
+		for _ = 1, 2 do
+			local crackY = runeBottom + rng:NextNumber(0, 6)
+			decorPart(parent, {
+				Material = Enum.Material.Neon,
+				Color = Color3.fromRGB(255, 110, 30),
+				Size = Vector3.new(rng:NextNumber(1.5, 3), 0.25, 0.15),
+				CFrame = face
+					* CFrame.new(rng:NextNumber(-half + 1.5, half - 1.5), crackY, -half - 0.06)
+					* CFrame.Angles(0, 0, math.rad(rng:NextNumber(-40, 40))),
+			})
+		end
+	end
+	-- Rocas al pie de la torre, donde empieza la lava.
+	local foot = TowerRound.lavaStart()
+	for i = 1, 5 do
+		local angle = (i / 5) * math.pi * 2 + rng:NextNumber(-0.4, 0.4)
+		local size = rng:NextNumber(2.5, 4.5)
+		decorPart(parent, {
+			Material = Enum.Material.Basalt,
+			Color = Color3.fromRGB(48, 38, 46),
+			Size = Vector3.new(size, size * 0.8, size * 1.2),
+			CFrame = CFrame.new(x + math.cos(angle) * (half + 0.8), foot + 0.5, z + math.sin(angle) * (half + 0.8))
+				* CFrame.Angles(rng:NextNumber(-0.5, 0.5), rng:NextNumber(0, 6.28), rng:NextNumber(-0.5, 0.5)),
+		})
+	end
+end
+
 local function hubCFrame(): CFrame
 	local spawnLocation = Workspace:FindFirstChildOfClass("SpawnLocation")
 	local base = if spawnLocation then spawnLocation.Position else Vector3.zero
@@ -595,6 +668,7 @@ function RoundService.start(options: Options)
 			band.Size = Vector3.new(width + 0.3, 0.6, width + 0.3)
 			band.Position = Vector3.new(pos.x, TowerRound.TOWER_TOP - 1.2, pos.z)
 			band.Parent = arena
+			decorateTower(arena, pos.x, pos.z, width, bottom, COLORS[(index - 1) % #COLORS + 1])
 			for _, cell in TowerRound.towerCells(pos.x, pos.z) do
 				for y = bottom + TowerRound.CELL / 2, TowerRound.TOWER_TOP, TowerRound.CELL do
 					r.items:occupy(cell.x, y, cell.z)
