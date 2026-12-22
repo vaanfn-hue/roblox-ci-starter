@@ -59,7 +59,7 @@ local function makeModel(kind: string, scale: number, parent: Instance): Model?
 	if model == nil then
 		return nil
 	end
-	model:ScaleTo(scale)
+	model:ScaleTo(model:GetScale() * scale)
 	model.Parent = parent
 	return model
 end

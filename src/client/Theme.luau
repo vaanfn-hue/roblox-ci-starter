@@ -79,7 +79,7 @@ Theme.petIcon = {
 	quimera = "👑",
 	zorro_estelar = "🌠",
 	fenix_caos = "🔥",
-	lince_magma = "🐯",
+	lince_magma = "🐆",
 	leviatan = "🐋",
 	emperador = "👑",
 }

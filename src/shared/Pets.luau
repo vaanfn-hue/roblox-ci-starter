@@ -88,7 +88,7 @@ Pets.KINDS = {
 	{ id = "zorro_estelar", name = "Zorro Estelar", egg = "pase", rarity = "Épica", weight = 1, bonus = 0.60 },
 	{ id = "fenix_caos", name = "Fénix del Caos", egg = "pase", rarity = "Legendaria", weight = 1, bonus = 1.60 },
 	-- Fila premium del pase: tampoco salen de huevos
-	{ id = "lince_magma", name = "Lince de Magma", egg = "premium", rarity = "Épica", weight = 1, bonus = 0.90 },
+	{ id = "lince_magma", name = "Pantera del Caos", egg = "premium", rarity = "Épica", weight = 1, bonus = 0.90 },
 	{ id = "leviatan", name = "Leviatán Abisal", egg = "premium", rarity = "Legendaria", weight = 1, bonus = 1.70 },
 	{ id = "emperador", name = "Dragón Emperador", egg = "premium", rarity = "Mítica", weight = 1, bonus = 2.20 },
 } :: { Kind }

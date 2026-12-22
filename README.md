@@ -354,6 +354,8 @@ materiales de Roblox y partículas: no hay modelos ni imágenes subidas.
 |---|---|---|
 | `WorldDressing` | servidor | Iluminación (atardecer, sombras, atmósfera, nubes, viento, bloom), isla flotante con roca escalonada, mar de lava, plaza, caminos, farolas, la Torre del Caos, ruinas con braseros alrededor de la arena. Se construye al arrancar en `workspace.Decor` (no se ve en modo edición). |
 | `Theme` | cliente | Paleta, fuentes y piezas de interfaz (paneles, botones, iconos, teclas). Una sola `UIScale` adapta todo a móvil, tablet y PC. Casi todos los iconos son del pack gratuito "Berry Basic UI" de AlgerDev (Creator Store 96940797507934). |
+| `StoreAssets` | compartido | Modelos gratuitos de la tienda de Roblox guardados en el place (`ReplicatedStorage.StoreAssets`): las criaturas de "15+ Creature Pack" (Corvin_kp, 100345039086368) y los objetos de "Simulator Props Pack Vol. 2" (k40sk1ng, 128717411560134). No están en el repositorio: si faltan, se usan las versiones hechas con piezas. |
+| `Creatures` y `CreatureMotion` | cliente y compartido | Qué mascota usa cada criatura y cómo mueve los huesos (alas, patas, cola). |
 | `Effects` | cliente | Lava animada, viñeta de peligro, meteoritos, viento, temblores, explosiones ambientales, textos grandes y confeti. |
 | `Announcer` | cliente | Aviso "¡EVENTO INMINENTE!" con icono, color por rareza, cuenta atrás y sonido; presentación especial para eventos legendarios. |
 | `Sfx` | cliente | Sonidos con la Audio API, usando sonidos incluidos en Roblox. |

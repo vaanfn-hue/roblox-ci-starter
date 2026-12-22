@@ -94,7 +94,7 @@ SeasonPass.REWARDS = {
 
 -- Fila premium: nivel → premio. Uno al comprarlo (nivel 1) y luego uno cada 3 niveles.
 SeasonPass.PREMIUM = {
-	[1] = pet("lince_magma", "🐯", "Lince de Magma"),
+	[1] = pet("lince_magma", "🐆", "Pantera del Caos"),
 	[3] = item("glaciar", "🧊", "Objetos glaciares", true),
 	[6] = item("rubi", "♦️", "Bloques de rubí", true),
 	[9] = item("vacio", "🕳️", "Rastro del vacío", true),

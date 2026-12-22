@@ -11,12 +11,13 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local LobbyLayout = require(ReplicatedStorage.Shared.LobbyLayout)
 local PetModels = require(script.Parent.PetModels)
 local Pets = require(ReplicatedStorage.Shared.Pets)
+local StoreAssets = require(ReplicatedStorage.Shared.StoreAssets)
 local Theme = require(script.Parent.Theme)
 
 local EggStands = {}
 
 local EGG_HEIGHT = 6
-local PEDESTAL_TOP = 2.5 -- altura de la cara de arriba del pedestal
+local PEDESTAL_TOP = 3.4 -- altura de la cara de arriba del pedestal
 local HOVER = 1.2
 
 local function part(parent: Instance, props: { [string]: any }): Part
@@ -45,23 +46,35 @@ local function stand(folder: Folder, egg: Pets.Egg, spot: Vector3, onOpen: (stri
 		Material = Enum.Material.Slate,
 		Color = Color3.fromRGB(58, 50, 62),
 	})
+	local stone = StoreAssets.prop("Pedestal", PEDESTAL_TOP + 0.1, CFrame.new(spot + Vector3.new(0, 0.4, 0)))
+	if stone then
+		-- La piedra es del pack de la tienda; la base queda invisible y es la que choca.
+		stone.Name = "Stone"
+		stone.Size = Vector3.new(7, stone.Size.Y, 7)
+		stone.Parent = model
+		base.Transparency = 1
+		base.CastShadow = false
+	end
+	local ringHeight = if stone then 0.75 else PEDESTAL_TOP - 0.6
 	part(model, {
 		Name = "Ring",
 		Shape = Enum.PartType.Cylinder,
 		Size = Vector3.new(0.4, 9.6, 9.6),
-		CFrame = CFrame.new(spot + Vector3.new(0, PEDESTAL_TOP - 0.6, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		CFrame = CFrame.new(spot + Vector3.new(0, ringHeight, 0)) * CFrame.Angles(0, 0, math.rad(90)),
 		Material = Enum.Material.Neon,
 		Color = glow:Lerp(Color3.new(0, 0, 0), 0.5),
 		CanCollide = false,
 	})
-	part(model, {
-		Name = "Top",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.5, 7.4, 7.4),
-		CFrame = CFrame.new(spot + Vector3.new(0, PEDESTAL_TOP + 0.25, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-		Material = Enum.Material.Marble,
-		Color = Color3.fromRGB(235, 228, 240),
-	})
+	if stone == nil then
+		part(model, {
+			Name = "Top",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.5, 7.4, 7.4),
+			CFrame = CFrame.new(spot + Vector3.new(0, PEDESTAL_TOP + 0.25, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Material = Enum.Material.Marble,
+			Color = Color3.fromRGB(235, 228, 240),
+		})
+	end
 	-- Cuerpo sólido e invisible: el huevo flota y gira, esto es lo que choca.
 	local bodyHeight = EGG_HEIGHT + HOVER + 1
 	part(model, {

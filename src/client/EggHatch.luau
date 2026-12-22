@@ -237,7 +237,8 @@ function EggHatch.play(eggId: string, kind: Pets.Kind, onDone: (() -> ())?)
 		local model = PetModels.pet(kind.id)
 		if model then
 			local extents = model:GetExtentsSize()
-			petFit = PET_SIZE / math.max(extents.X, extents.Y, extents.Z)
+			petFit = model:GetScale() * PET_SIZE / math.max(extents.X, extents.Y, extents.Z)
+			model:SetAttribute("Animate", true)
 			model.Parent = viewport
 			pet = model
 		end

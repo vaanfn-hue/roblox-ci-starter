@@ -28,6 +28,7 @@ local SPECS = {
 	"Eruption.spec.luau",
 	"Eggs.spec.luau",
 	"Unlocks.spec.luau",
+	"CreatureMotion.spec.luau",
 	"GhostVote.spec.luau",
 	"SeasonPass.spec.luau",
 	"ScreenFit.spec.luau",

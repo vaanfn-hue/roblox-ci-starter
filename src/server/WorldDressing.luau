@@ -18,6 +18,7 @@ local Workspace = game:GetService("Workspace")
 
 local Eruption = require(ReplicatedStorage.Shared.Eruption)
 local LobbyLayout = require(ReplicatedStorage.Shared.LobbyLayout)
+local StoreAssets = require(ReplicatedStorage.Shared.StoreAssets)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 
 local WorldDressing = {}
@@ -97,6 +98,16 @@ local function prop(parent: Instance, props: { [string]: any }): Part
 	props.CanCollide = if props.CanCollide == nil then false else props.CanCollide
 	props.CanQuery = false
 	return part(parent, props)
+end
+
+-- Objeto del pack de la tienda (StoreAssets), apoyado en `ground`. nil si el modelo no está en el place.
+local function storeProp(parent: Instance, name: string, height: number, ground: CFrame): MeshPart?
+	local item = StoreAssets.prop(name, height, ground)
+	if item then
+		item.Name = `Store{name}`
+		item.Parent = parent
+	end
+	return item
 end
 
 local function folder(name: string, parent: Instance?): Folder
@@ -1111,6 +1122,41 @@ local function chaosSpire(parent: Instance, base: Vector3)
 end
 
 -- Entrada del minijuego: pilares con braseros en círculo alrededor de la plataforma.
+-- Portal de piedra al fondo de la entrada, mirando a la plaza, con un velo de energía dentro. No choca.
+local function towerPortal(parent: Instance, ground: Vector3)
+	local face = CFrame.lookAt(ground, ground + Vector3.xAxis)
+	local frame = storeProp(parent, "Portal", 15, face)
+	if frame == nil then
+		return
+	end
+	local veil = prop(parent, {
+		Name = "PortalVeil",
+		Material = Enum.Material.ForceField,
+		Color = PALETTE.purple,
+		Transparency = 0.25,
+		Size = Vector3.new(8, 11, 0.4),
+		CFrame = face * CFrame.new(0, 5.9, 0),
+		CastShadow = false,
+	})
+	emitter(veil, {
+		Texture = "rbxasset://textures/particles/sparkles_main.dds",
+		Color = ColorSequence.new(PALETTE.purple, PALETTE.blue),
+		LightEmission = 1,
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 0) }),
+		Lifetime = NumberRange.new(1, 2),
+		Rate = 22,
+		Speed = NumberRange.new(1, 3),
+		SpreadAngle = Vector2.new(30, 30),
+		EmissionDirection = Enum.NormalId.Front,
+	})
+	local light = Instance.new("PointLight")
+	light.Color = PALETTE.purple
+	light.Range = 22
+	light.Brightness = 1.2
+	light.Shadows = false
+	light.Parent = veil
+end
+
 local function lobbyGate(parent: Instance, center: Vector3)
 	ring(parent, center + Vector3.new(0, 0.12, 0), 10, 1, PALETTE.purple, PALETTE.rockDark)
 	for i = 0, 5 do
@@ -1125,6 +1171,7 @@ local function lobbyGate(parent: Instance, center: Vector3)
 		})
 		firePost(parent, base + Vector3.new(0, 9, 0), 0.4, 3.2)
 	end
+	towerPortal(parent, center + Vector3.new(-13.5, 0, 0))
 end
 
 -- ===== Vida en la plaza =====
@@ -1498,16 +1545,27 @@ local function keeper(parent: Instance, face: CFrame, goods: StallGoods)
 	end
 end
 
+-- Objeto estrella de cada puesto, del pack de la tienda (las pociones siguen siendo un frasco propio).
+local SHOWCASE_PROPS: { [string]: { name: string, height: number } } = {
+	crystals = { name = "Gems", height = 1.7 },
+	eggs = { name = "Egg", height = 2.4 },
+	forge = { name = "Coins", height = 1.5 },
+}
+
 -- Escaparate: pedestal con el objeto estrella del puesto girando y brillando encima.
 local function showcase(parent: Instance, face: CFrame, color: Color3, goods: StallGoods)
 	local base = face * CFrame.new(5.4, 0, -2.4)
-	part(parent, {
+	local body = part(parent, {
 		Name = "ShowcasePedestal",
 		Material = Enum.Material.Slate,
 		Color = PALETTE.rockLight,
 		Size = Vector3.new(1.8, 2.4, 1.8),
 		CFrame = base * CFrame.new(0, 1.2, 0),
 	})
+	if storeProp(parent, "Pedestal", 2.4, base) then
+		body.Transparency = 1 -- sigue chocando
+		body.CastShadow = false
+	end
 	prop(parent, {
 		Name = "ShowcaseRim",
 		Material = Enum.Material.Neon,
@@ -1517,8 +1575,14 @@ local function showcase(parent: Instance, face: CFrame, color: Color3, goods: St
 		CastShadow = false,
 	})
 	local center = base * CFrame.new(0, 4.4, 0)
-	local item
-	if goods == "potions" then
+	local star = SHOWCASE_PROPS[goods]
+	local item: BasePart? = nil
+	if star then
+		item = storeProp(parent, star.name, star.height, base * CFrame.new(0, 3.2, 0))
+	end
+	if item then
+		item.CastShadow = false
+	elseif goods == "potions" then
 		item = prop(parent, {
 			Name = "ShowcasePotion",
 			Shape = Enum.PartType.Ball,
@@ -1567,15 +1631,16 @@ local function showcase(parent: Instance, face: CFrame, color: Color3, goods: St
 			CastShadow = false,
 		})
 	end
-	item:SetAttribute("SpinSpeed", 60)
-	CollectionService:AddTag(item, "ChaosSpin")
+	local shown = item :: BasePart
+	shown:SetAttribute("SpinSpeed", 60)
+	CollectionService:AddTag(shown, "ChaosSpin")
 	local light = Instance.new("PointLight")
 	light.Color = color
 	light.Range = 10
 	light.Brightness = 1.3
 	light.Shadows = false
-	light.Parent = item
-	emitter(item, {
+	light.Parent = shown
+	emitter(shown, {
 		Texture = "rbxasset://textures/particles/sparkles_main.dds",
 		Color = ColorSequence.new(color, Color3.new(1, 1, 1)),
 		LightEmission = 1,
@@ -2209,6 +2274,9 @@ local function championsHall(parent: Instance)
 			Size = Vector3.new(5, 3, 5),
 			Position = base + Vector3.new(0, 1.5, 0),
 		})
+		if storeProp(parent, "Trophy", 7.5, CFrame.new(base + Vector3.new(0, 3, 0))) then
+			continue
+		end
 		for _, piece in { { 1.2, 3, 4.4 }, { 3, 0.8, 3.2 }, { 4.4, 3.4, 7.4 } } do
 			prop(parent, {
 				Name = "TrophyGold",
@@ -2315,6 +2383,18 @@ local function sanctuary(parent: Instance)
 	end
 end
 
+type Pile = { name: string, degrees: number, radius: number, height: number, lift: number, turn: number }
+local MARKET_PILES: { Pile } = {
+	{ name = "Crate", degrees = -108, radius = 22, height = 2.8, lift = 0, turn = 12 },
+	{ name = "Crate", degrees = -117, radius = 22.5, height = 2.8, lift = 0, turn = -20 },
+	{ name = "Crate", degrees = -112.5, radius = 22.2, height = 2.4, lift = 2.8, turn = 35 },
+	{ name = "Chest", degrees = -45, radius = 21, height = 3.4, lift = 0, turn = 0 },
+	{ name = "Coins", degrees = -55, radius = 19.5, height = 1.3, lift = 0, turn = 40 },
+	{ name = "MoneyBag", degrees = -35, radius = 20.5, height = 2.6, lift = 0, turn = -15 },
+	{ name = "Crate", degrees = 19, radius = 22.5, height = 2.8, lift = 0, turn = 18 },
+	{ name = "MoneyBag", degrees = 27, radius = 21.5, height = 2.4, lift = 0, turn = 60 },
+}
+
 -- Noreste: mercado. Los cuatro puestos en corro alrededor de una fuente, con guirnaldas entre postes.
 local function market(parent: Instance)
 	local center = LobbyLayout.MARKET
@@ -2364,6 +2444,17 @@ local function market(parent: Instance)
 		Acceleration = Vector3.new(0, -26, 0),
 		EmissionDirection = Enum.NormalId.Top,
 	})
+	-- Mercancía amontonada en los huecos entre los puestos.
+	for _, pile in MARKET_PILES do
+		local angle = math.rad(pile.degrees)
+		local outward = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local spot = center + outward * pile.radius + Vector3.new(0, 0.45 + pile.lift, 0)
+		local toward = CFrame.lookAt(spot, Vector3.new(center.X, spot.Y, center.Z))
+		local item = storeProp(parent, pile.name, pile.height, toward * CFrame.Angles(0, math.rad(pile.turn), 0))
+		if item then
+			item.CanCollide = true
+		end
+	end
 	local tips = {}
 	for i = 0, 4 do
 		local angle = math.rad(-45 + (i - 2) * 58)

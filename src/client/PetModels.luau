@@ -11,6 +11,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Pets = require(ReplicatedStorage.Shared.Pets)
+local Creatures = require(script.Parent.Creatures)
 
 local PetModels = {}
 
@@ -503,6 +504,19 @@ local SHAPES: { [Plan]: Shape } = {
 	},
 }
 
+-- Estallido al aparecer (PetWorld lo dispara cuando ya está colocada).
+local function spawnBurst(parent: BasePart, glow: Color3)
+	emitter(parent, {
+		Name = "SpawnBurst",
+		Color = ColorSequence.new(WHITE, glow),
+		Size = NumberSequence.new(0.5, 0),
+		Rate = 0,
+		Lifetime = NumberRange.new(0.4, 0.8),
+		Speed = NumberRange.new(6, 14),
+		SpreadAngle = Vector2.new(180, 180),
+	})
+end
+
 function PetModels.pet(kindId: string): Model?
 	local look = LOOKS[kindId]
 	local kind = Pets.kind(kindId)
@@ -514,6 +528,12 @@ function PetModels.pet(kindId: string): Model?
 	local s = look.size * 0.8
 	local glow = look.glow or look.accent
 	local plan = look.plan
+	-- Las que tienen criatura propia (StoreAssets) no se hacen con piezas.
+	local creature = Creatures.build(kindId)
+	if creature then
+		spawnBurst(creature.PrimaryPart :: BasePart, glow)
+		return creature
+	end
 	local model = Instance.new("Model")
 	model.Name = kindId
 
@@ -1224,16 +1244,7 @@ function PetModels.pet(kindId: string): Model?
 		light(head, glow, 4, 0.5)
 	end
 
-	-- Estallido al aparecer (PetWorld lo dispara cuando ya está colocada).
-	emitter(body, {
-		Name = "SpawnBurst",
-		Color = ColorSequence.new(WHITE, glow),
-		Size = NumberSequence.new(0.5, 0),
-		Rate = 0,
-		Lifetime = NumberRange.new(0.4, 0.8),
-		Speed = NumberRange.new(6, 14),
-		SpreadAngle = Vector2.new(180, 180),
-	})
+	spawnBurst(body, glow)
 	return model
 end
 

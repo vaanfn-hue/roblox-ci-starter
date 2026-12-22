@@ -14,6 +14,7 @@ local ChaosEvents = require(ReplicatedStorage.Shared.ChaosEvents)
 local DifficultyManager = require(ReplicatedStorage.Shared.DifficultyManager)
 local GhostVote = require(ReplicatedStorage.Shared.GhostVote)
 local Signal = require(ReplicatedStorage.Shared.Signal)
+local StoreAssets = require(ReplicatedStorage.Shared.StoreAssets)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 local RoundService = require(script.Parent.RoundService)
 
@@ -96,22 +97,27 @@ local function chestSpot(context: Context, rng: Random): Vector3?
 	return if index then Vector3.new(spots[index].x, y, spots[index].z) else nil
 end
 
-local function buildChest(position: Vector3): Part
-	local chest = Instance.new("Part")
+local function buildChest(position: Vector3): BasePart
+	local model = StoreAssets.prop("Chest", 2.8, CFrame.new(position))
+	local chest: BasePart = model or Instance.new("Part")
 	chest.Name = "ChaosChest"
-	chest.Size = Vector3.new(3, 2.4, 2.4)
+	if model == nil then
+		chest.Size = Vector3.new(3, 2.4, 2.4)
+		chest.Material = Enum.Material.Foil
+		chest.Color = CHEST_COLOR
+	end
 	chest.Position = position
 	chest.Anchored = true
 	chest.CanCollide = false
 	chest.CanQuery = false
 	chest.CanTouch = false
-	chest.Material = Enum.Material.Foil
-	chest.Color = CHEST_COLOR
-	local band = Instance.new("SelectionBox")
-	band.Adornee = chest
-	band.Color3 = Color3.fromRGB(120, 60, 220)
-	band.LineThickness = 0.12
-	band.Parent = chest
+	if model == nil then
+		local band = Instance.new("SelectionBox")
+		band.Adornee = chest
+		band.Color3 = Color3.fromRGB(120, 60, 220)
+		band.LineThickness = 0.12
+		band.Parent = chest
+	end
 	local light = Instance.new("PointLight")
 	light.Color = CHEST_COLOR
 	light.Range = 18
