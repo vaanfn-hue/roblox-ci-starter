@@ -630,7 +630,7 @@ local function lantern(parent: Instance, center: Vector3, scale: number, color: 
 	local core = ovoid(parent, {
 		Name = "LampCore",
 		Material = Enum.Material.Neon,
-		Color = color:Lerp(Color3.fromRGB(255, 190, 90), 0.65),
+		Color = Color3.fromRGB(226, 124, 36),
 		Size = Vector3.new(0.55, 0.9, 0.55) * scale,
 		Position = at(-0.05),
 	})
@@ -1905,11 +1905,11 @@ local function toadstool(parent: Instance, base: Vector3, scale: number, glowing
 	local cream = Color3.fromRGB(190, 170, 140)
 	local caps = if glowing then GLOW_CAPS else PLAIN_CAPS
 	local cap = caps[math.floor(math.abs(base.X + base.Z)) % #caps + 1]
-	local shine = cap:Lerp(Color3.new(1, 1, 1), 0.55)
-	local function piece(name: string, size: Vector3, y: number, color: Color3, material: Enum.Material?): Part
+	local shine = cap:Lerp(Color3.new(1, 1, 1), 0.5)
+	local function piece(name: string, size: Vector3, y: number, color: Color3): Part
 		return ovoid(parent, {
 			Name = name,
-			Material = material or smooth,
+			Material = smooth,
 			Color = color,
 			Size = size * scale,
 			CFrame = lean * CFrame.new(0, y * scale, 0),
@@ -1922,8 +1922,7 @@ local function toadstool(parent: Instance, base: Vector3, scale: number, glowing
 		"MushroomGills",
 		Vector3.new(2.5, 0.7, 2.5),
 		2.02,
-		if glowing then shine else Color3.fromRGB(176, 142, 112),
-		if glowing then Enum.Material.Neon else nil
+		if glowing then shine else Color3.fromRGB(176, 142, 112)
 	)
 	piece("MushroomEdge", Vector3.new(3.1, 0.9, 3.1), 2.25, cap:Lerp(Color3.new(0, 0, 0), 0.18))
 	local dome = Vector3.new(2.7, 2, 2.7)
@@ -1938,7 +1937,7 @@ local function toadstool(parent: Instance, base: Vector3, scale: number, glowing
 		local size = own:NextNumber(0.38, 0.72)
 		ovoid(parent, {
 			Name = "MushroomDot",
-			Material = if glowing then Enum.Material.Neon else smooth,
+			Material = smooth,
 			Color = if glowing then shine else Color3.fromRGB(220, 206, 184),
 			Size = Vector3.new(size, size, 0.16) * scale,
 			CFrame = lean
