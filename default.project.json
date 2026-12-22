@@ -99,6 +99,9 @@
         },
         "TowerQueue": {
           "$className": "RemoteEvent"
+        },
+        "TowerUse": {
+          "$className": "RemoteEvent"
         }
       },
       "TowerGame": {

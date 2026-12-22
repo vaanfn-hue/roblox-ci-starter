@@ -82,13 +82,13 @@ Social.ACHIEVEMENTS = {
 	{
 		id = "inquebrantable",
 		name = "Inquebrantable",
-		description = "Aguanta 2:30 en una ronda",
+		description = "Aguanta 2:00 en una ronda",
 		icon = "🛡️",
 		title = "Inquebrantable",
 		rarity = "raro",
 		rewardSeconds = 300,
 		check = function(s: Snapshot)
-			return s.bestSeconds >= 150
+			return s.bestSeconds >= 120
 		end,
 	},
 	{

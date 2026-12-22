@@ -26,7 +26,7 @@ describe("DifficultyManager", function()
 
 	it("nivel según el segundo de la ronda", function()
 		expect((DifficultyManager.levelAt(0)).name).toBe("Calma")
-		local level, index = DifficultyManager.levelAt(130)
+		local level, index = DifficultyManager.levelAt(100)
 		expect(level.name).toBe("Caos")
 		expect(index).toBe(3)
 		expect(DifficultyManager.itemSecondsAt(170)).toBe(7)

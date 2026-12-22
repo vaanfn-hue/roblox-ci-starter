@@ -120,13 +120,12 @@ describe("Duelo final y Rey del Caos", function()
 		expect(TowerRound.bountyBonus(50)).toBe(TowerRound.bountyBonus(TowerRound.BOUNTY_MAX))
 	end)
 
-	it("el Agujero negro cae más lejos que la bomba y sin salirse de la arena", function()
+	it("el Agujero negro no pasa del alcance ni se sale de la arena", function()
 		local x = TowerRound.ARENA_X
-		local hole = TowerRound.bombTarget(x, 60, 0, 1, 0, TowerRound.HOLE_DISTANCE)
-		expect(hole.x - x).toBe(TowerRound.HOLE_DISTANCE)
-		expect(TowerRound.bombTarget(x, 60, 0, 1, 0).x - x).toBe(TowerRound.BOMB_DISTANCE)
-		local edge = TowerRound.bombTarget(x + TowerRound.ARENA_HALF_SIZE, 60, 0, 1, 0, TowerRound.HOLE_DISTANCE)
-		expect(edge.x).toBe(x + TowerRound.ARENA_HALF_SIZE)
+		local from = { x = x, y = 60, z = TowerRound.ARENA_Z }
+		local far = { x = x + 1000, y = 60, z = TowerRound.ARENA_Z }
+		local reach = math.min(TowerRound.THROW_RANGE, TowerRound.ARENA_HALF_SIZE)
+		expect(TowerRound.clampAim(from, far, TowerRound.THROW_RANGE).x).toBe(x + reach)
 	end)
 end)
 

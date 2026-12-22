@@ -19,6 +19,7 @@ local Workspace = game:GetService("Workspace")
 local Effects = require(script.Parent.Effects)
 local Sfx = require(script.Parent.Sfx)
 local Theme = require(script.Parent.Theme)
+local TowerAim = require(script.Parent.TowerAim)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 
 local TowerFeel = {}
@@ -65,6 +66,11 @@ local lastPlaceSound = 0
 
 local function onArenaPart(part: Instance)
 	if not part:IsA("BasePart") or part.Name ~= "Block" then
+		return
+	end
+	if TowerAim.confirm(part.Position) then
+		-- Mío: ya se veía y sonó al ponerlo. Sin rebote, que lo puedo estar pisando.
+		puff(part.Position - Vector3.new(0, part.Size.Y / 2, 0), DUST_COLOR, 4)
 		return
 	end
 	-- Rebote al caer: empieza un poco más arriba y pequeño, y se asienta.

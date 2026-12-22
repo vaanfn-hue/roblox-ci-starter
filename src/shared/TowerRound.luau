@@ -9,9 +9,9 @@ local TowerRound = {}
 -- ===== Ajustes =====
 TowerRound.MIN_PLAYERS = 2
 TowerRound.MAX_PLAYERS = 12
-TowerRound.COUNTDOWN_SECONDS = 10 -- cuenta atrás cuando hay jugadores suficientes en la cola
-TowerRound.ROUND_SECONDS = 180 -- si se acaba el tiempo, ganan todos los que sigan en pie
-TowerRound.RESULTS_SECONDS = 6 -- pausa para ver los resultados antes de la siguiente cuenta atrás
+TowerRound.COUNTDOWN_SECONDS = 6 -- cuenta atrás cuando hay jugadores suficientes en la cola
+TowerRound.ROUND_SECONDS = 150 -- si se acaba el tiempo, ganan todos los que sigan en pie
+TowerRound.RESULTS_SECONDS = 5 -- pausa para ver los resultados antes de la siguiente cuenta atrás
 
 -- Arena: dentro de un volcán, lejos al oeste del spawn (desde ahí no se ve la lobby).
 TowerRound.ARENA_X = -1500
@@ -23,7 +23,7 @@ TowerRound.TOWER_TOP = 60 -- altura de la parte de arriba de las torres
 TowerRound.TOWER_HEIGHT = 40
 TowerRound.TOWER_SPACING = 24 -- entre centros de torres vecinas: 15 studs de hueco, demasiado para saltar sin construir
 TowerRound.BUILD_LIMIT = 45 -- no se construye más de esto por encima de las torres
-TowerRound.MAX_BLOCKS = 600 -- bloques como mucho en una ronda (para que no haya lag)
+TowerRound.MAX_BLOCKS = 900 -- bloques como mucho en una ronda (para que no haya lag)
 
 -- Premios en "segundos de ingresos" del jugador: así valen lo mismo al principio que al final del juego.
 TowerRound.WIN_SECONDS = 120
@@ -46,8 +46,8 @@ TowerRound.ITEMS = {
 		id = "bloques",
 		name = "Bloques",
 		weight = 28,
-		uses = 8,
-		description = "Pon un bloque delante de tus pies: sirve para hacer puentes",
+		uses = 12,
+		description = "Mantén pulsado para construir sin parar; apunta para ponerlos donde quieras",
 	},
 	{
 		id = "empujon",
@@ -82,14 +82,14 @@ TowerRound.ITEMS = {
 		name = "Bomba",
 		weight = 6,
 		uses = 1,
-		description = "Lánzala delante: rompe bloques y empuja a quien esté cerca",
+		description = "Lánzala donde apuntes: rompe bloques y empuja a quien esté cerca",
 	},
 	{
 		id = "arpon",
 		name = "Arpón",
 		weight = 6,
 		uses = 2,
-		description = "Dispara al rival que apuntas (hasta 45 studs) y lo trae volando hasta tu torre",
+		description = "Dispara al rival que apuntas (hasta 60 studs) y lo trae volando hasta tu torre",
 	},
 	{
 		id = "gancho",
@@ -111,7 +111,7 @@ TowerRound.ITEMS = {
 		name = "Agujero negro",
 		weight = 2,
 		uses = 1,
-		description = "Lánzalo delante: arrastra a todos los rivales y luego implosiona",
+		description = "Lánzalo donde apuntes: arrastra a todos los rivales y luego implosiona",
 		rarity = "legendario",
 	},
 } :: { Item }
@@ -129,74 +129,105 @@ function TowerRound.towerCells(x: number, z: number): { { x: number, z: number }
 end
 
 TowerRound.STAIR_STEPS = 4
-TowerRound.BOMB_DISTANCE = 9 -- studs delante del jugador donde cae la bomba
-TowerRound.BOMB_FUSE = 1.5 -- segundos hasta que explota
+TowerRound.THROW_RANGE = 48 -- hasta dónde llegan la Bomba y el Agujero negro
+TowerRound.BOMB_FUSE = 0.6 -- segundos desde que cae hasta que explota
 TowerRound.BOMB_RADIUS = 7 -- rompe los bloques construidos a esta distancia (las torres no)
 TowerRound.BOMB_PUSH_RADIUS = 10
 TowerRound.BOMB_PUSH_SPEED = 55
 
--- Agujero negro: aparece HOLE_DISTANCE studs delante, tira de los rivales cada HOLE_PULSE y al final
+-- Agujero negro: aparece donde apuntas, tira de los rivales cada HOLE_PULSE y al final
 -- rompe los bloques cercanos. A quien lo lanza no le afecta.
-TowerRound.HOLE_DISTANCE = 15
 TowerRound.HOLE_SECONDS = 4
 TowerRound.HOLE_PULSE = 0.5
 TowerRound.HOLE_RADIUS = 24
 TowerRound.HOLE_PULL_SPEED = 34
 TowerRound.HOLE_BLAST_RADIUS = 7
 
+TowerRound.WALK_BONUS = 0.15 -- en la ronda se corre un 15 % más
 TowerRound.SHIELD_SECONDS = 10
-TowerRound.PUSH_RANGE = 8
+TowerRound.PUSH_RANGE = 10
 TowerRound.PUSH_SPEED = 70 -- velocidad horizontal del empujón (studs/s)
 TowerRound.PUSH_LIFT = 30
 
 -- ===== Arpón y Gancho =====
--- Los dos apuntan hacia donde mira el personaje (en horizontal): eligen el objetivo más centrado en un
--- cono delante de ti. El Arpón trae a un rival hasta tu torre; el Gancho te lanza a ti encima de una
--- torre o bloque. Ambos usan un lanzamiento calculado para caer justo en el sitio (ver launchVelocity).
-TowerRound.HARPOON_RANGE = 45
+-- El cliente dice a qué punto apunta (TowerAim) y el servidor elige el objetivo más cercano a ese punto.
+-- El Arpón trae a un rival hasta tu torre; el Gancho te lanza a ti encima de una torre o bloque.
+-- Ambos usan un lanzamiento calculado para caer justo en el sitio (ver launchVelocity).
+TowerRound.HARPOON_RANGE = 60
 TowerRound.HARPOON_MIN = 4
-TowerRound.HARPOON_AIM = 0.9 -- coseno del cono de apuntado (unos 25°)
 TowerRound.HARPOON_LAND = 3 -- studs delante de ti donde cae el rival
-TowerRound.GRAPPLE_RANGE = 45
+TowerRound.GRAPPLE_RANGE = 60
 TowerRound.GRAPPLE_MIN = 6
-TowerRound.GRAPPLE_AIM = 0.85 -- unos 30°
+TowerRound.AIM_SNAP = 8 -- el servidor acepta un objetivo a esta distancia del punto apuntado (lag)
+TowerRound.AIM_ASSIST = 4 -- ayuda al apuntar: studs que puede pasar la mira de lejos de un rival
 TowerRound.LAUNCH_SPEED = 55 -- velocidad horizontal de referencia del vuelo (studs/s)
 TowerRound.LAUNCH_MAX_SPEED = 190 -- por debajo del tope que acepta el cliente (200)
 TowerRound.LAUNCH_MIN_SECONDS = 0.4
 
 export type Point = { x: number, y: number, z: number }
 
--- Índice del punto más centrado en el cono (desempata el más cercano), o nil si no hay ninguno.
-function TowerRound.pickTarget(
-	ox: number,
-	oz: number,
-	lookX: number,
-	lookZ: number,
+-- Índice del punto más cercano a `aim`, entre los que están de `from` a [minDistance, maxDistance] studs y a
+-- `snap` o menos del punto apuntado. nil si no hay ninguno.
+function TowerRound.nearestTo(
+	from: Point,
+	aim: Point,
 	points: { Point },
 	minDistance: number,
 	maxDistance: number,
-	minDot: number
+	snap: number
 ): number?
-	local length = math.sqrt(lookX * lookX + lookZ * lookZ)
-	if length < 1e-3 then
-		return nil
-	end
-	local lx, lz = lookX / length, lookZ / length
-	local best, bestScore = nil, -math.huge
+	local best, bestDistance = nil, snap
 	for i, point in points do
-		local dx, dz = point.x - ox, point.z - oz
-		local distance = math.sqrt(dx * dx + dz * dz)
-		if distance >= minDistance and distance <= maxDistance then
-			local dot = (dx * lx + dz * lz) / distance
-			if dot >= minDot then
-				local score = dot - distance / maxDistance * 0.1
-				if score > bestScore then
-					best, bestScore = i, score
-				end
+		local reach = TowerRound.distance(from, point)
+		local off = TowerRound.distance(aim, point)
+		if reach >= minDistance and reach <= maxDistance and off <= bestDistance then
+			best, bestDistance = i, off
+		end
+	end
+	return best
+end
+
+-- Índice del punto por el que pasa más cerca el rayo de la mira (origen + dirección unitaria), si pasa a
+-- `tolerance` o menos. Lo usa el cliente para resaltar al rival al que darías.
+function TowerRound.rayPick(origin: Point, direction: Point, points: { Point }, tolerance: number): number?
+	local best, bestOff = nil, tolerance
+	for i, point in points do
+		local dx, dy, dz = point.x - origin.x, point.y - origin.y, point.z - origin.z
+		local along = dx * direction.x + dy * direction.y + dz * direction.z
+		if along > 0 then
+			local off = math.sqrt(math.max(dx * dx + dy * dy + dz * dz - along * along, 0))
+			if off <= bestOff then
+				best, bestOff = i, off
 			end
 		end
 	end
 	return best
+end
+
+function TowerRound.distance(a: Point, b: Point): number
+	return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2)
+end
+
+-- ¿Es un punto de verdad? (lo manda el cliente: puede traer NaN o infinito)
+function TowerRound.isFinite(p: Point): boolean
+	for _, v in { p.x, p.y, p.z } do
+		if v ~= v or math.abs(v) > 1e5 then
+			return false
+		end
+	end
+	return true
+end
+
+-- Punto apuntado, recortado a `range` studs de quien lanza y sin salirse de la arena.
+function TowerRound.clampAim(from: Point, aim: Point, range: number): Point
+	local distance = TowerRound.distance(from, aim)
+	local k = if distance > range then range / distance else 1
+	local half = TowerRound.ARENA_HALF_SIZE
+	return {
+		x = math.clamp(from.x + (aim.x - from.x) * k, TowerRound.ARENA_X - half, TowerRound.ARENA_X + half),
+		y = from.y + (aim.y - from.y) * k,
+		z = math.clamp(from.z + (aim.z - from.z) * k, TowerRound.ARENA_Z - half, TowerRound.ARENA_Z + half),
+	}
 end
 
 -- Lanzamiento de `from` a `to`: la velocidad horizontal se mantiene fija todo el vuelo (`seconds`) y en vertical
@@ -415,20 +446,29 @@ function TowerRound.stairCells(x: number, y: number, z: number, lookX: number, l
 	return cells
 end
 
--- Dónde cae una bomba: BOMB_DISTANCE delante (o `distance`), sin salirse de la arena.
-function TowerRound.bombTarget(x: number, y: number, z: number, lookX: number, lookZ: number, distance: number?): Cell
-	local reach = distance or TowerRound.BOMB_DISTANCE
-	local length = math.sqrt(lookX * lookX + lookZ * lookZ)
-	local ux, uz = 0, 0
-	if length > 1e-6 then
-		ux, uz = lookX / length, lookZ / length
+-- Celda de la rejilla que contiene el punto (x, y, z). Las caras de arriba caen en múltiplos de CELL.
+function TowerRound.snapCell(x: number, y: number, z: number): Cell
+	local half = TowerRound.CELL / 2
+	return { x = TowerRound.snap(x), y = TowerRound.snap(y - half) + half, z = TowerRound.snap(z) }
+end
+
+TowerRound.BUILD_REACH = 18 -- hasta dónde se puede poner un bloque apuntando
+TowerRound.BUILD_SLACK = 6 -- margen del servidor (tu personaje va un poco por delante en tu pantalla)
+TowerRound.FRONT_REACH = 3 -- sin apuntar: primera celda libre de estas delante de ti
+
+-- Plataforma de 3x3 centrada en una celda.
+function TowerRound.platformCells(center: Cell): { Cell }
+	local cells = {}
+	for dx = -1, 1 do
+		for dz = -1, 1 do
+			table.insert(cells, {
+				x = center.x + dx * TowerRound.CELL,
+				y = center.y,
+				z = center.z + dz * TowerRound.CELL,
+			})
+		end
 	end
-	local half = TowerRound.ARENA_HALF_SIZE
-	return {
-		x = math.clamp(x + ux * reach, TowerRound.ARENA_X - half, TowerRound.ARENA_X + half),
-		y = y,
-		z = math.clamp(z + uz * reach, TowerRound.ARENA_Z - half, TowerRound.ARENA_Z + half),
-	}
+	return cells
 end
 
 -- ¿Se puede poner un bloque en (x, y, z)? Dentro de la arena y sin pasarse de altura.
@@ -494,21 +534,26 @@ function TowerRound.buildCells(
 	feetY: number,
 	z: number,
 	lookX: number,
-	lookZ: number
+	lookZ: number,
+	isFree: ((cell: Cell) -> boolean)?
 ): { Cell }
 	local y = TowerRound.blockY(feetY)
 	if itemId == "bloques" then
-		local nx, nz = TowerRound.cellInFront(x, z, lookX, lookZ)
-		return { { x = nx, y = y, z = nz } }
-	elseif itemId == "plataforma" then
 		local cx, cz = TowerRound.snap(x), TowerRound.snap(z)
-		local cells = {}
-		for dx = -1, 1 do
-			for dz = -1, 1 do
-				table.insert(cells, { x = cx + dx * TowerRound.CELL, y = y, z = cz + dz * TowerRound.CELL })
+		local nx, nz = TowerRound.cellInFront(x, z, lookX, lookZ)
+		local first = { x = nx, y = y, z = nz }
+		if isFree then
+			-- La primera celda libre delante: se alarga el puente sin tener que ir hasta el borde.
+			for i = 1, TowerRound.FRONT_REACH do
+				local cell = { x = cx + (nx - cx) * i, y = y, z = cz + (nz - cz) * i }
+				if isFree(cell) then
+					return { cell }
+				end
 			end
 		end
-		return cells
+		return { first }
+	elseif itemId == "plataforma" then
+		return TowerRound.platformCells({ x = TowerRound.snap(x), y = y, z = TowerRound.snap(z) })
 	elseif itemId == "escalera" then
 		return TowerRound.stairCells(x, y, z, lookX, lookZ)
 	end

@@ -51,7 +51,7 @@ local function stand(folder: Folder, egg: Pets.Egg, spot: Vector3, onOpen: (stri
 		Size = Vector3.new(0.4, 9.6, 9.6),
 		CFrame = CFrame.new(spot + Vector3.new(0, PEDESTAL_TOP - 0.6, 0)) * CFrame.Angles(0, 0, math.rad(90)),
 		Material = Enum.Material.Neon,
-		Color = glow,
+		Color = glow:Lerp(Color3.new(0, 0, 0), 0.5),
 		CanCollide = false,
 	})
 	part(model, {
@@ -61,6 +61,18 @@ local function stand(folder: Folder, egg: Pets.Egg, spot: Vector3, onOpen: (stri
 		CFrame = CFrame.new(spot + Vector3.new(0, PEDESTAL_TOP + 0.25, 0)) * CFrame.Angles(0, 0, math.rad(90)),
 		Material = Enum.Material.Marble,
 		Color = Color3.fromRGB(235, 228, 240),
+	})
+	-- Cuerpo sólido e invisible: el huevo flota y gira, esto es lo que choca.
+	local bodyHeight = EGG_HEIGHT + HOVER + 1
+	part(model, {
+		Name = "EggBody",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(bodyHeight, 5.2, 5.2),
+		CFrame = CFrame.new(spot + Vector3.new(0, PEDESTAL_TOP + bodyHeight / 2, 0))
+			* CFrame.Angles(0, 0, math.rad(90)),
+		Transparency = 1,
+		CastShadow = false,
+		CanQuery = false, -- la cámara no choca con él
 	})
 	model.PrimaryPart = base
 

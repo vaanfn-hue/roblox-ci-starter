@@ -106,7 +106,7 @@ Botón azul a la izquierda (tecla **P**, cruceta arriba del mando) que abre el p
 
 Plataforma morada a la izquierda del spawn: acércate y pulsa **F** (botón **B** del mando, o toca
 el aviso en el móvil) para entrar o salir de la cola. Con 2 jugadores en cola empieza una cuenta
-atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
+atrás de 6 s (en Studio basta con 1, para poder probarlo solo).
 
 - Cada jugador aparece encima de una **torre con una cima de 3x3 bloques** (`TowerRound.TOWER_CELLS`),
   dentro del cráter de un volcán, lejos del hub (desde ahí no se ve la lobby). Las torres están demasiado
@@ -117,22 +117,25 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
 - **Vista previa al colocar:** con Bloques, Plataforma o Escalera en la mano se ve un fantasma de cómo
   quedará: azul si se puede poner, rojo si choca. Con la Bomba se ve dónde cae y el radio de la explosión.
   Servidor y cliente usan la misma función (`TowerRound.buildCells`).
+- **Apuntar** (`src/client/TowerAim.luau`): mantener **clic derecho** (L2 en mando, 🎯 en móvil) acerca la cámara, saca la
+  mira y todo va a donde apunta. El cliente manda el punto por el remoto `TowerUse` y el servidor
+  (`TowerItems.use`) comprueba objeto, ritmo, alcance y objetivo. Los bloques se ven al instante y se confirman después.
 - Al empezar a todos les tocan **Bloques**, y después un objeto al azar cada pocos segundos
   (10 s al principio, 7 s al final). Se ven en el **inventario** del pie de la pantalla, con
   su dibujo en 3D y los usos que quedan; se eligen tocándolos o con las teclas 1-9:
 
   | Objeto | Probabilidad | Usos | Qué hace |
   |---|---|---|---|
-  | Bloques | 28 % | 8 | pone un bloque delante de tus pies (puentes) |
+  | Bloques | 28 % | 12 | manteniendo pulsado se construye sin parar delante de los pies; apuntando, donde está la mira |
   | Empujón | 16 % | 3 | empuja al jugador que tengas delante |
   | Plataforma | 13 % | 1 | crea un suelo de 3x3 bloques bajo tus pies |
   | Escudo | 10 % | 1 | nadie puede empujarte durante 10 s (ni bombas ni rayos) |
   | Escalera | 8 % | 2 | 4 escalones subiendo hacia donde miras |
-  | Bomba | 6 % | 1 | cae 9 studs delante y explota a los 1,5 s: rompe bloques construidos y empuja (no a quien la lanza) |
-  | Arpón | 6 % | 2 | dispara al rival que apuntas (hasta 45 studs) y lo trae volando hasta tu torre; se ve en rojo a quién darías |
-  | Gancho | 6 % | 2 | te engancha a la torre, bloque o islote que apuntas (6-45 studs) y te lanza encima; se ve dónde aterrizas |
+  | Bomba | 6 % | 1 | vuela hasta donde apuntas (48 studs) y explota a los 0,6 s de caer: rompe bloques construidos y empuja (no a quien la lanza) |
+  | Arpón | 6 % | 2 | dispara al rival que apuntas (hasta 60 studs) y lo trae volando hasta tu torre; se ve en rojo a quién darías |
+  | Gancho | 6 % | 2 | te engancha a la torre, bloque o islote que apuntas (6-60 studs) y te lanza encima; se ve dónde aterrizas |
   | Cambiazo (épico) | 5 % | 1 | tú y el rival que apuntas os cambiáis de sitio (el Escudo lo para) |
-  | Agujero negro (legendario) | 2 % | 1 | aparece 15 studs delante, arrastra 4 s a los rivales cercanos y luego implosiona |
+  | Agujero negro (legendario) | 2 % | 1 | aparece donde apuntas, arrastra 4 s a los rivales cercanos y luego implosiona |
 
 - **Arenas:** cada ronda las torres se colocan de una forma distinta a la anterior: **Anillo**,
   **Cuadrícula**, **Zigzag** (vecinos más cerca) o **Corona** (círculo con un islote de 3x3 en el centro).
@@ -143,13 +146,13 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
   | Nivel | Desde | Lava | Objeto cada | Evento caótico cada |
   |---|---|---|---|---|
   | Calma | 0:00 | quieta | 10 s | 20 s (solo eventos suaves) |
-  | La lava despierta | 1:00 | +2 studs cada 5 s | 10 s | 18 s |
-  | Caos | 2:00 | +3 studs cada 5 s | 8 s | 14 s |
-  | Infierno | 2:30 | +3 studs cada 3 s | 7 s | 10 s |
+  | La lava despierta | 0:45 | +2 studs cada 5 s | 10 s | 18 s |
+  | Caos | 1:30 | +3 studs cada 5 s | 8 s | 14 s |
+  | Infierno | 2:05 | +3 studs cada 3 s | 7 s | 10 s |
 
   Al final de la ronda la lava pasa de largo la cima de las torres: hay que construir hacia arriba.
   Tocar la lava, caerse o morir te elimina.
-- Gana el **último en pie**; si se acaban los 3 minutos, ganan todos los que sigan vivos.
+- Gana el **último en pie**; si se acaban los 2:30, ganan todos los que sigan vivos.
 - **Premio:** 120 s de tus ingresos al ganar (mínimo 100) y 15 s por participar (mínimo 10), así
   vale lo mismo al principio que al final del juego. Quien se va del juego a mitad de ronda no cobra.
 - Al acabar, quienes han jugado ven un **panel de resultados** (puesto, tiempo aguantado y premio).
@@ -324,7 +327,7 @@ reescribir el movimiento y cambia varios ajustes del juego.
 ### Probarlo en Studio
 
 1. Pulsa ▶ Play y camina hasta la plataforma morada (a la izquierda del spawn); pulsa **F**.
-2. Tras 10 s apareces en una torre; la barra de arriba enseña nivel, jugadores, objeto, lava y tiempo.
+2. Tras 6 s apareces en una torre; la barra de arriba enseña nivel, jugadores, objeto, lava y tiempo.
 3. Usa los objetos con clic (o la tecla de su hueco) y construye hacia arriba.
 4. Al caer o al acabar el tiempo vuelves al hub y ves el panel de resultados.
 5. Para probar empujones y el "último en pie" hacen falta 2 jugadores:

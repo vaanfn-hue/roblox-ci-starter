@@ -44,6 +44,14 @@ local decor: Folder
 
 -- ===== Piezas =====
 
+-- El neón brilla según lo claro que sea su color: se apaga aquí para que ninguna pieza deslumbre.
+-- La lava y las brasas se quedan algo más vivas que las líneas, aros y farolillos.
+local function softNeon(color: Color3, name: string): Color3
+	local h, s, v = color:ToHSV()
+	local hot = string.find(name, "Lava") or string.find(name, "Coals") or string.find(name, "Flame")
+	return Color3.fromHSV(h, s * 0.9, v * (if hot then 0.7 else 0.5))
+end
+
 local function part(parent: Instance, props: { [string]: any }): Part
 	local p = Instance.new("Part")
 	p.Anchored = true
@@ -57,6 +65,9 @@ local function part(parent: Instance, props: { [string]: any }): Part
 	end
 	for key, value in props do
 		(p :: any)[key] = value
+	end
+	if p.Material == Enum.Material.Neon then
+		p.Color = softNeon(p.Color, p.Name)
 	end
 	p.Parent = parent
 	return p
@@ -121,7 +132,7 @@ local function fire(parent: BasePart, size: number)
 	local light = Instance.new("PointLight")
 	light.Color = PALETTE.orange
 	light.Range = size * 3
-	light.Brightness = 1.6
+	light.Brightness = 1.04
 	light.Shadows = false
 	light.Parent = parent
 end
@@ -198,9 +209,9 @@ local function setLighting()
 	atmosphere.Haze = 1.4
 
 	local bloom = Lighting:FindFirstChildOfClass("BloomEffect") or effect("BloomEffect", "Bloom")
-	bloom.Intensity = 0.7
-	bloom.Size = 30
-	bloom.Threshold = 1.1
+	bloom.Intensity = 0.3
+	bloom.Size = 18
+	bloom.Threshold = 1.6
 
 	-- Menos saturación y más contraste: colores de juego, no de plástico.
 	local grading = effect("ColorCorrectionEffect", "ChaosColor") :: ColorCorrectionEffect
@@ -512,7 +523,7 @@ local function backdropVolcano(parent: Instance, base: Vector3, radius: number, 
 	local light = Instance.new("PointLight")
 	light.Color = PALETTE.lava
 	light.Range = 60
-	light.Brightness = 3
+	light.Brightness = 1.95
 	light.Shadows = false
 	light.Parent = vent
 end
@@ -535,7 +546,7 @@ local function dressExisting()
 	local lobby = Workspace:FindFirstChild("TowerLobby")
 	local pad = lobby and lobby:FindFirstChild("Pad")
 	if pad and pad:IsA("BasePart") then
-		pad.Color = PALETTE.purple
+		pad.Color = softNeon(PALETTE.purple, pad.Name)
 		pad.Material = Enum.Material.Neon
 	end
 end
@@ -776,7 +787,7 @@ local function caldera(parent: Instance, center: Vector3, radius: number)
 	local light = Instance.new("PointLight")
 	light.Color = PALETTE.lava
 	light.Range = 32
-	light.Brightness = 2.5
+	light.Brightness = 1.62
 	light.Shadows = false
 	light.Parent = pool
 	-- Rocas alrededor, con un hueco hacia la plaza (norte) para verla al llegar.
@@ -851,7 +862,7 @@ local function chaosSpire(parent: Instance, base: Vector3)
 	local light = Instance.new("PointLight")
 	light.Color = PALETTE.purple
 	light.Range = 50
-	light.Brightness = 3
+	light.Brightness = 1.95
 	light.Parent = crystalTop
 	emitter(crystalTop, {
 		Texture = "rbxasset://textures/particles/sparkles_main.dds",
@@ -977,7 +988,7 @@ local function chaosEmblem(parent: Instance)
 	local light = Instance.new("PointLight")
 	light.Color = PALETTE.orange
 	light.Range = 28
-	light.Brightness = 1.6
+	light.Brightness = 1.04
 	light.Shadows = false
 	light.Parent = core
 	emitter(core, {
@@ -1142,7 +1153,7 @@ local function garland(parent: Instance, a: Vector3, b: Vector3, sag: number)
 				local light = Instance.new("PointLight")
 				light.Color = lantern.Color
 				light.Range = 10
-				light.Brightness = 0.8
+				light.Brightness = 0.52
 				light.Shadows = false
 				light.Parent = lantern
 			end
@@ -1173,7 +1184,7 @@ local function floatingLantern(parent: Instance, position: Vector3, color: Color
 	local light = Instance.new("PointLight")
 	light.Color = color
 	light.Range = 9
-	light.Brightness = 0.9
+	light.Brightness = 0.59
 	light.Shadows = false
 	light.Parent = body
 	model.PrimaryPart = body
@@ -1364,7 +1375,7 @@ local function showcase(parent: Instance, face: CFrame, color: Color3, goods: St
 	local light = Instance.new("PointLight")
 	light.Color = color
 	light.Range = 10
-	light.Brightness = 2
+	light.Brightness = 1.3
 	light.Shadows = false
 	light.Parent = item
 	emitter(item, {
@@ -1540,7 +1551,7 @@ local function stall(parent: Instance, base: Vector3, toward: Vector3, title: st
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 200, 130)
 	light.Range = 14
-	light.Brightness = 1.2
+	light.Brightness = 0.78
 	light.Shadows = false
 	light.Parent = lamp
 	-- Cajas y barriles a los lados.
@@ -1766,7 +1777,7 @@ local function mushroom(parent: Instance, base: Vector3, scale: number, glowing:
 		local light = Instance.new("PointLight")
 		light.Color = cap.Color
 		light.Range = 10
-		light.Brightness = 1
+		light.Brightness = 0.65
 		light.Shadows = false
 		light.Parent = cap
 	else
@@ -1923,7 +1934,7 @@ local function house(parent: Instance, base: Vector3, scale: number, roof: Color
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 180, 100)
 	light.Range = 18
-	light.Brightness = 1.4
+	light.Brightness = 0.91
 	light.Shadows = false
 	light.Parent = lamp
 	local chimney = part(parent, {
@@ -2098,11 +2109,15 @@ local function sanctuary(parent: Instance)
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = golden
 	golden:SetAttribute("SpinSpeed", 25)
+	-- El huevo gira y no choca; el cuerpo sólido (nido y huevo) es este cilindro invisible.
+	local body = disc(parent, center + Vector3.new(0, 4.4, 0), 4.6, 8.2, { Name = "GoldenEggBody", Transparency = 1 })
+	body.CanCollide = true
+	body.CastShadow = false
 	CollectionService:AddTag(golden, "ChaosSpin")
 	local light = Instance.new("PointLight")
 	light.Color = PALETTE.yellow
 	light.Range = 30
-	light.Brightness = 1.6
+	light.Brightness = 1.04
 	light.Shadows = false
 	light.Parent = golden
 
@@ -2228,7 +2243,7 @@ local function garden(parent: Instance)
 	local light = Instance.new("PointLight")
 	light.Color = PALETTE.purple
 	light.Range = 34
-	light.Brightness = 1.8
+	light.Brightness = 1.17
 	light.Shadows = false
 	light.Parent = glow
 	for i, pool in { { -20, 25, 8 }, { 45, 24, 9.5 }, { 110, 25, 8 } } do
@@ -2703,7 +2718,7 @@ local function lavaFalls(parent: Instance, center: Vector3)
 		local light = Instance.new("PointLight")
 		light.Color = PALETTE.lava
 		light.Range = 40
-		light.Brightness = 2
+		light.Brightness = 1.3
 		light.Shadows = false
 		light.Parent = fall
 	end
@@ -2765,7 +2780,7 @@ local function floatingRocks(parent: Instance, center: Vector3)
 		local light = Instance.new("PointLight")
 		light.Color = PALETTE.lava
 		light.Range = size * 2.5
-		light.Brightness = 1.2
+		light.Brightness = 0.78
 		light.Shadows = false
 		light.Parent = drip
 		if i % 2 == 0 then

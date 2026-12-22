@@ -159,14 +159,21 @@ describe("TowerRound", function()
 		expect(back[2].x).toBe(X0)
 	end)
 
-	it("la bomba cae delante y nunca fuera de la arena", function()
-		local target = TowerRound.bombTarget(X0, 60, 0, 1, 0)
-		expect(target.x).toBe(X0 + TowerRound.BOMB_DISTANCE)
-		expect(target.y).toBe(60)
-		local edge = TowerRound.bombTarget(TowerRound.ARENA_X + TowerRound.ARENA_HALF_SIZE, 60, 0, 1, 0)
-		expect(edge.x).toBe(TowerRound.ARENA_X + TowerRound.ARENA_HALF_SIZE)
-		local still = TowerRound.bombTarget(X0, 60, 0, 0, 0)
-		expect(still.x).toBe(X0)
+	it("la bomba cae donde apuntas y nunca fuera de la arena", function()
+		local from = { x = X0, y = 60, z = 0 }
+		local near = TowerRound.clampAim(from, { x = X0 + 5, y = 50, z = 3 }, TowerRound.THROW_RANGE)
+		expect(near.x).toBe(X0 + 5)
+		expect(near.y).toBe(50)
+		expect(near.z).toBe(3)
+		local edgeX = TowerRound.ARENA_X + TowerRound.ARENA_HALF_SIZE
+		local edge = TowerRound.clampAim({ x = edgeX, y = 60, z = 0 }, { x = edgeX + 9, y = 60, z = 0 }, 48)
+		expect(edge.x).toBe(edgeX)
+	end)
+
+	it("rechaza puntos imposibles que mande un tramposo", function()
+		expect(TowerRound.isFinite({ x = 1, y = 2, z = 3 })).toBe(true)
+		expect(TowerRound.isFinite({ x = 0 / 0, y = 2, z = 3 })).toBe(false)
+		expect(TowerRound.isFinite({ x = 1, y = math.huge, z = 3 })).toBe(false)
 	end)
 end)
 
@@ -246,6 +253,23 @@ describe("TowerRound: dónde queda lo que colocas", function()
 		expect(cells[1].y).toBe(60 - TowerRound.CELL / 2)
 	end)
 
+	it("Bloques: con celdas ocupadas, sigue el puente en la primera libre", function()
+		local taken = X0 + TowerRound.CELL
+		local cells = TowerRound.buildCells("bloques", X0, 60.2, 0, 1, 0, function(cell)
+			return cell.x ~= taken
+		end)
+		expect(cells[1].x).toBe(X0 + TowerRound.CELL * 2)
+	end)
+
+	it("la celda apuntada queda encima de la cara de arriba y en la rejilla", function()
+		local half = TowerRound.CELL / 2
+		local cell = TowerRound.snapCell(X0 + 0.4, 60 + half, 0.4)
+		expect(cell.x).toBe(X0)
+		expect(cell.y).toBe(60 + half)
+		expect(cell.z).toBe(0)
+		expect(TowerRound.platformCells(cell)[5].x).toBe(cell.x)
+	end)
+
 	it("Plataforma: 3x3 bajo los pies; Escalera: STAIR_STEPS escalones; el resto, nada", function()
 		expect(#TowerRound.buildCells("plataforma", X0, 60, 0, 0, 1)).toBe(9)
 		local stairs = TowerRound.buildCells("escalera", X0, 60, 0, 0, 1)
@@ -260,19 +284,21 @@ describe("TowerRound: Arpón y Gancho", function()
 		return { x = x, y = y, z = z }
 	end
 
-	it("apunta al objetivo más centrado dentro del cono y del alcance", function()
-		local points = {
-			point(30, 0, 12), -- a un lado (fuera del cono de 0.9)
-			point(25, 0, 2), -- casi delante
-			point(60, 0, 0), -- delante pero demasiado lejos
-			point(-20, 0, 0), -- detrás
-		}
-		expect(TowerRound.pickTarget(0, 0, 1, 0, points, 4, 45, 0.9)).toBe(2)
-		expect(TowerRound.pickTarget(0, 0, -1, 0, points, 4, 45, 0.9)).toBe(4)
-		expect(TowerRound.pickTarget(0, 0, 0, 1, points, 4, 45, 0.9)).toBe(nil)
-		-- Demasiado cerca no cuenta (el Gancho no te lanza a tu propio bloque).
-		expect(TowerRound.pickTarget(0, 0, 1, 0, { point(3, 0, 0) }, 6, 45, 0.85)).toBe(nil)
-		expect(TowerRound.pickTarget(0, 0, 0, 0, points, 4, 45, 0.9)).toBe(nil)
+	it("la mira elige al rival por el que pasa más cerca, también en altura", function()
+		local points = { point(30, 0, 12), point(25, 0, 2), point(25, 10, 0), point(-20, 0, 0) }
+		local origin = point(0, 0, 0)
+		expect(TowerRound.rayPick(origin, point(1, 0, 0), points, 4)).toBe(2)
+		expect(TowerRound.rayPick(origin, point(-1, 0, 0), points, 4)).toBe(4)
+		expect(TowerRound.rayPick(origin, point(0, 0, 1), points, 4)).toBe(nil)
+	end)
+
+	it("el servidor solo acepta objetivos cerca del punto apuntado y dentro del alcance", function()
+		local points = { point(25, 0, 0), point(80, 0, 0), point(2, 0, 0) }
+		local from = point(0, 0, 0)
+		expect(TowerRound.nearestTo(from, point(27, 0, 0), points, 4, 60, 8)).toBe(1)
+		expect(TowerRound.nearestTo(from, point(40, 0, 0), points, 4, 60, 8)).toBe(nil)
+		expect(TowerRound.nearestTo(from, point(80, 0, 0), points, 4, 60, 8)).toBe(nil)
+		expect(TowerRound.nearestTo(from, point(2, 0, 0), points, 4, 60, 8)).toBe(nil)
 	end)
 
 	it("el vuelo calculado acaba donde se apunta (horizontal fijo y parábola vertical)", function()

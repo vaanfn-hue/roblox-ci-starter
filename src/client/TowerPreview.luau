@@ -1,48 +1,42 @@
 --!strict
--- TowerPreview: con un objeto de construir en la mano (Bloques, Plataforma, Escalera) se ve un "fantasma"
--- de cómo quedaría colocado: azul donde se puede poner y rojo donde no (está ocupado o fuera de la arena).
--- Con la Bomba se ve dónde caerá y hasta dónde llega la explosión; con el Arpón se resalta en rojo el
--- rival al que darías y con el Gancho se marca dónde aterrizarías.
--- Las celdas salen de TowerRound.buildCells, la misma función que usa el servidor para colocarlos.
--- Solo se ve en tu pantalla: no cambia nada del juego.
+-- TowerPreview: enseña qué pasará si usas el objeto que llevas en la mano.
+--   · Bloques, Plataforma, Escalera: un "fantasma" azul donde se puede poner y rojo donde no.
+--   · Bomba: el arco del lanzamiento y el radio de la explosión. Agujero negro: hasta dónde arrastra.
+--   · Arpón y Cambiazo: el rival al que darías, resaltado. Gancho: dónde aterrizas.
+-- El punto lo decide TowerAim (es el mismo que se manda al servidor). Solo se ve en tu pantalla.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local TowerAim = require(script.Parent.TowerAim)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 
 local TowerPreview = {}
 
-local player = Players.LocalPlayer
-
 local FREE_COLOR = Color3.fromRGB(80, 200, 255)
 local BLOCKED_COLOR = Color3.fromRGB(255, 70, 70)
 local BOMB_COLOR = Color3.fromRGB(255, 190, 60)
+local HOLE_COLOR = Color3.fromRGB(150, 80, 255)
 local HARPOON_COLOR = Color3.fromRGB(255, 70, 90)
 local GRAPPLE_COLOR = Color3.fromRGB(90, 220, 255)
-local LANDABLE = { Tower = true, Block = true, Island = true, Slab = true }
 local MAX_GHOSTS = 9
+local ARC_DOTS = 14
 
-local function ghostPart(parent: Instance): Part
+local function ghostPart(parent: Instance, name: string, shape: Enum.PartType, size: Vector3, color: Color3): Part
 	local p = Instance.new("Part")
-	p.Name = "Ghost"
+	p.Name = name
+	p.Shape = shape
 	p.Anchored = true
 	p.CanCollide = false
 	p.CanQuery = false
 	p.CanTouch = false
 	p.CastShadow = false
 	p.Material = Enum.Material.Neon
-	p.Size = Vector3.one * TowerRound.CELL
+	p.Color = color
+	p.Size = size
 	p.Transparency = 1
 	p.Parent = parent
-	local box = Instance.new("SelectionBox")
-	box.Adornee = p
-	box.LineThickness = 0.08
-	box.SurfaceTransparency = 1
-	box.Visible = false
-	box.Parent = p
 	return p
 end
 
@@ -51,29 +45,26 @@ function TowerPreview.start()
 	folder.Name = "TowerPreview"
 	folder.Parent = Workspace
 
-	local ghosts: { Part } = {}
+	local ghosts: { { part: Part, box: SelectionBox } } = {}
 	for i = 1, MAX_GHOSTS do
-		ghosts[i] = ghostPart(folder)
+		local part =
+			ghostPart(folder, "Ghost", Enum.PartType.Block, Vector3.one * (TowerRound.CELL + 0.02), FREE_COLOR)
+		local box = Instance.new("SelectionBox")
+		box.Adornee = part
+		box.LineThickness = 0.08
+		box.SurfaceTransparency = 1
+		box.Visible = false
+		box.Parent = part
+		ghosts[i] = { part = part, box = box }
 	end
+	local dots: { Part } = {}
+	for i = 1, ARC_DOTS do
+		dots[i] = ghostPart(folder, "ArcDot", Enum.PartType.Ball, Vector3.one * 0.5, BOMB_COLOR)
+	end
+	local area = ghostPart(folder, "AreaPreview", Enum.PartType.Cylinder, Vector3.one, BOMB_COLOR)
+	local landingSize = Vector3.new(0.3, 5, 5)
+	local landing = ghostPart(folder, "GrapplePreview", Enum.PartType.Cylinder, landingSize, GRAPPLE_COLOR)
 
-	-- La bomba: un disco con el radio de la explosión.
-	local blast = Instance.new("Part")
-	blast.Name = "BombPreview"
-	blast.Shape = Enum.PartType.Cylinder
-	blast.Anchored = true
-	blast.CanCollide = false
-	blast.CanQuery = false
-	blast.CanTouch = false
-	blast.CastShadow = false
-	blast.Material = Enum.Material.Neon
-	blast.Color = BOMB_COLOR
-	blast.Size = Vector3.new(0.4, TowerRound.BOMB_RADIUS * 2, TowerRound.BOMB_RADIUS * 2)
-	blast.Transparency = 1
-	blast.Parent = folder
-
-	local showAim: (itemId: string, root: BasePart, look: Vector3, arena: Instance) -> ()
-	local hideAim: () -> ()
-	-- ----- Arpón (rival resaltado) y Gancho (dónde aterrizas) -----
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "HarpoonAim"
 	highlight.FillColor = HARPOON_COLOR
@@ -83,203 +74,54 @@ function TowerPreview.start()
 	highlight.Enabled = false
 	highlight.Parent = folder
 
-	local landingMark = Instance.new("Part")
-	landingMark.Name = "GrapplePreview"
-	landingMark.Shape = Enum.PartType.Cylinder
-	landingMark.Anchored = true
-	landingMark.CanCollide = false
-	landingMark.CanQuery = false
-	landingMark.CanTouch = false
-	landingMark.CastShadow = false
-	landingMark.Material = Enum.Material.Neon
-	landingMark.Color = GRAPPLE_COLOR
-	landingMark.Size = Vector3.new(0.3, 5, 5)
-	landingMark.Transparency = 1
-	landingMark.Parent = folder
+	local flat = CFrame.Angles(0, 0, math.rad(90)) -- cilindro tumbado = disco
 
-	-- Piezas donde se puede aterrizar: se repasan cada poco, no en cada fotograma.
-	local landable: { BasePart } = {}
-	local landableAt = 0
-
-	hideAim = function()
-		highlight.Enabled = false
-		highlight.Adornee = nil
-		landingMark.Transparency = 1
-	end
-
-	showAim = function(itemId: string, root: BasePart, look: Vector3, arena: Instance)
-		if itemId == "arpon" or itemId == "cambiazo" then
-			landingMark.Transparency = 1
-			local points: { TowerRound.Point } = {}
-			local characters: { Model } = {}
-			for _, other in Players:GetPlayers() do
-				local character = other.Character
-				local otherRoot = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
-				if other ~= player and otherRoot and other:GetAttribute("InTowerRound") == true then
-					local p = otherRoot.Position
-					table.insert(points, { x = p.X, y = p.Y, z = p.Z })
-					table.insert(characters, character :: Model)
-				end
-			end
-			-- Los bots también se pueden arponear: antes no se resaltaban.
-			for _, child in arena:GetChildren() do
-				local botRoot = if string.sub(child.Name, 1, 4) == "Bot_"
-					then child:FindFirstChild("HumanoidRootPart") :: BasePart?
-					else nil
-				if botRoot then
-					local p = botRoot.Position
-					table.insert(points, { x = p.X, y = p.Y, z = p.Z })
-					table.insert(characters, child :: Model)
-				end
-			end
-			local index = TowerRound.pickTarget(
-				root.Position.X,
-				root.Position.Z,
-				look.X,
-				look.Z,
-				points,
-				TowerRound.HARPOON_MIN,
-				TowerRound.HARPOON_RANGE,
-				TowerRound.HARPOON_AIM
-			)
-			highlight.Adornee = if index then characters[index] else nil
-			highlight.Enabled = index ~= nil
-			return
-		end
-		highlight.Enabled = false
-		local now = os.clock()
-		if now - landableAt > 0.3 then
-			landableAt = now
-			table.clear(landable)
-			for _, item in arena:GetDescendants() do
-				if item:IsA("BasePart") and LANDABLE[item.Name] and item.CanCollide then
-					table.insert(landable, item)
-				end
-			end
-		end
-		local points: { TowerRound.Point } = {}
-		for _, part in landable do
-			table.insert(points, { x = part.Position.X, y = part.Position.Y + part.Size.Y / 2, z = part.Position.Z })
-		end
-		local index = TowerRound.pickTarget(
-			root.Position.X,
-			root.Position.Z,
-			look.X,
-			look.Z,
-			points,
-			TowerRound.GRAPPLE_MIN,
-			TowerRound.GRAPPLE_RANGE,
-			TowerRound.GRAPPLE_AIM
-		)
-		if index == nil then
-			landingMark.Transparency = 1
-			return
-		end
-		local top = points[index]
-		landingMark.CFrame = CFrame.new(top.x, top.y + 0.2, top.z) * CFrame.Angles(0, 0, math.rad(90))
-		landingMark.Transparency = 0.45
-	end
-
-	local overlap = OverlapParams.new()
-	overlap.FilterType = Enum.RaycastFilterType.Include
-
-	local function hideAll()
-		for _, ghost in ghosts do
-			ghost.Transparency = 1
-			local box = ghost:FindFirstChildOfClass("SelectionBox")
-			if box then
-				box.Visible = false
-			end
-		end
-		blast.Transparency = 1
-	end
-
-	local function isFree(cell: TowerRound.Cell, arena: Instance): boolean
-		if not TowerRound.canBuild(cell.x, cell.y, cell.z) then
-			return false
-		end
-		overlap.FilterDescendantsInstances = { arena }
-		local size = Vector3.one * (TowerRound.CELL - 0.4)
-		local hits = Workspace:GetPartBoundsInBox(CFrame.new(cell.x, cell.y, cell.z), size, overlap)
-		return #hits == 0
-	end
-
-	local showing = false
 	RunService.PreRender:Connect(function()
-		local character = player.Character
-		local tool = if character then character:FindFirstChildOfClass("Tool") else nil
-		local itemId = if tool then tool:GetAttribute("TowerItem") else nil
-		local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
-		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-		local arena = Workspace:FindFirstChild("TowerArena")
-		if
-			type(itemId) ~= "string"
-			or root == nil
-			or humanoid == nil
-			or arena == nil
-			or player:GetAttribute("InTowerRound") ~= true
-		then
-			if showing then
-				hideAll()
-				hideAim()
-				showing = false
-			end
-			return
-		end
-		showing = true
-
-		local feet = root.Position.Y - root.Size.Y / 2 - humanoid.HipHeight
-		local look = root.CFrame.LookVector
-
-		if itemId == "arpon" or itemId == "gancho" or itemId == "cambiazo" then
-			for _, ghost in ghosts do
-				ghost.Transparency = 1
-				local box = ghost:FindFirstChildOfClass("SelectionBox")
-				if box then
-					box.Visible = false
-				end
-			end
-			blast.Transparency = 1
-			showAim(itemId, root, look, arena)
-			return
-		end
-		hideAim()
-
-		if itemId == "bomba" or itemId == "agujero" then
-			for _, ghost in ghosts do
-				ghost.Transparency = 1
-			end
-			local hole = itemId == "agujero"
-			local distance = if hole then TowerRound.HOLE_DISTANCE else TowerRound.BOMB_DISTANCE
-			local radius = if hole then TowerRound.HOLE_RADIUS else TowerRound.BOMB_RADIUS
-			local target = TowerRound.bombTarget(root.Position.X, feet, root.Position.Z, look.X, look.Z, distance)
-			blast.Size = Vector3.new(0.4, radius * 2, radius * 2)
-			blast.CFrame = CFrame.new(target.x, feet + 0.2, target.z) * CFrame.Angles(0, 0, math.rad(90))
-			blast.Transparency = if hole then 0.85 else 0.7
-			return
-		end
-		blast.Transparency = 1
-
-		local cells = TowerRound.buildCells(itemId, root.Position.X, feet, root.Position.Z, look.X, look.Z)
+		local state = TowerAim.current()
 		for i, ghost in ghosts do
-			local cell = cells[i]
-			local box = ghost:FindFirstChildOfClass("SelectionBox")
-			if cell then
-				local color = if isFree(cell, arena) then FREE_COLOR else BLOCKED_COLOR
-				ghost.CFrame = CFrame.new(cell.x, cell.y, cell.z)
-				ghost.Color = color
-				ghost.Transparency = 0.6
-				if box then
-					box.Color3 = color
-					box.Visible = true
-				end
+			local cell = if state then state.cells[i] else nil
+			if state and cell then
+				local color = if state.free[i] then FREE_COLOR else BLOCKED_COLOR
+				ghost.part.CFrame = CFrame.new(cell.x, cell.y, cell.z)
+				ghost.part.Color = color
+				ghost.box.Color3 = color
+			end
+			ghost.part.Transparency = if cell then 0.6 else 1
+			ghost.box.Visible = cell ~= nil
+		end
+
+		local launch, from = if state then state.throw else nil, if state then state.from else nil
+		for i, dot in dots do
+			if launch and from then
+				local t = launch.seconds * i / (ARC_DOTS + 1)
+				local drop = 0.5 * Workspace.Gravity * t * t
+				dot.Position = from + Vector3.new(launch.x * t, launch.y * t - drop, launch.z * t)
+				dot.Transparency = 0.25
 			else
-				ghost.Transparency = 1
-				if box then
-					box.Visible = false
-				end
+				dot.Transparency = 1
 			end
 		end
+
+		if state and (state.itemId == "bomba" or state.itemId == "agujero") then
+			local hole = state.itemId == "agujero"
+			local radius = if hole then TowerRound.HOLE_RADIUS else TowerRound.BOMB_RADIUS
+			area.Size = Vector3.new(0.4, radius * 2, radius * 2)
+			area.Color = if hole then HOLE_COLOR else BOMB_COLOR
+			area.CFrame = CFrame.new(state.point + Vector3.new(0, 0.3, 0)) * flat
+			area.Transparency = if hole then 0.85 else 0.7
+		else
+			area.Transparency = 1
+		end
+
+		local spot = if state then state.landing else nil
+		if spot then
+			landing.CFrame = CFrame.new(spot + Vector3.new(0, 0.2, 0)) * flat
+		end
+		landing.Transparency = if spot then 0.45 else 1
+
+		local target = if state then state.target else nil
+		highlight.Adornee = target
+		highlight.Enabled = target ~= nil
 	end)
 end
 

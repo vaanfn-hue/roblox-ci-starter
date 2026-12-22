@@ -1,8 +1,9 @@
 --!strict
 -- TowerItems: los objetos de una ronda de Torres del Caos (Bloques, Empujón, Plataforma, Escudo,
 -- Escalera, Bomba, Arpón, Gancho, Cambiazo y Agujero negro).
--- Son Tools sin mango; al usarlas, el servidor valida TODO (que sigues en la ronda, el tiempo entre
--- usos, dónde va cada bloque y a quién empujas). Una instancia por ronda, que vive con la arena.
+-- Son Tools sin mango. El cliente (TowerAim) manda a qué punto apunta y el servidor valida TODO: que sigues
+-- en la ronda, qué objeto llevas en la mano, el tiempo entre usos, el alcance y a quién le das.
+-- Una instancia por ronda, que vive con la arena.
 -- Aquí se engancharán los objetos y eventos del futuro Chaos Engine.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,11 +11,13 @@ local Workspace = game:GetService("Workspace")
 
 local Shop = require(ReplicatedStorage.Shared.Shop)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
+local RateLimit = require(script.Parent.RateLimit)
 
 local TowerItems = {}
 TowerItems.__index = TowerItems
 
 local USE_COOLDOWN = 0.25
+local BLOCK_BURST, BLOCK_RATE = 4, 12 -- bloques: ráfaga y ritmo máximo por segundo
 local CRUMBLE_SECONDS = 1.5 -- lo que tarda en caer un bloque frágil desde que se pone rojo
 
 -- Un bot visto desde los objetos: dónde está, cómo se le empuja y a quién apuntar el golpe.
@@ -38,6 +41,7 @@ export type Dependencies = {
 
 export type TowerItems = {
 	give: (self: TowerItems, player: Player, item: TowerRound.Item) -> (),
+	use: (self: TowerItems, player: Player, aim: unknown) -> (),
 	clear: (self: TowerItems, player: Player) -> (),
 	occupy: (self: TowerItems, x: number, y: number, z: number) -> (),
 	setColor: (self: TowerItems, player: Player, color: Color3) -> (),
@@ -69,6 +73,10 @@ local function feetY(player: Player, root: BasePart): number
 	return root.Position.Y - root.Size.Y / 2 - hip
 end
 
+local function pointOf(position: Vector3): TowerRound.Point
+	return { x = position.X, y = position.Y, z = position.Z }
+end
+
 function TowerItems.new(arena: Folder, deps: Dependencies): TowerItems
 	local self = setmetatable({
 		_arena = arena,
@@ -78,6 +86,8 @@ function TowerItems.new(arena: Folder, deps: Dependencies): TowerItems
 		_blockCount = 0,
 		_colors = {} :: { [Player]: Color3 },
 		_lastUse = {} :: { [Player]: number },
+		_blockLimit = RateLimit.new(BLOCK_BURST, BLOCK_RATE),
+		_given = {} :: { [Tool]: TowerRound.Item }, -- objetos repartidos en esta ronda
 		_shieldUntil = {} :: { [Player]: number },
 	}, TowerItems)
 	return (self :: any) :: TowerItems
@@ -153,6 +163,13 @@ function TowerItems._strike(self: any, attacker: Player, target: Target, message
 end
 
 function TowerItems._placeBlock(self: any, player: Player, x: number, y: number, z: number): boolean
+	-- Nunca dentro de un rival: lo dejaría atrapado.
+	for _, target in self:_targets(player) do
+		local offset = target.root.Position - Vector3.new(x, y, z)
+		if math.abs(offset.X) < 2.2 and math.abs(offset.Y) < 3.8 and math.abs(offset.Z) < 2.2 then
+			return false
+		end
+	end
 	local color = self._colors[player] or Color3.fromRGB(200, 200, 200)
 	local skin = Shop.item(player:GetAttribute("BlockSkin"))
 	local look = if skin and skin.slot == "skin" then skin else nil
@@ -306,27 +323,35 @@ function TowerItems._shockTargets(
 	return hit
 end
 
-function TowerItems._bomb(self: any, player: Player, root: BasePart)
-	local look = root.CFrame.LookVector
-	local target = TowerRound.bombTarget(root.Position.X, root.Position.Y, root.Position.Z, look.X, look.Z)
+-- La bomba vuela en parábola hasta donde apuntas y explota al poco de caer.
+function TowerItems._bomb(self: any, player: Player, root: BasePart, aim: Vector3)
+	local from = root.Position + Vector3.new(0, 2, 0)
+	local target = TowerRound.clampAim(pointOf(from), pointOf(aim), TowerRound.THROW_RANGE)
 	local position = Vector3.new(target.x, target.y, target.z)
+	local launch = TowerRound.launchVelocity(pointOf(from), target, Workspace.Gravity)
 	local bomb = Instance.new("Part")
 	bomb.Name = "Bomb"
 	bomb.Shape = Enum.PartType.Ball
 	bomb.Size = Vector3.one * 2.2
-	bomb.Anchored = true
 	bomb.CanCollide = false
+	bomb.CanTouch = false
 	bomb.CanQuery = false
 	bomb.Material = Enum.Material.Metal
 	bomb.Color = Color3.fromRGB(30, 30, 36)
-	bomb.Position = position
+	bomb.Position = from
 	local fuse = Instance.new("PointLight")
 	fuse.Color = BOMB_COLOR
 	fuse.Range = 10
 	fuse.Brightness = 3
 	fuse.Parent = bomb
 	bomb.Parent = self._arena
-	task.delay(TowerRound.BOMB_FUSE, function()
+	bomb:SetNetworkOwner(nil)
+	bomb.AssemblyLinearVelocity = Vector3.new(launch.x, launch.y, launch.z)
+	task.delay(launch.seconds, function()
+		bomb.Anchored = true
+		bomb.Position = position
+	end)
+	task.delay(launch.seconds + TowerRound.BOMB_FUSE, function()
 		bomb:Destroy()
 		if self._arena.Parent == nil then
 			return
@@ -343,8 +368,8 @@ function TowerItems._bomb(self: any, player: Player, root: BasePart)
 	end)
 end
 
-function TowerItems._push(self: any, player: Player, root: BasePart): boolean
-	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+function TowerItems._push(self: any, player: Player, root: BasePart, aim: Vector3): boolean
+	local look = (aim - root.Position) * Vector3.new(1, 0, 1)
 	if look.Magnitude < 0.01 then
 		return false
 	end
@@ -379,10 +404,6 @@ end
 -- Piezas sobre las que se puede aterrizar con el Gancho (su cara de arriba).
 local LANDABLE = { Tower = true, Block = true, Island = true, Slab = true }
 
-local function pointOf(position: Vector3): TowerRound.Point
-	return { x = position.X, y = position.Y, z = position.Z }
-end
-
 -- Cuerda visible un instante entre dos piezas (Beam: se replica a todos).
 local function rope(from: BasePart, to: BasePart, color: Color3)
 	local a0 = Instance.new("Attachment")
@@ -411,35 +432,29 @@ local function rope(from: BasePart, to: BasePart, color: Color3)
 end
 
 -- Rival al que apunta el jugador (Arpón y Cambiazo), o nil.
-function TowerItems._aimRival(self: any, player: Player, root: BasePart): Target?
-	local look = root.CFrame.LookVector
+function TowerItems._aimRival(self: any, player: Player, root: BasePart, aim: Vector3): Target?
 	local points: { TowerRound.Point } = {}
-	local targets: { Target } = {}
-	for _, target in self:_targets(player) do
-		if math.abs(target.root.Position.Y - root.Position.Y) <= TowerRound.HARPOON_RANGE then
-			table.insert(points, pointOf(target.root.Position))
-			table.insert(targets, target)
-		end
+	local targets: { Target } = self:_targets(player)
+	for _, target in targets do
+		table.insert(points, pointOf(target.root.Position))
 	end
-	local index = TowerRound.pickTarget(
-		root.Position.X,
-		root.Position.Z,
-		look.X,
-		look.Z,
+	local index = TowerRound.nearestTo(
+		pointOf(root.Position),
+		pointOf(aim),
 		points,
 		TowerRound.HARPOON_MIN,
-		TowerRound.HARPOON_RANGE,
-		TowerRound.HARPOON_AIM
+		TowerRound.HARPOON_RANGE + TowerRound.BUILD_SLACK,
+		TowerRound.AIM_SNAP
 	)
 	return if index then targets[index] else nil
 end
 
 -- Arpón: trae volando al rival que apuntas hasta un poco delante de ti. El escudo lo para.
-function TowerItems._harpoon(self: any, player: Player, root: BasePart): boolean
-	local target: Target? = self:_aimRival(player, root)
+function TowerItems._harpoon(self: any, player: Player, root: BasePart, aim: Vector3): boolean
+	local target: Target? = self:_aimRival(player, root, aim)
 	local notify = self._deps.notify
 	if target == nil then
-		notify(player, "🔱 No apuntas a nadie: gira hacia un rival")
+		notify(player, "🔱 No apuntas a nadie: pon la mira sobre un rival")
 		return false -- no se gasta: el tiempo entre usos ya evita el spam
 	end
 	rope(root, target.root, HARPOON_COLOR)
@@ -457,11 +472,11 @@ function TowerItems._harpoon(self: any, player: Player, root: BasePart): boolean
 end
 
 -- Cambiazo: tú y el rival que apuntas os cambiáis de sitio. El escudo lo para.
-function TowerItems._swap(self: any, player: Player, root: BasePart): boolean
-	local target: Target? = self:_aimRival(player, root)
+function TowerItems._swap(self: any, player: Player, root: BasePart, aim: Vector3): boolean
+	local target: Target? = self:_aimRival(player, root, aim)
 	local notify = self._deps.notify
 	if target == nil then
-		notify(player, "🔄 No apuntas a nadie: gira hacia un rival")
+		notify(player, "🔄 No apuntas a nadie: pon la mira sobre un rival")
 		return false
 	end
 	rope(root, target.root, SWAP_COLOR)
@@ -482,16 +497,8 @@ function TowerItems._swap(self: any, player: Player, root: BasePart): boolean
 end
 
 -- Agujero negro: tira de los rivales cercanos hacia él y al final rompe los bloques de alrededor.
-function TowerItems._blackHole(self: any, player: Player, root: BasePart)
-	local look = root.CFrame.LookVector
-	local spot = TowerRound.bombTarget(
-		root.Position.X,
-		root.Position.Y,
-		root.Position.Z,
-		look.X,
-		look.Z,
-		TowerRound.HOLE_DISTANCE
-	)
+function TowerItems._blackHole(self: any, player: Player, root: BasePart, aim: Vector3)
+	local spot = TowerRound.clampAim(pointOf(root.Position), pointOf(aim), TowerRound.THROW_RANGE)
 	local center = Vector3.new(spot.x, spot.y + 2, spot.z)
 	local hole = Instance.new("Part")
 	hole.Name = "BlackHole" -- TowerFeel le pone el anillo, las partículas y el sonido
@@ -538,8 +545,7 @@ function TowerItems._blackHole(self: any, player: Player, root: BasePart)
 end
 
 -- Gancho: te lanza encima de la torre, bloque o islote que apuntas.
-function TowerItems._grapple(self: any, player: Player, root: BasePart): boolean
-	local look = root.CFrame.LookVector
+function TowerItems._grapple(self: any, player: Player, root: BasePart, aim: Vector3): boolean
 	local lift = root.Position.Y - feetY(player, root) + 0.5 -- de los pies a la HumanoidRootPart
 	local points: { TowerRound.Point } = {}
 	local parts: { BasePart } = {}
@@ -550,15 +556,13 @@ function TowerItems._grapple(self: any, player: Player, root: BasePart): boolean
 			table.insert(parts, item)
 		end
 	end
-	local index = TowerRound.pickTarget(
-		root.Position.X,
-		root.Position.Z,
-		look.X,
-		look.Z,
+	local index = TowerRound.nearestTo(
+		pointOf(root.Position),
+		pointOf(aim + Vector3.new(0, lift, 0)),
 		points,
 		TowerRound.GRAPPLE_MIN,
-		TowerRound.GRAPPLE_RANGE,
-		TowerRound.GRAPPLE_AIM
+		TowerRound.GRAPPLE_RANGE + TowerRound.BUILD_SLACK,
+		TowerRound.AIM_SNAP
 	)
 	if index == nil then
 		self._deps.notify(player, "🪝 No hay dónde engancharse: apunta a una torre o a un bloque")
@@ -584,47 +588,66 @@ function TowerItems._shield(self: any, player: Player)
 	self._deps.notify(player, `Escudo activado: {TowerRound.SHIELD_SECONDS} s sin que te empujen`)
 end
 
-function TowerItems._use(self: any, player: Player, tool: Tool, item: TowerRound.Item)
-	if not self._deps.isAlive(player) then
+-- El jugador usa el objeto que lleva en la mano. `aim` lo manda su cliente: no se confía en él.
+--   Bloques y Plataforma: centro de la celda · los demás: punto del mundo al que apunta.
+function TowerItems.use(self: any, player: Player, aim: unknown)
+	if typeof(aim) ~= "Vector3" or not TowerRound.isFinite(pointOf(aim)) then
+		return
+	end
+	local character = player.Character
+	local tool = if character then character:FindFirstChildOfClass("Tool") else nil
+	local item = if tool then self._given[tool] else nil
+	local root = rootOf(player)
+	if tool == nil or item == nil or root == nil or not self._deps.isAlive(player) then
 		return
 	end
 	local now = os.clock()
-	if now - (self._lastUse[player] or 0) < USE_COOLDOWN then
+	if item.id == "bloques" then
+		if not self._blockLimit:allow(player, now) then
+			return
+		end
+	elseif now - (self._lastUse[player] or 0) < USE_COOLDOWN then
 		return
-	end
-	self._lastUse[player] = now
-	local root = rootOf(player)
-	if root == nil then
-		return
+	else
+		self._lastUse[player] = now
 	end
 
 	local used = false
-	if item.id == "bloques" or item.id == "plataforma" or item.id == "escalera" then
-		-- Las mismas celdas que enseña la vista previa del cliente (TowerRound.buildCells).
-		local look = root.CFrame.LookVector
+	if item.id == "bloques" or item.id == "plataforma" then
+		local cell = TowerRound.snapCell(aim.X, aim.Y, aim.Z)
+		if TowerRound.distance(pointOf(root.Position), cell) > TowerRound.BUILD_REACH + TowerRound.BUILD_SLACK then
+			return
+		end
+		for _, c in if item.id == "bloques" then { cell } else TowerRound.platformCells(cell) do
+			if self:_placeBlock(player, c.x, c.y, c.z) then
+				used = true
+			end
+		end
+	elseif item.id == "escalera" then
+		local look = aim - root.Position
 		local cells =
 			TowerRound.buildCells(item.id, root.Position.X, feetY(player, root), root.Position.Z, look.X, look.Z)
-		for _, cell in cells do
-			if self:_placeBlock(player, cell.x, cell.y, cell.z) then
+		for _, c in cells do
+			if self:_placeBlock(player, c.x, c.y, c.z) then
 				used = true
 			end
 		end
 	elseif item.id == "empujon" then
-		used = self:_push(player, root)
+		used = self:_push(player, root, aim)
 	elseif item.id == "escudo" then
 		self:_shield(player)
 		used = true
 	elseif item.id == "bomba" then
-		self:_bomb(player, root)
+		self:_bomb(player, root, aim)
 		used = true
 	elseif item.id == "arpon" then
-		used = self:_harpoon(player, root)
+		used = self:_harpoon(player, root, aim)
 	elseif item.id == "gancho" then
-		used = self:_grapple(player, root)
+		used = self:_grapple(player, root, aim)
 	elseif item.id == "cambiazo" then
-		used = self:_swap(player, root)
+		used = self:_swap(player, root, aim)
 	elseif item.id == "agujero" then
-		self:_blackHole(player, root)
+		self:_blackHole(player, root, aim)
 		used = true
 	end
 	if not used then
@@ -634,6 +657,7 @@ function TowerItems._use(self: any, player: Player, tool: Tool, item: TowerRound
 	local current = tool:GetAttribute("Uses")
 	local uses = (if type(current) == "number" then current else 1) - 1
 	if uses <= 0 then
+		self._given[tool] = nil
 		tool:Destroy()
 	else
 		tool:SetAttribute("Uses", uses)
@@ -653,9 +677,7 @@ function TowerItems.give(self: any, player: Player, item: TowerRound.Item)
 	tool.CanBeDropped = false
 	tool:SetAttribute("TowerItem", item.id)
 	tool:SetAttribute("Uses", item.uses)
-	tool.Activated:Connect(function()
-		self:_use(player, tool, item)
-	end)
+	self._given[tool] = item -- lo usa el cliente con el remoto TowerUse (ver TowerItems.use)
 	tool.Parent = backpack
 	self._deps.notify(player, `Te ha tocado: {item.name} · {item.description}`)
 end
@@ -664,6 +686,7 @@ end
 function TowerItems.clear(self: any, player: Player)
 	self._shieldUntil[player] = nil
 	self._lastUse[player] = nil
+	self._blockLimit:forget(player)
 	local containers: { Instance } = {}
 	local backpack = player:FindFirstChild("Backpack")
 	if backpack then

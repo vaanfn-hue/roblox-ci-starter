@@ -499,6 +499,15 @@ function TowerInventory.start(gui: ScreenGui)
 		end)
 		refresh()
 		if isNew then
+			-- Con las manos vacías, los Bloques se equipan solos: se empieza a construir al momento.
+			local h = humanoid()
+			if h and itemId == "bloques" and equippedTool() == nil then
+				task.defer(function()
+					if tool.Parent and equippedTool() == nil then
+						h:EquipTool(tool)
+					end
+				end)
+			end
 			announce(itemId)
 		end
 	end

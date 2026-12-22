@@ -387,6 +387,7 @@ function RoundService.start(options: Options)
 	local state = ReplicatedStorage:WaitForChild("TowerGame") :: Folder
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	local knockbackRemote = remotes:WaitForChild("Knockback") :: RemoteEvent
+	local useRemote = remotes:WaitForChild("TowerUse") :: RemoteEvent
 	local resultsRemote = remotes:WaitForChild("RoundResults") :: RemoteEvent
 	local promptPoint = Workspace:WaitForChild("TowerLobby"):WaitForChild("Pad"):WaitForChild("PromptPoint")
 
@@ -428,12 +429,12 @@ function RoundService.start(options: Options)
 	local function applyMovePowers(r: Round, player: Player)
 		local powers = powersOf(r, player)
 		local humanoid = humanoidOf(player)
-		if humanoid == nil or (powers.speed <= 0 and powers.jump <= 0) then
+		if humanoid == nil then
 			return
 		end
 		r.baseMove[player] =
 			{ walk = humanoid.WalkSpeed, jumpHeight = humanoid.JumpHeight, jumpPower = humanoid.JumpPower }
-		humanoid.WalkSpeed *= 1 + powers.speed
+		humanoid.WalkSpeed *= 1 + TowerRound.WALK_BONUS + powers.speed
 		-- La altura del salto crece con el cuadrado de la fuerza: se aplica el % a la altura.
 		humanoid.JumpHeight *= 1 + powers.jump
 		humanoid.JumpPower *= math.sqrt(1 + powers.jump)
@@ -1163,6 +1164,11 @@ function RoundService.start(options: Options)
 	-- Botón "Jugar" de la pantalla: lo mismo que el aviso del hub, sin tener que ir andando.
 	local queueRemote = remotes:WaitForChild("TowerQueue") :: RemoteEvent
 	queueRemote.OnServerEvent:Connect(toggleQueue)
+	useRemote.OnServerEvent:Connect(function(player: Player, aim: unknown)
+		if round and round.alive[player] then
+			round.items:use(player, aim)
+		end
+	end)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "JoinPrompt"
