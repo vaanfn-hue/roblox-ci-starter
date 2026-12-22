@@ -121,7 +121,7 @@ local function buildChest(position: Vector3): BasePart
 	local light = Instance.new("PointLight")
 	light.Color = CHEST_COLOR
 	light.Range = 18
-	light.Brightness = 3
+	light.Brightness = 1.2
 	light.Parent = chest
 	local sparks = Instance.new("ParticleEmitter")
 	sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
