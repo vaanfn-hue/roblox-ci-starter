@@ -57,9 +57,30 @@ Quests.POOL = {
 	},
 	{ id = "huevos2", kind = "egg", target = 2, text = "Abre 2 huevos", icon = "🥚", rewardSeconds = 240 },
 	{ id = "huevos5", kind = "egg", target = 5, text = "Abre 5 huevos", icon = "🥚", rewardSeconds = 480 },
-	{ id = "mejoras10", kind = "upgrade", target = 10, text = "Compra 10 mejoras", icon = "⬆️", rewardSeconds = 180 },
-	{ id = "mejoras30", kind = "upgrade", target = 30, text = "Compra 30 mejoras", icon = "⬆️", rewardSeconds = 360 },
-	{ id = "orbes3", kind = "orb", target = 3, text = "Coge 3 orbes de la caldera", icon = "🌋", rewardSeconds = 240 },
+	{
+		id = "mejoras10",
+		kind = "upgrade",
+		target = 10,
+		text = "Compra 10 mejoras",
+		icon = "⬆️",
+		rewardSeconds = 180,
+	},
+	{
+		id = "mejoras30",
+		kind = "upgrade",
+		target = 30,
+		text = "Compra 30 mejoras",
+		icon = "⬆️",
+		rewardSeconds = 360,
+	},
+	{
+		id = "orbes3",
+		kind = "orb",
+		target = 3,
+		text = "Coge 3 orbes de la caldera",
+		icon = "🌋",
+		rewardSeconds = 240,
+	},
 } :: { Quest }
 
 local byId: { [string]: Quest } = {}

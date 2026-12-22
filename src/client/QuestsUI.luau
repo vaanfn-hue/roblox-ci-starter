@@ -111,8 +111,7 @@ local function paintRow(row: Row, quest: QuestView?)
 	local color = if quest.done then Theme.colors.green else Theme.colors.orange
 	local gradient = row.badge:FindFirstChildOfClass("UIGradient")
 	if gradient then
-		gradient.Color =
-			ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.35), color:Lerp(Color3.new(0, 0, 0), 0.35))
+		gradient.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.35), color:Lerp(Color3.new(0, 0, 0), 0.35))
 	end
 	local edge = row.frame:FindFirstChildOfClass("UIStroke")
 	if edge then
