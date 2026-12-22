@@ -62,7 +62,6 @@ local ITEMS: { Item } = {
 		color = { 255, 80, 200 }, color2 = { 80, 220, 255 } },
 }
 Shop.ITEMS = ITEMS
-}
 
 local byId: { [string]: Item } = {}
 for _, item in Shop.ITEMS do
