@@ -72,11 +72,8 @@ local function onArenaPart(part: Instance)
 	local size = part.Size
 	part.CFrame = final + Vector3.new(0, 1.2, 0)
 	part.Size = size * 0.6
-	TweenService:Create(
-		part,
-		TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		{ CFrame = final, Size = size }
-	):Play()
+	local settle = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	TweenService:Create(part, settle, { CFrame = final, Size = size }):Play()
 	local now = os.clock()
 	if now - lastPlaceSound > 0.06 then -- la Plataforma pone 9 a la vez: un solo sonido
 		lastPlaceSound = now
