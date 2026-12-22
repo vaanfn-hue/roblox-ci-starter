@@ -34,4 +34,20 @@ function ScreenFit.panel(width: number, height: number, scale: number, freeWidth
 	return math.clamp(fit, 0.3, 1)
 end
 
+-- Dónde va un panel grande en móvil sin que los botones de Roblox (arriba a la izquierda) le tapen el título:
+-- centrado bajo la barra o, si así sale más grande, a la derecha de los botones usando todo el alto.
+-- `side` = va al lado; `topbarLeft` = donde acaban los botones de Roblox.
+function ScreenFit.phonePanel(
+	size: { width: number, height: number },
+	scale: number,
+	safe: { width: number, height: number },
+	viewHeight: number,
+	topbarLeft: number
+): { scale: number, side: boolean }
+	local below = ScreenFit.panel(size.width, size.height, scale, safe.width, safe.height)
+	local beside = ScreenFit.panel(size.width, size.height, scale, safe.width - topbarLeft, viewHeight)
+	local side = beside > below
+	return { scale = if side then beside else below, side = side }
+end
+
 return ScreenFit

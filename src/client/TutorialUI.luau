@@ -290,6 +290,7 @@ function TutorialUI.start(gui: ScreenGui)
 		end)
 	end)
 
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
 	player:GetAttributeChangedSignal("TutorialStep"):Connect(refresh)
 	player:GetAttributeChangedSignal("TowerQueued"):Connect(refreshGuide)
 	player:GetAttributeChangedSignal("InTowerRound"):Connect(refresh)

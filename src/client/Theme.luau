@@ -489,20 +489,30 @@ function Theme.autoScale(gui: ScreenGui)
 	end)
 end
 
--- Encoge un panel grande lo justo para que quepa. En móvil aprovecha también la franja de la barra de Roblox.
+-- Encoge un panel grande lo justo para que quepa. En móvil lo aparta de los botones de Roblox (ScreenFit).
 function Theme.fit(panel: GuiObject, gui: ScreenGui)
 	local home = panel.Position
 	local function update()
 		local view, safe = screenSizes(gui)
-		local compact = ScreenFit.isCompact(safe.Y)
 		local scale = autoScaleFor(gui)
 		local width, height = panel.Size.X.Offset, panel.Size.Y.Offset
-		local rest = ScreenFit.panel(width, height, scale, safe.X, if compact then view.Y else safe.Y)
+		local rest = ScreenFit.panel(width, height, scale, safe.X, safe.Y)
+		local position = home
+		if ScreenFit.isCompact(safe.Y) then
+			local left = GuiService.TopbarInset.Min.X
+			local safeSize = { width = safe.X, height = safe.Y }
+			local place = ScreenFit.phonePanel({ width = width, height = height }, scale, safeSize, view.Y, left)
+			rest = place.scale
+			position = if place.side
+				then UDim2.new(0.5, left / 2 / scale, 0.5, (safe.Y - view.Y) / 2 / scale)
+				else UDim2.fromScale(0.5, 0.5)
+		end
 		panel:SetAttribute("RestScale", rest)
 		Theme.scaleOf(panel).Scale = rest
-		panel.Position = if compact then UDim2.new(home.X, UDim.new(0.5, (safe.Y - view.Y) / 2 / scale)) else home
+		panel.Position = position
 	end
 	panel:GetPropertyChangedSignal("Size"):Connect(update)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(update)
 	onScreenChange(gui, update)
 end
 
