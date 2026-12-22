@@ -192,7 +192,7 @@ function CoinShopUI.start(gui: ScreenGui): (tab: string) -> ()
 	local badge = Theme.badge(panel, "🧪", Theme.colors.purple, 44, { ZIndex = 9 })
 	local title = Theme.title(panel, {
 		Position = UDim2.fromOffset(54, 0),
-		Size = UDim2.new(0, 260, 0, 44),
+		Size = UDim2.fromOffset(260, 44),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Text = "Pociones",
 		ZIndex = 9,
@@ -270,7 +270,7 @@ function CoinShopUI.start(gui: ScreenGui): (tab: string) -> ()
 		BorderSizePixel = 0,
 		ScrollBarThickness = 6,
 		ScrollBarImageColor3 = Theme.colors.muted,
-		CanvasSize = UDim2.new(),
+		CanvasSize = UDim2.fromOffset(0, 0),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ZIndex = 9,
