@@ -372,6 +372,7 @@ task.spawn(function()
 				* inZone
 				* PlayerDataService.passMultiplier(player)
 				* PlayerDataService.friendMultiplier(player)
+				* PlayerDataService.potionMultiplier(player)
 			profile.data.wallet, remainders[player] = Economy.earnWithRemainder(wallet, income, remainders[player])
 			refreshLeaderstats(player, profile.data.wallet)
 			local earned = profile.data.wallet.coins - wallet.coins

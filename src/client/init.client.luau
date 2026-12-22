@@ -267,6 +267,7 @@ local function incomePerSecond(): number
 		* attributeNumber("ZoneMultiplier")
 		* attributeNumber("PassMultiplier")
 		* attributeNumber("FriendBonus")
+		* attributeNumber("PotionMultiplier")
 end
 
 local flashing: { [TextButton]: boolean } = {}
@@ -299,6 +300,7 @@ local function refresh()
 		* attributeNumber("ZoneMultiplier")
 		* attributeNumber("PassMultiplier")
 		* attributeNumber("FriendBonus")
+		* attributeNumber("PotionMultiplier")
 	local gainText = if gain < 100 then Format.decimal(gain, 1) else Format.number(gain)
 	upgrade.title.Text = `MEJORA {w.upgrades + 1}  +{gainText}/s`
 	if not flashing[upgrade.button] then
@@ -426,6 +428,7 @@ player:GetAttributeChangedSignal("PetMultiplier"):Connect(refresh)
 player:GetAttributeChangedSignal("ZoneMultiplier"):Connect(refresh)
 player:GetAttributeChangedSignal("PassMultiplier"):Connect(refresh)
 player:GetAttributeChangedSignal("FriendBonus"):Connect(refresh)
+player:GetAttributeChangedSignal("PotionMultiplier"):Connect(refresh)
 refresh()
 
 -- ===== Resto de la interfaz =====
