@@ -146,7 +146,7 @@ atrás de 6 s (en Studio basta con 1, para poder probarlo solo).
   | Nivel | Desde | Lava | Objeto cada | Evento caótico cada |
   |---|---|---|---|---|
   | Calma | 0:00 | quieta | 10 s | 20 s (solo eventos suaves) |
-  | El peligro despierta | 0:45 | +2 studs cada 5 s | 10 s | 18 s |
+  | El caos despierta | 0:45 | +2 studs cada 5 s | 10 s | 18 s |
   | Caos | 1:30 | +3 studs cada 5 s | 8 s | 14 s |
   | Infierno | 2:05 | +3 studs cada 3 s | 7 s | 10 s |
 

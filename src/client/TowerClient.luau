@@ -23,7 +23,7 @@ local MAX_LAUNCH_SECONDS = 3
 -- Color de cada nivel de dificultad (DifficultyManager.LEVELS).
 local LEVEL_COLORS: { [string]: Color3 } = {
 	["Calma"] = Theme.colors.green,
-	["El peligro despierta"] = Theme.colors.orange,
+	["El caos despierta"] = Theme.colors.orange,
 	["Caos"] = Theme.colors.red,
 	["Infierno"] = Theme.colors.purple,
 	["Duelo final"] = Theme.colors.red,
@@ -233,9 +233,7 @@ function TowerClient.start(gui: ScreenGui)
 			segments.item.text.Text = `🎁 {number(state:GetAttribute("ItemIn"))}s`
 			local map = TowerMaps.get(state:GetAttribute("Map"))
 			local lavaIn = number(state:GetAttribute("LavaIn"))
-			segments.lava.text.Text = if lavaIn > 0
-				then `{map.hazardIcon} en {lavaIn}s`
-				else `{map.hazardIcon} ¡SUBE!`
+			segments.lava.text.Text = if lavaIn > 0 then `{map.hazardIcon} en {lavaIn}s` else `{map.hazardIcon} ¡SUBE!`
 			segments.lava.text.TextColor3 = if lavaIn > 0 then Theme.colors.text else Theme.colors.orange
 			local timeLeft = number(state:GetAttribute("TimeLeft"))
 			segments.time.text.Text = string.format("⏱ %d:%02d", timeLeft // 60, timeLeft % 60)

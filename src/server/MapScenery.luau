@@ -236,7 +236,9 @@ local function storm(parent: Instance, center: Vector3)
 				Material = Enum.Material.Slate,
 				Color = Color3.fromRGB(72, 70, 92),
 				Size = Vector3.new(size * (1 - k * 0.24), size * 0.3, size * (0.82 - k * 0.2)),
-				CFrame = CFrame.new(position - Vector3.new(0, size * 0.26 * k - 1, 0)) * yaw * CFrame.Angles(0, k * 0.4, 0),
+				CFrame = CFrame.new(position - Vector3.new(0, size * 0.26 * k - 1, 0))
+					* yaw
+					* CFrame.Angles(0, k * 0.4, 0),
 			})
 		end
 		local shard = prop(model, {
