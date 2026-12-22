@@ -33,16 +33,16 @@ local MOODS: { [string]: Mood } = {
 	glaciar = {
 		light = {
 			ClockTime = 9.5,
-			Ambient = Color3.fromRGB(92, 112, 146),
-			OutdoorAmbient = Color3.fromRGB(128, 150, 184),
+			Ambient = Color3.fromRGB(70, 86, 116),
+			OutdoorAmbient = Color3.fromRGB(96, 114, 146),
 			ColorShift_Top = Color3.fromRGB(205, 230, 255),
-			ExposureCompensation = -0.15,
+			ExposureCompensation = -0.55,
 		},
 		air = { Color = Color3.fromRGB(180, 215, 245), Decay = Color3.fromRGB(110, 150, 200) },
 	},
 	tormenta = {
 		light = {
-			ClockTime = 15.5,
+			ClockTime = 17.9,
 			Ambient = Color3.fromRGB(74, 74, 112),
 			OutdoorAmbient = Color3.fromRGB(100, 100, 146),
 			ColorShift_Top = Color3.fromRGB(170, 175, 230),
@@ -134,7 +134,7 @@ local function startWind(gui: ScreenGui, state: Folder)
 	local chip = Theme.panel(gui, {
 		Name = "WindWarning",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -150),
+		Position = UDim2.new(0.5, 0, 1, -230),
 		Size = UDim2.fromOffset(210, 52),
 		Visible = false,
 	})

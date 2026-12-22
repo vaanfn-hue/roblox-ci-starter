@@ -79,7 +79,7 @@ local function glacier(parent: Instance, center: Vector3)
 		Name = "IceLake",
 		Shape = Enum.PartType.Cylinder,
 		Material = Enum.Material.Ice,
-		Color = Color3.fromRGB(16, 84, 150),
+		Color = Color3.fromRGB(12, 62, 110),
 		Size = Vector3.new(2, 236, 236),
 		CFrame = CFrame.new(center + Vector3.new(0, TowerRound.lavaStart() - 6, 0)) * CFrame.Angles(0, 0, math.rad(90)),
 	})
@@ -177,33 +177,20 @@ end
 
 -- ===== Tormenta: islas en el cielo dentro de un anillo de nubes negras, con lluvia =====
 
-local function cloud(parent: Instance, position: Vector3, size: Vector3, color: Color3)
-	local part = prop(parent, {
-		Name = "StormCloud",
-		Material = Enum.Material.SmoothPlastic,
-		Color = color,
-		Size = size,
-		CFrame = CFrame.new(position) * CFrame.Angles(0, rng:NextNumber(0, 6), 0),
-	})
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = part
-end
-
 local function storm(parent: Instance, center: Vector3)
-	local dark, pale = Color3.fromRGB(38, 38, 58), Color3.fromRGB(96, 94, 132)
-	-- Pared de nubes: más claras arriba. Tapa el horizonte.
-	for layer = 0, 5 do
-		local count = 15
+	-- Banco de nubes: bolas de terreno que se funden unas con otras. Más claras arriba; tapa el horizonte.
+	local terrain = Workspace.Terrain
+	terrain:SetMaterialColor(Enum.Material.Limestone, Color3.fromRGB(50, 48, 72))
+	terrain:SetMaterialColor(Enum.Material.Salt, Color3.fromRGB(104, 102, 138))
+	for layer = 0, 6 do
+		local radius = 138 + layer * 8
+		local size = 40 - layer * 2
+		local count = math.ceil(2 * math.pi * radius / (size * 0.9))
 		for i = 1, count do
-			local angle = (i + layer * 0.5 + rng:NextNumber(-0.2, 0.2)) / count * math.pi * 2
-			local width = rng:NextNumber(74, 100)
-			cloud(
-				parent,
-				around(center, angle, 165 + layer * 9, -12 + layer * 32),
-				Vector3.new(width, rng:NextNumber(40, 58), width * 0.8),
-				dark:Lerp(pale, layer / 5 * 0.8 + rng:NextNumber(0, 0.2))
-			)
+			local angle = (i + rng:NextNumber(-0.3, 0.3)) / count * math.pi * 2
+			local material = if rng:NextNumber() < layer / 6 then Enum.Material.Salt else Enum.Material.Limestone
+			local position = around(center, angle, radius + rng:NextNumber(-6, 6), -30 + layer * 27)
+			terrain:FillBall(position, size * rng:NextNumber(0.75, 1.2), material)
 		end
 	end
 	-- Suelo de nubes.
@@ -244,7 +231,7 @@ local function storm(parent: Instance, center: Vector3)
 		local shard = prop(model, {
 			Name = "Shard",
 			Material = Enum.Material.Neon,
-			Color = Color3.fromRGB(120, 130, 235),
+			Color = Color3.fromRGB(78, 84, 160),
 			Size = Vector3.new(1.6, size * 0.4, 1.6),
 			CFrame = CFrame.new(position + Vector3.new(size * 0.15, size * 0.2, 0)) * CFrame.Angles(0.2, 0.8, 0.15),
 		})

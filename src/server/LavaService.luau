@@ -28,6 +28,7 @@ type Style = {
 	material: Enum.Material,
 	color: Color3,
 	light: Color3,
+	lightPower: number,
 	sparks: ColorSequence,
 	smoke: ColorSequence,
 	smokeRate: number,
@@ -38,22 +39,25 @@ local STYLES: { [string]: Style } = {
 		material = Enum.Material.Neon,
 		color = Color3.fromRGB(255, 90, 20),
 		light = Color3.fromRGB(255, 120, 40),
+		lightPower = 4,
 		sparks = ColorSequence.new(Color3.fromRGB(255, 230, 120), Color3.fromRGB(255, 70, 20)),
 		smoke = ColorSequence.new(Color3.fromRGB(90, 60, 55), Color3.fromRGB(40, 30, 35)),
 		smokeRate = 6,
 	},
 	glaciar = {
 		material = Enum.Material.Ice,
-		color = Color3.fromRGB(20, 110, 180),
+		color = Color3.fromRGB(14, 70, 120),
 		light = Color3.fromRGB(80, 200, 255),
+		lightPower = 0.6,
 		sparks = ColorSequence.new(Color3.fromRGB(235, 250, 255), Color3.fromRGB(110, 210, 255)),
 		smoke = ColorSequence.new(Color3.fromRGB(225, 242, 255), Color3.fromRGB(170, 210, 235)),
 		smokeRate = 14,
 	},
 	tormenta = {
-		material = Enum.Material.Neon,
-		color = Color3.fromRGB(58, 40, 110),
+		material = Enum.Material.SmoothPlastic,
+		color = Color3.fromRGB(46, 42, 72),
 		light = Color3.fromRGB(150, 130, 255),
+		lightPower = 1.2,
 		sparks = ColorSequence.new(Color3.fromRGB(225, 225, 255), Color3.fromRGB(130, 110, 255)),
 		smoke = ColorSequence.new(Color3.fromRGB(86, 80, 124), Color3.fromRGB(44, 42, 66)),
 		smokeRate = 26,
@@ -78,7 +82,7 @@ function LavaService.new(arena: Folder, mapId: string): LavaService
 	local light = Instance.new("SurfaceLight")
 	light.Face = Enum.NormalId.Top
 	light.Color = style.light
-	light.Brightness = 4
+	light.Brightness = style.lightPower
 	light.Range = 30
 	light.Angle = 150
 	light.Parent = part
