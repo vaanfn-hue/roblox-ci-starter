@@ -1,7 +1,8 @@
 --!strict
 -- DifficultyManager: la dificultad de una ronda de Torres del Caos sube por niveles con el tiempo.
--- Cada nivel decide lo rápido que sube la lava, cada cuánto toca un objeto y cada cuánto hay un evento del Chaos Engine. Lógica pura (con tests):
--- para añadir un nivel o un evento del futuro Chaos Engine basta con tocar LEVELS.
+-- Cada nivel decide lo rápido que sube la lava, cada cuánto toca un objeto y cada cuánto hay un
+-- evento del Chaos Engine. Hay caos desde el principio (solo eventos suaves). Lógica pura, con tests:
+-- para añadir un nivel basta con tocar LEVELS.
 
 local DifficultyManager = {}
 
@@ -15,9 +16,9 @@ export type Level = {
 }
 
 DifficultyManager.LEVELS = {
-	{ name = "Calma", from = 0, lavaStep = 0, lavaStepSeconds = 5, itemSeconds = 10, chaosSeconds = 0 },
-	{ name = "La lava despierta", from = 60, lavaStep = 2, lavaStepSeconds = 5, itemSeconds = 10, chaosSeconds = 25 },
-	{ name = "Caos", from = 120, lavaStep = 3, lavaStepSeconds = 5, itemSeconds = 8, chaosSeconds = 15 },
+	{ name = "Calma", from = 0, lavaStep = 0, lavaStepSeconds = 5, itemSeconds = 10, chaosSeconds = 20 },
+	{ name = "La lava despierta", from = 60, lavaStep = 2, lavaStepSeconds = 5, itemSeconds = 10, chaosSeconds = 18 },
+	{ name = "Caos", from = 120, lavaStep = 3, lavaStepSeconds = 5, itemSeconds = 8, chaosSeconds = 14 },
 	{ name = "Infierno", from = 150, lavaStep = 3, lavaStepSeconds = 3, itemSeconds = 7, chaosSeconds = 10 },
 } :: { Level }
 

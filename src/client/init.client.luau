@@ -29,6 +29,7 @@ local Theme = require(script.Theme)
 local TowerClient = require(script.TowerClient)
 local TowerInventory = require(script.TowerInventory)
 local TowerPreview = require(script.TowerPreview)
+local SpectateUI = require(script.SpectateUI)
 local TowerFeel = require(script.TowerFeel)
 local UiPolish = require(script.UiPolish)
 local ZonesClient = require(script.ZonesClient)
@@ -447,6 +448,8 @@ TowerFeel.start(gui)
 UiPolish.start(gui)
 Announcer.start(gui)
 RoundResultsUI.start(gui)
+-- Jugar desde cualquier sitio, mirar la ronda y votar el caos cuando ya has caído.
+SpectateUI.start(gui)
 
 -- Tutorial de los primeros minutos (el paso lo decide el servidor).
 TutorialUI.start(gui)

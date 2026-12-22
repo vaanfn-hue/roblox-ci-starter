@@ -18,6 +18,7 @@ local TWEEN = TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.Out
 export type LavaService = {
 	update: (self: LavaService, elapsed: number) -> number,
 	setSurge: (self: LavaService, studs: number) -> (),
+	setFloor: (self: LavaService, height: number) -> (),
 	height: (self: LavaService) -> number,
 	touches: (self: LavaService, root: BasePart) -> boolean,
 }
@@ -83,13 +84,14 @@ function LavaService.new(arena: Folder): LavaService
 		Speed = NumberRange.new(1, 4),
 	})
 	part.Parent = arena
-	local self = setmetatable({ _part = part, _height = start, _base = start, _surge = 0 }, LavaService)
+	local self =
+		setmetatable({ _part = part, _height = start, _base = start, _surge = 0, _floor = start }, LavaService)
 	return (self :: any) :: LavaService
 end
 
 -- Mueve la pieza a la altura base + subida extra (con tope). Solo anima si ha cambiado.
 function LavaService._apply(self: any)
-	local target = math.min(self._base + self._surge, TowerRound.lavaMax())
+	local target = math.min(math.max(self._base, self._floor) + self._surge, TowerRound.lavaMax())
 	if target ~= self._height then
 		self._height = target
 		local goal = Vector3.new(TowerRound.ARENA_X, target - 1, TowerRound.ARENA_Z)
@@ -108,6 +110,11 @@ end
 function LavaService.setSurge(self: any, studs: number)
 	self._surge = math.max(0, studs)
 	self:_apply()
+end
+
+-- Altura mínima (duelo final): la lava no baja de aquí. Se aplica en el siguiente update.
+function LavaService.setFloor(self: any, height: number)
+	self._floor = height
 end
 
 -- Altura lógica (la que cuenta para eliminar, aunque la animación vaya un poco por detrás).

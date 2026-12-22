@@ -82,8 +82,63 @@ local function onArenaPart(part: Instance)
 	puff(final.Position - Vector3.new(0, size.Y / 2, 0), DUST_COLOR, 6)
 end
 
+-- ----- Agujero negro: anillo que gira, chispas que caen hacia dentro y un zumbido grave -----
+local function dressBlackHole(hole: BasePart)
+	local color = Color3.fromRGB(150, 70, 255)
+	local ring = Instance.new("Part")
+	ring.Name = "HoleRing"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CanTouch = false
+	ring.CastShadow = false
+	ring.Material = Enum.Material.Neon
+	ring.Color = color
+	ring.Transparency = 0.45
+	ring.Size = Vector3.new(0.2, 11, 11)
+	ring.CFrame = CFrame.new(hole.Position) * CFrame.Angles(0, 0, math.rad(75))
+	ring.Parent = hole
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 26
+	light.Brightness = 5
+	light.Parent = hole
+	local pull = Instance.new("ParticleEmitter")
+	pull.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	pull.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
+	pull.LightEmission = 1
+	pull.Size = NumberSequence.new(1.2, 0)
+	pull.Rate = if Effects.reduced then 20 else 70
+	pull.Lifetime = NumberRange.new(0.5, 0.8)
+	pull.Speed = NumberRange.new(18, 26)
+	pull.Shape = Enum.ParticleEmitterShape.Sphere
+	pull.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
+	pull.Parent = hole
+	hole.Size = Vector3.one * 0.5
+	TweenService:Create(hole, TweenInfo.new(0.5, Enum.EasingStyle.Back), { Size = Vector3.one * 5 }):Play()
+	for i = 0, TowerRound.HOLE_SECONDS - 1 do
+		task.delay(i, function()
+			if hole.Parent then
+				Sfx.playAt("rumble", hole.Position, 160, 0.5)
+			end
+		end)
+	end
+	task.spawn(function()
+		while hole.Parent do
+			ring.CFrame *= CFrame.Angles(0.12, 0.05, 0)
+			RunService.PreRender:Wait()
+		end
+	end)
+end
+
 local function watchArena(arena: Instance)
 	arena.ChildAdded:Connect(onArenaPart)
+	arena.ChildAdded:Connect(function(child)
+		if child.Name == "BlackHole" and child:IsA("BasePart") then
+			dressBlackHole(child)
+		end
+	end)
 end
 
 -- ----- Cuerdas del Arpón y del Gancho -----

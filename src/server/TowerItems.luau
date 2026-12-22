@@ -1,6 +1,6 @@
 --!strict
 -- TowerItems: los objetos de una ronda de Torres del Caos (Bloques, Empujón, Plataforma, Escudo,
--- Escalera, Bomba, Arpón y Gancho).
+-- Escalera, Bomba, Arpón, Gancho, Cambiazo y Agujero negro).
 -- Son Tools sin mango; al usarlas, el servidor valida TODO (que sigues en la ronda, el tiempo entre
 -- usos, dónde va cada bloque y a quién empujas). Una instancia por ronda, que vive con la arena.
 -- Aquí se engancharán los objetos y eventos del futuro Chaos Engine.
@@ -23,6 +23,7 @@ export type BotTarget = {
 	root: () -> BasePart?,
 	knock: (velocity: Vector3, seconds: number?) -> (),
 	hit: (attacker: Player) -> (),
+	move: (position: Vector3) -> (), -- lo cambia de sitio (Cambiazo, Ruleta de torres)
 }
 
 export type Dependencies = {
@@ -30,6 +31,7 @@ export type Dependencies = {
 	alivePlayers: () -> { Player },
 	notify: (player: Player, message: string) -> (),
 	knockback: (player: Player, velocity: Vector3, seconds: number?) -> (), -- empuja (o lanza) y vigila
+	teleport: (player: Player, position: Vector3) -> (), -- lo cambia de sitio sin que salte la vigilancia
 	hit: ((attacker: Player, victim: Player) -> ())?, -- quién golpeó a quién (para las eliminaciones)
 	bots: (() -> { BotTarget })?, -- rivales controlados por el juego (BotService)
 }
@@ -50,6 +52,8 @@ export type TowerItems = {
 local BOMB_COLOR = Color3.fromRGB(255, 140, 40)
 local HARPOON_COLOR = Color3.fromRGB(255, 70, 90)
 local GRAPPLE_COLOR = Color3.fromRGB(90, 220, 255)
+local SWAP_COLOR = Color3.fromRGB(200, 90, 255)
+local HOLE_COLOR = Color3.fromRGB(140, 60, 255)
 local ROPE_SECONDS = 0.45
 
 local function rootOf(player: Player): BasePart?
@@ -406,8 +410,8 @@ local function rope(from: BasePart, to: BasePart, color: Color3)
 	end)
 end
 
--- Arpón: trae volando al rival que apuntas hasta un poco delante de ti. El escudo lo para.
-function TowerItems._harpoon(self: any, player: Player, root: BasePart): boolean
+-- Rival al que apunta el jugador (Arpón y Cambiazo), o nil.
+function TowerItems._aimRival(self: any, player: Player, root: BasePart): Target?
 	local look = root.CFrame.LookVector
 	local points: { TowerRound.Point } = {}
 	local targets: { Target } = {}
@@ -427,23 +431,110 @@ function TowerItems._harpoon(self: any, player: Player, root: BasePart): boolean
 		TowerRound.HARPOON_RANGE,
 		TowerRound.HARPOON_AIM
 	)
+	return if index then targets[index] else nil
+end
+
+-- Arpón: trae volando al rival que apuntas hasta un poco delante de ti. El escudo lo para.
+function TowerItems._harpoon(self: any, player: Player, root: BasePart): boolean
+	local target: Target? = self:_aimRival(player, root)
 	local notify = self._deps.notify
-	if index == nil then
+	if target == nil then
 		notify(player, "🔱 No apuntas a nadie: gira hacia un rival")
 		return false -- no se gasta: el tiempo entre usos ya evita el spam
 	end
-	local target = targets[index]
 	rope(root, target.root, HARPOON_COLOR)
 	if self:_shieldedTarget(target) then
 		notify(player, `{target.name} tiene escudo: el arpón rebota`)
 		return true
 	end
-	local landing = TowerRound.harpoonLanding(pointOf(root.Position), points[index])
-	local v = TowerRound.launchVelocity(points[index], landing, Workspace.Gravity)
+	local from = pointOf(target.root.Position)
+	local landing = TowerRound.harpoonLanding(pointOf(root.Position), from)
+	local v = TowerRound.launchVelocity(from, landing, Workspace.Gravity)
 	self:_knock(target, Vector3.new(v.x, v.y, v.z), v.seconds)
 	self:_strike(player, target, `🔱 ¡{player.DisplayName} te ha arponeado!`)
 	notify(player, `🔱 Has arponeado a {target.name}`)
 	return true
+end
+
+-- Cambiazo: tú y el rival que apuntas os cambiáis de sitio. El escudo lo para.
+function TowerItems._swap(self: any, player: Player, root: BasePart): boolean
+	local target: Target? = self:_aimRival(player, root)
+	local notify = self._deps.notify
+	if target == nil then
+		notify(player, "🔄 No apuntas a nadie: gira hacia un rival")
+		return false
+	end
+	rope(root, target.root, SWAP_COLOR)
+	if self:_shieldedTarget(target) then
+		notify(player, `{target.name} tiene escudo: el cambiazo falla`)
+		return true
+	end
+	local mine, theirs = root.Position, target.root.Position
+	self._deps.teleport(player, theirs)
+	if target.player then
+		self._deps.teleport(target.player, mine)
+	elseif target.bot then
+		target.bot.move(mine)
+	end
+	self:_strike(player, target, `🔄 ¡{player.DisplayName} te ha dado el cambiazo!`)
+	notify(player, `🔄 Has cambiado de sitio con {target.name}`)
+	return true
+end
+
+-- Agujero negro: tira de los rivales cercanos hacia él y al final rompe los bloques de alrededor.
+function TowerItems._blackHole(self: any, player: Player, root: BasePart)
+	local look = root.CFrame.LookVector
+	local spot = TowerRound.bombTarget(
+		root.Position.X,
+		root.Position.Y,
+		root.Position.Z,
+		look.X,
+		look.Z,
+		TowerRound.HOLE_DISTANCE
+	)
+	local center = Vector3.new(spot.x, spot.y + 2, spot.z)
+	local hole = Instance.new("Part")
+	hole.Name = "BlackHole" -- TowerFeel le pone el anillo, las partículas y el sonido
+	hole.Shape = Enum.PartType.Ball
+	hole.Size = Vector3.one * 5
+	hole.Anchored = true
+	hole.CanCollide = false
+	hole.CanQuery = false
+	hole.CanTouch = false
+	hole.CastShadow = false
+	hole.Material = Enum.Material.Neon
+	hole.Color = Color3.new(0, 0, 0)
+	hole.Position = center
+	hole.Parent = self._arena
+	local warned: { [Player]: boolean } = {}
+	task.spawn(function()
+		for _ = 1, math.floor(TowerRound.HOLE_SECONDS / TowerRound.HOLE_PULSE) do
+			if self._arena.Parent == nil then
+				return
+			end
+			for _, target in self:_targets(player) do
+				local offset = center - target.root.Position
+				local flat = offset * Vector3.new(1, 0, 1)
+				if
+					offset.Magnitude <= TowerRound.HOLE_RADIUS
+					and flat.Magnitude > 2
+					and not self:_shieldedTarget(target)
+				then
+					self:_knock(target, flat.Unit * TowerRound.HOLE_PULL_SPEED + Vector3.new(0, 8, 0))
+					local victim = target.player
+					local first = victim ~= nil and not warned[victim]
+					if victim then
+						warned[victim] = true
+					end
+					local message = `🌌 ¡Te arrastra el agujero negro de {player.DisplayName}!`
+					self:_strike(player, target, if first then message else nil)
+				end
+			end
+			task.wait(TowerRound.HOLE_PULSE)
+		end
+		hole:Destroy()
+		self:blast(center, TowerRound.HOLE_BLAST_RADIUS, HOLE_COLOR)
+	end)
 end
 
 -- Gancho: te lanza encima de la torre, bloque o islote que apuntas.
@@ -530,6 +621,11 @@ function TowerItems._use(self: any, player: Player, tool: Tool, item: TowerRound
 		used = self:_harpoon(player, root)
 	elseif item.id == "gancho" then
 		used = self:_grapple(player, root)
+	elseif item.id == "cambiazo" then
+		used = self:_swap(player, root)
+	elseif item.id == "agujero" then
+		self:_blackHole(player, root)
+		used = true
 	end
 	if not used then
 		return

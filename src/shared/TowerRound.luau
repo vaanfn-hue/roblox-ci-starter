@@ -37,6 +37,7 @@ export type Item = {
 	weight: number,
 	uses: number,
 	description: string,
+	rarity: string?, -- "epico" o "legendario": presentación especial al recibirlo (nil = normal)
 }
 
 -- Objetos que pueden tocar. Las probabilidades salen de los pesos (suman 100).
@@ -44,28 +45,28 @@ TowerRound.ITEMS = {
 	{
 		id = "bloques",
 		name = "Bloques",
-		weight = 30,
+		weight = 28,
 		uses = 8,
 		description = "Pon un bloque delante de tus pies: sirve para hacer puentes",
 	},
 	{
 		id = "empujon",
 		name = "Empujón",
-		weight = 17,
+		weight = 16,
 		uses = 3,
 		description = "Empuja al jugador que tengas delante",
 	},
 	{
 		id = "plataforma",
 		name = "Plataforma",
-		weight = 14,
+		weight = 13,
 		uses = 1,
 		description = "Crea un suelo de 3x3 bloques bajo tus pies",
 	},
 	{
 		id = "escudo",
 		name = "Escudo",
-		weight = 11,
+		weight = 10,
 		uses = 1,
 		description = "Nadie puede empujarte durante 10 segundos",
 	},
@@ -86,16 +87,32 @@ TowerRound.ITEMS = {
 	{
 		id = "arpon",
 		name = "Arpón",
-		weight = 7,
+		weight = 6,
 		uses = 2,
 		description = "Dispara al rival que apuntas (hasta 45 studs) y lo trae volando hasta tu torre",
 	},
 	{
 		id = "gancho",
 		name = "Gancho",
-		weight = 7,
+		weight = 6,
 		uses = 2,
 		description = "Engánchate a la torre o bloque que apuntas y sal disparado hasta encima",
+	},
+	{
+		id = "cambiazo",
+		name = "Cambiazo",
+		weight = 5,
+		uses = 1,
+		description = "Cambia tu sitio por el del rival que apuntas: úsalo cuando el tuyo se hunda",
+		rarity = "epico",
+	},
+	{
+		id = "agujero",
+		name = "Agujero negro",
+		weight = 2,
+		uses = 1,
+		description = "Lánzalo delante: arrastra a todos los rivales y luego implosiona",
+		rarity = "legendario",
 	},
 } :: { Item }
 
@@ -117,6 +134,15 @@ TowerRound.BOMB_FUSE = 1.5 -- segundos hasta que explota
 TowerRound.BOMB_RADIUS = 7 -- rompe los bloques construidos a esta distancia (las torres no)
 TowerRound.BOMB_PUSH_RADIUS = 10
 TowerRound.BOMB_PUSH_SPEED = 55
+
+-- Agujero negro: aparece HOLE_DISTANCE studs delante, tira de los rivales cada HOLE_PULSE y al final
+-- rompe los bloques cercanos. A quien lo lanza no le afecta.
+TowerRound.HOLE_DISTANCE = 15
+TowerRound.HOLE_SECONDS = 4
+TowerRound.HOLE_PULSE = 0.5
+TowerRound.HOLE_RADIUS = 24
+TowerRound.HOLE_PULL_SPEED = 34
+TowerRound.HOLE_BLAST_RADIUS = 7
 
 TowerRound.SHIELD_SECONDS = 10
 TowerRound.PUSH_RANGE = 8
@@ -389,8 +415,16 @@ function TowerRound.stairCells(x: number, y: number, z: number, lookX: number, l
 	return cells
 end
 
--- Dónde cae una bomba: BOMB_DISTANCE delante, sin salirse de la arena.
-function TowerRound.bombTarget(x: number, y: number, z: number, lookX: number, lookZ: number): Cell
+-- Dónde cae una bomba: BOMB_DISTANCE delante (o `distance`), sin salirse de la arena.
+function TowerRound.bombTarget(
+	x: number,
+	y: number,
+	z: number,
+	lookX: number,
+	lookZ: number,
+	distance: number?
+): Cell
+	local reach = distance or TowerRound.BOMB_DISTANCE
 	local length = math.sqrt(lookX * lookX + lookZ * lookZ)
 	local ux, uz = 0, 0
 	if length > 1e-6 then
@@ -398,9 +432,9 @@ function TowerRound.bombTarget(x: number, y: number, z: number, lookX: number, l
 	end
 	local half = TowerRound.ARENA_HALF_SIZE
 	return {
-		x = math.clamp(x + ux * TowerRound.BOMB_DISTANCE, TowerRound.ARENA_X - half, TowerRound.ARENA_X + half),
+		x = math.clamp(x + ux * reach, TowerRound.ARENA_X - half, TowerRound.ARENA_X + half),
 		y = y,
-		z = math.clamp(z + uz * TowerRound.BOMB_DISTANCE, TowerRound.ARENA_Z - half, TowerRound.ARENA_Z + half),
+		z = math.clamp(z + uz * reach, TowerRound.ARENA_Z - half, TowerRound.ARENA_Z + half),
 	}
 end
 
@@ -676,6 +710,47 @@ end
 
 function TowerRound.killBonus(kills: number): number
 	return 1 + math.min(math.max(kills, 0) * TowerRound.KILL_BONUS, TowerRound.KILL_BONUS_MAX)
+end
+
+-- ===== Duelo final =====
+-- Cuando de una ronda de 3 o más quedan 2, la lava sube sin parar hasta el límite: siempre hay desenlace.
+TowerRound.DUEL_LAVA_SECONDS = 75 -- lo que tarda en llegar al tope
+TowerRound.DUEL_ITEM_SPEED = 0.5 -- los objetos llegan el doble de rápido
+TowerRound.DUEL_ITEMS = { "empujon", "arpon" }
+
+function TowerRound.isDuel(alive: number, started: number): boolean
+	return started >= 3 and alive == 2
+end
+
+-- Altura mínima de la lava `seconds` después de empezar el duelo, si entonces estaba en `from`.
+function TowerRound.duelLava(from: number, seconds: number): number
+	local progress = math.clamp(seconds / TowerRound.DUEL_LAVA_SECONDS, 0, 1)
+	return from + (TowerRound.lavaMax() - from) * progress
+end
+
+-- ===== Rey del Caos =====
+-- Lleva la corona quien más eliminaciones tiene (desde KING_KILLS). Tirarlo da un premio extra.
+TowerRound.KING_KILLS = 2
+TowerRound.BOUNTY_BONUS = 0.5
+TowerRound.BOUNTY_MAX = 2 -- coronas que cuentan como mucho en una ronda
+
+-- Quién es el rey entre los vivos (`kills`: eliminaciones de cada uno). Un empate no quita la corona.
+function TowerRound.king(kills: { [any]: number }, current: any?): any?
+	local best = current
+	local bestKills = if current ~= nil then kills[current] or 0 else 0
+	if bestKills < TowerRound.KING_KILLS then
+		best, bestKills = nil, TowerRound.KING_KILLS - 1
+	end
+	for who, count in kills do
+		if count > bestKills then
+			best, bestKills = who, count
+		end
+	end
+	return best
+end
+
+function TowerRound.bountyBonus(crowns: number): number
+	return 1 + math.clamp(crowns, 0, TowerRound.BOUNTY_MAX) * TowerRound.BOUNTY_BONUS
 end
 
 function TowerRound.killTitle(kills: number): string

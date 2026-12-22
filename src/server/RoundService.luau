@@ -44,7 +44,11 @@ export type RoundContext = {
 	isAlive: (player: Player) -> boolean,
 	-- Empuja a un jugador; el servidor comprueba que se aplica (MovementGuard).
 	knockback: (player: Player, velocity: Vector3, seconds: number?) -> (),
+	-- Todos los que están de pie sobre algo (jugadores y bots), para cambiarlos de sitio.
+	standing: () -> { Standing },
 }
+
+export type Standing = { position: Vector3, move: (position: Vector3) -> () }
 
 -- Progreso guardado del jugador (PlayerDataService). nil = sus datos no están cargados.
 export type ProgressHooks = {
@@ -93,6 +97,10 @@ type Round = {
 	botEntries: { RoundResults.Entry },
 	botHits: { [Player]: { name: string, at: number } }, -- último empujón de un bot
 	humans: number, -- jugadores reales al empezar
+	duelAt: number?, -- segundo de la ronda en que empezó el duelo final
+	duelFrom: number, -- altura de la lava en ese momento
+	king: Player?, -- Rey del Caos: quien más elimina
+	crowns: { [Player]: number }, -- reyes que ha tirado cada uno
 }
 
 local TICK = 0.25
@@ -445,7 +453,67 @@ function RoundService.start(options: Options)
 	-- Multiplicador del premio: poder "premio", modificador de la ronda y eliminaciones conseguidas.
 	local function rewardBoost(r: Round, player: Player): number
 		local kills = TowerRound.killBonus(r.kills[player] or 0)
-		return (1 + powersOf(r, player).reward) * r.modifier.reward * kills
+		local crowns = TowerRound.bountyBonus(r.crowns[player] or 0)
+		return (1 + powersOf(r, player).reward) * r.modifier.reward * kills * crowns
+	end
+
+	local function tellAlive(r: Round, message: string)
+		for player in r.alive do
+			options.notify(player, message)
+		end
+	end
+
+	-- ===== Rey del Caos: la corona de quien más elimina =====
+
+	local function setCrown(player: Player, crowned: boolean)
+		player:SetAttribute("TowerKing", if crowned then true else nil)
+		local character = player.Character
+		local old = if character then character:FindFirstChild("KingCrown") else nil
+		if old then
+			old:Destroy()
+		end
+		local head = if character then character:FindFirstChild("Head") else nil
+		if not crowned or character == nil or head == nil then
+			return
+		end
+		local tag = Instance.new("BillboardGui")
+		tag.Name = "KingCrown"
+		tag.Size = UDim2.fromOffset(150, 64)
+		tag.StudsOffset = Vector3.new(0, 4.4, 0) -- por encima del título
+		tag.MaxDistance = 250
+		tag.AlwaysOnTop = true
+		tag.LightInfluence = 0
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.Text = "👑\nREY DEL CAOS"
+		label.TextColor3 = Color3.fromRGB(255, 210, 70)
+		label.TextStrokeTransparency = 0.2
+		label.Parent = tag
+		tag.Adornee = head
+		tag.Parent = character
+	end
+
+	local function updateKing(r: Round)
+		local kills = {}
+		for player in r.alive do
+			kills[player] = r.kills[player] or 0
+		end
+		local king = TowerRound.king(kills, r.king)
+		if king == r.king then
+			return
+		end
+		if r.king then
+			setCrown(r.king, false)
+		end
+		r.king = king
+		if king then
+			setCrown(king, true)
+			local percent = math.floor(TowerRound.BOUNTY_BONUS * 100)
+			tellAlive(r, `👑 {king.DisplayName} es el Rey del Caos: túmbalo y ganas +{percent} % de premio`)
+		end
 	end
 
 	-- Objeto al azar con los pesos del modificador de la ronda.
@@ -454,7 +522,7 @@ function RoundService.start(options: Options)
 	end
 
 	-- Una eliminación para `attacker` (aviso para todos, premio y misión). Vale igual tirar a un bot.
-	local function awardKill(r: Round, attacker: Player, victimName: string)
+	local function awardKill(r: Round, attacker: Player, victimName: string, victim: Player?)
 		local kills = (r.kills[attacker] or 0) + 1
 		r.kills[attacker] = kills
 		feedCount += 1
@@ -467,6 +535,11 @@ function RoundService.start(options: Options)
 			local title = TowerRound.killTitle(kills)
 			options.notify(attacker, `💥 {title} Has tirado a {victimName} · premio +{bonus} %`)
 		end
+		if victim and victim == r.king then
+			r.crowns[attacker] = (r.crowns[attacker] or 0) + 1
+			tellAlive(r, `👑 ¡{attacker.DisplayName} ha destronado a {victimName}!`)
+		end
+		updateKing(r)
 	end
 
 	-- Si cae poco después de que otro le golpeara, la eliminación es de ese otro: se anuncia a todos.
@@ -476,7 +549,7 @@ function RoundService.start(options: Options)
 		r.lastHit[victim] = nil
 		r.botHits[victim] = nil
 		if hit and TowerRound.creditFor(hit.at, os.clock()) and r.entries[hit.by] then
-			awardKill(r, hit.by, victim.DisplayName)
+			awardKill(r, hit.by, victim.DisplayName, victim)
 			options.notify(victim, `💥 {hit.by.DisplayName} te ha eliminado`)
 		elseif botHit and TowerRound.creditFor(botHit.at, os.clock()) then
 			feedCount += 1
@@ -501,6 +574,9 @@ function RoundService.start(options: Options)
 		restoreMove(r, player)
 		if reason == "cayo" then
 			creditElimination(r, player)
+		end
+		updateKing(r) -- si caía el rey, la corona pasa al siguiente (o a nadie)
+		if reason == "cayo" then
 			player:SetAttribute("InTowerRound", false)
 			player:SetAttribute("NucleusProgress", nil)
 			player:SetAttribute("TowerPowers", nil)
@@ -522,6 +598,10 @@ function RoundService.start(options: Options)
 			return
 		end
 		round = nil -- primero: nada de esta ronda puede volver a ejecutarse
+		if r.king then
+			setCrown(r.king, false)
+		end
+		setState("Duel", false)
 		local elapsed = math.min(os.clock() - r.startClock, TowerRound.ROUND_SECONDS)
 
 		local winners: { string } = {}
@@ -593,6 +673,42 @@ function RoundService.start(options: Options)
 		RoundService.roundEnded:fire(r.id, outcome, rows)
 	end
 
+	-- Cambia a un jugador de sitio sin que la vigilancia lo tome por una trampa.
+	local function teleport(r: Round, player: Player, position: Vector3)
+		local root = rootOf(player)
+		local character = player.Character
+		if root and character and r.alive[player] then
+			root.AssemblyLinearVelocity = Vector3.zero
+			character:PivotTo(CFrame.new(position) * root.CFrame.Rotation)
+			r.guard:reset(player)
+		end
+	end
+
+	-- Los vivos que pisan suelo: quien va por el aire no se cambia de sitio (caería seguro).
+	local function standing(r: Round): { Standing }
+		local list: { Standing } = {}
+		for _, player in alivePlayers(r) do
+			local root, humanoid = rootOf(player), humanoidOf(player)
+			if root and humanoid and humanoid.FloorMaterial ~= Enum.Material.Air then
+				table.insert(list, {
+					position = root.Position,
+					move = function(position)
+						teleport(r, player, position)
+					end,
+				})
+			end
+		end
+		local bots = if r.bots then r.bots:targets() else {}
+		for _, bot in bots do
+			local root = bot.root()
+			local humanoid = if root and root.Parent then root.Parent:FindFirstChildOfClass("Humanoid") else nil
+			if root and humanoid and humanoid.FloorMaterial ~= Enum.Material.Air then
+				table.insert(list, { position = root.Position, move = bot.move })
+			end
+		end
+		return list
+	end
+
 	-- ===== Inicio de ronda =====
 
 	local function startRound()
@@ -644,6 +760,10 @@ function RoundService.start(options: Options)
 			botEntries = {},
 			botHits = {},
 			humans = #players,
+			duelAt = nil,
+			duelFrom = TowerRound.lavaStart(),
+			king = nil,
+			crowns = {},
 		}
 		r.nextItemAt = DifficultyManager.itemSecondsAt(0) * r.modifier.itemSpeed
 		setState("Modifier", r.modifier.id)
@@ -657,6 +777,9 @@ function RoundService.start(options: Options)
 			notify = options.notify,
 			knockback = function(player, velocity, seconds)
 				r.guard:push(player, velocity, seconds)
+			end,
+			teleport = function(player, position)
+				teleport(r, player, position)
 			end,
 			hit = function(attacker, victim)
 				if r.alive[attacker] and r.alive[victim] then
@@ -851,14 +974,45 @@ function RoundService.start(options: Options)
 			knockback = function(player, velocity, seconds)
 				r.guard:push(player, velocity, seconds)
 			end,
+			standing = function()
+				return standing(r)
+			end,
 		}
 		RoundService.roundStarted:fire(r.id, players, context)
+	end
+
+	-- ===== Duelo final: quedan 2, la lava sube sin parar y los objetos llegan el doble de rápido =====
+
+	local function startDuel(r: Round, elapsed: number)
+		r.duelAt = elapsed
+		r.duelFrom = r.lava:height()
+		r.nextItemAt = math.min(r.nextItemAt, elapsed + 3)
+		setState("Duel", true)
+		for _, player in alivePlayers(r) do
+			for _, itemId in TowerRound.DUEL_ITEMS do
+				local item = TowerRound.item(itemId)
+				if item then
+					r.items:give(player, item)
+				end
+			end
+		end
+		tellAlive(r, "⚔️ ¡DUELO FINAL! La lava ya no para: solo puede quedar uno")
+		print(`[RoundService] ronda {r.id}: duelo final a los {math.floor(elapsed)} s`)
+	end
+
+	local function itemInterval(r: Round, elapsed: number): number
+		local duel = if r.duelAt then TowerRound.DUEL_ITEM_SPEED else 1
+		return DifficultyManager.itemSecondsAt(elapsed) * r.modifier.itemSpeed * duel
 	end
 
 	-- ===== Un paso de la ronda (cada TICK) =====
 
 	local function tickRound(r: Round)
 		local elapsed = os.clock() - r.startClock
+		if r.duelAt then
+			-- A saltos de medio stud: así no se anima la lava en cada tick.
+			r.lava:setFloor(math.floor(TowerRound.duelLava(r.duelFrom, elapsed - r.duelAt) * 2) / 2)
+		end
 		r.lava:update(elapsed)
 		r.guard:sample(alivePlayers(r))
 		if r.bots then
@@ -923,7 +1077,7 @@ function RoundService.start(options: Options)
 		RoundService.roundTicked:fire(r.id, elapsed, levelIndex)
 
 		if elapsed >= r.nextItemAt then
-			r.nextItemAt += DifficultyManager.itemSecondsAt(elapsed) * r.modifier.itemSpeed
+			r.nextItemAt += itemInterval(r, elapsed)
 			if r.bots then
 				r.bots:refill()
 			end
@@ -939,13 +1093,16 @@ function RoundService.start(options: Options)
 
 		local humansAlive = #alivePlayers(r)
 		local alive = humansAlive + (if r.bots then #r.bots:aliveNames() else 0)
+		if r.duelAt == nil and humansAlive > 0 and TowerRound.isDuel(alive, r.started) then
+			startDuel(r, elapsed)
+		end
 		local lavaStartsAt = DifficultyManager.lavaStartsAt() or math.huge
 		setState("Phase", "ronda")
 		setState("Alive", alive)
 		setState("Difficulty", level.name)
 		setState("TimeLeft", math.max(0, math.ceil(TowerRound.ROUND_SECONDS - elapsed)))
 		setState("ItemIn", math.max(0, math.ceil(r.nextItemAt - elapsed)))
-		setState("LavaIn", math.max(0, math.ceil(lavaStartsAt - elapsed)))
+		setState("LavaIn", if r.duelAt then 0 else math.max(0, math.ceil(lavaStartsAt - elapsed)))
 
 		local outcome = TowerRound.outcome(alive, r.started, elapsed)
 		if outcome == "sigue" and humansAlive == 0 then
@@ -1002,6 +1159,10 @@ function RoundService.start(options: Options)
 		RoundService.queued:fire(player)
 		options.notify(player, "Estás en la cola de Torres del Caos")
 	end
+
+	-- Botón "Jugar" de la pantalla: lo mismo que el aviso del hub, sin tener que ir andando.
+	local queueRemote = remotes:WaitForChild("TowerQueue") :: RemoteEvent
+	queueRemote.OnServerEvent:Connect(toggleQueue)
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "JoinPrompt"

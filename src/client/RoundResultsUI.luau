@@ -73,12 +73,29 @@ function RoundResultsUI.start(gui: ScreenGui)
 
 	local close = Theme.button(panel, Theme.colors.purple, {
 		Name = "Close",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -12),
-		Size = UDim2.fromOffset(160, 36),
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0.5, 8, 1, -12),
+		Size = UDim2.fromOffset(160, 40),
 		Text = "Cerrar",
 		ZIndex = 13,
 	})
+	-- Otra partida al momento, sin volver andando a la entrada.
+	local again = Theme.button(panel, Theme.colors.orange, {
+		Name = "PlayAgain",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(0.5, -8, 1, -12),
+		Size = UDim2.fromOffset(200, 40),
+		Text = "⚔️ JUGAR OTRA",
+		ZIndex = 13,
+	})
+	local queueRemote = ReplicatedStorage.Remotes:WaitForChild("TowerQueue") :: RemoteEvent
+	again.Activated:Connect(function()
+		Sfx.play("click")
+		panel.Visible = false
+		if player:GetAttribute("TowerQueued") ~= true then
+			queueRemote:FireServer()
+		end
+	end)
 
 	local shownId = 0
 	close.Activated:Connect(function()

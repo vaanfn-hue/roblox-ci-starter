@@ -46,11 +46,10 @@ describe("ChaosEvents", function()
 		end
 	end)
 
-	it("en Calma no hay eventos; después, cada nivel los trae más a menudo", function()
+	it("hay eventos desde el principio y cada nivel los trae más a menudo", function()
 		local levels = DifficultyManager.LEVELS
-		expect(levels[1].chaosSeconds).toBe(0)
 		local previous = math.huge
-		for i = 2, #levels do
+		for i = 1, #levels do
 			expect(levels[i].chaosSeconds > ChaosEvents.WARNING_SECONDS).toBe(true)
 			expect(levels[i].chaosSeconds <= previous).toBe(true)
 			previous = levels[i].chaosSeconds
@@ -58,16 +57,20 @@ describe("ChaosEvents", function()
 	end)
 
 	it("cada nivel solo saca los eventos permitidos", function()
-		expect(#ChaosEvents.eligible(1, nil)).toBe(0)
+		-- En Calma salen algunos (al menos los que necesita una votación), pero ninguno peligroso.
+		expect(#ChaosEvents.eligible(1, "lluvia") >= 3).toBe(true)
+		for _, event in ChaosEvents.eligible(1, nil) do
+			expect(event.id ~= "oleada" and event.id ~= "rayos" and event.id ~= "fragiles").toBe(true)
+		end
 		for _, event in ChaosEvents.eligible(2, nil) do
 			expect(event.minLevel <= 2).toBe(true)
 		end
 		expect(#ChaosEvents.eligible(4, nil)).toBe(#ChaosEvents.EVENTS)
-		expect(ChaosEvents.pick(0.5, 1, nil)).toBeNil()
+		expect(ChaosEvents.pick(0.5, 0, nil)).toBeNil()
 	end)
 
 	it("nunca repite el mismo evento dos veces seguidas", function()
-		for level = 2, #DifficultyManager.LEVELS do
+		for level = 1, #DifficultyManager.LEVELS do
 			for _, last in ChaosEvents.EVENTS do
 				for i = 0, 99 do
 					local event = ChaosEvents.pick(i / 100, level, last.id)

@@ -466,6 +466,17 @@ local function onEventLaunched(event: ChaosEvents.Event)
 	elseif id == "rayos" then
 		Effects.flash(Color3.fromRGB(200, 225, 255), 0.4, 0.4)
 		Sfx.play("rumble")
+	elseif id == "cofre" then
+		Effects.flash(Theme.colors.gold, 0.3, 0.5)
+		Sfx.play("legendary", 0.8)
+	elseif id == "ruleta" then
+		Effects.flash(Theme.rarity.epico.color, 0.6, 0.6)
+		Effects.shake(0.5, 0.4)
+		Sfx.play("whoosh", 1, 0.7)
+		local root = characterRoot()
+		if root then
+			Effects.worldBurst(root.Position, Theme.rarity.epico.color, 0.8)
+		end
 	elseif id == "supersalto" then
 		Sfx.play("spring")
 		local root = characterRoot()

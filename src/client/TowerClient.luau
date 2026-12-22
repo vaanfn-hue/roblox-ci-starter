@@ -25,6 +25,7 @@ local LEVEL_COLORS: { [string]: Color3 } = {
 	["La lava despierta"] = Theme.colors.orange,
 	["Caos"] = Theme.colors.red,
 	["Infierno"] = Theme.colors.purple,
+	["Duelo final"] = Theme.colors.red,
 }
 
 -- Icono de cada objeto (TowerRound.ITEMS).
@@ -173,10 +174,12 @@ function TowerClient.start(gui: ScreenGui)
 		local alive = number(state:GetAttribute("Alive"))
 		local inQueue = player:GetAttribute("TowerQueued") == true
 		local inRound = player:GetAttribute("InTowerRound") == true
+		-- Quien mira la ronda (SpectateUI) ve el mismo marcador que quien juega.
+		local watching = inRound or player:GetAttribute("Spectating") == true
 		-- En la ronda, el inventario (TowerInventory) ocupa el pie de la pantalla: la tienda se aparta.
 		local actions = gui:FindFirstChild("Actions") :: GuiObject?
 		if actions then
-			actions.Visible = not inRound
+			actions.Visible = not watching
 		end
 
 		if phase == "ronda" then
@@ -204,14 +207,17 @@ function TowerClient.start(gui: ScreenGui)
 			prompt.Enabled = not inRound
 		end
 
-		bar.Visible = inQueue or inRound
+		bar.Visible = inQueue or watching
 		for _, segment in segments do
-			segment.frame.Visible = inRound
+			segment.frame.Visible = watching
 		end
-		queueText.Visible = inQueue and not inRound
-		if inRound then
+		queueText.Visible = inQueue and not watching
+		if watching then
 			local level = state:GetAttribute("Difficulty")
 			local levelName = if type(level) == "string" then level else "Calma"
+			if state:GetAttribute("Duel") == true then
+				levelName = "Duelo final"
+			end
 			local levelColor = LEVEL_COLORS[levelName] or Theme.colors.orange
 			segments.level.text.Text = string.upper(levelName)
 			segments.level.frame.BackgroundColor3 = levelColor:Lerp(Theme.colors.dark, 0.35)
@@ -249,6 +255,7 @@ function TowerClient.start(gui: ScreenGui)
 		update()
 	end)
 	player:GetAttributeChangedSignal("InTowerRound"):Connect(update)
+	player:GetAttributeChangedSignal("Spectating"):Connect(update)
 	player:GetAttributeChangedSignal("TowerWins"):Connect(update)
 	player:GetAttributeChangedSignal("TowerStreak"):Connect(update)
 	player:GetAttributeChangedSignal("TowerBest"):Connect(update)

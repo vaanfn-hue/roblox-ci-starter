@@ -356,6 +356,11 @@ function BotService.targets(self: any): { TowerItems.BotTarget }
 					bot.lastHitBy = attacker
 					bot.lastHitAt = os.clock()
 				end,
+				move = function(position: Vector3)
+					bot.root.AssemblyLinearVelocity = Vector3.zero
+					bot.model:PivotTo(CFrame.new(position) * bot.root.CFrame.Rotation)
+					bot.humanoid:MoveTo(position) -- que no vuelva andando a donde iba
+				end,
 			})
 		end
 	end

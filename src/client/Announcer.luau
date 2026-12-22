@@ -139,6 +139,8 @@ function Announcer.start(gui: ScreenGui)
 		endsAt = os.clock() + ChaosEvents.WARNING_SECONDS
 		lastSecond = -1
 
+		local byGhosts = state:GetAttribute("GhostChose") == true
+		header.Text = if byGhosts then "👻 ¡LOS FANTASMAS HAN ELEGIDO!" else "¡EVENTO INMINENTE!"
 		header.TextColor3 = rarity.color
 		name.Text = string.upper(event.name)
 		description.Text = event.description
@@ -195,7 +197,7 @@ function Announcer.start(gui: ScreenGui)
 	end)
 
 	local function update()
-		local inRound = player:GetAttribute("InTowerRound") == true
+		local inRound = player:GetAttribute("InTowerRound") == true or player:GetAttribute("Spectating") == true
 		local warning = state:GetAttribute("ChaosWarning")
 		local warningText = if type(warning) == "string" then warning else ""
 		if inRound and warningText ~= "" then
@@ -221,6 +223,7 @@ function Announcer.start(gui: ScreenGui)
 	state:GetAttributeChangedSignal("ChaosWarning"):Connect(update)
 	state:GetAttributeChangedSignal("ChaosActive"):Connect(update)
 	player:GetAttributeChangedSignal("InTowerRound"):Connect(update)
+	player:GetAttributeChangedSignal("Spectating"):Connect(update)
 	update()
 end
 

@@ -457,6 +457,12 @@
         },
         "Shop": {
           "$className": "RemoteFunction"
+        },
+        "GhostVote": {
+          "$className": "RemoteEvent"
+        },
+        "TowerQueue": {
+          "$className": "RemoteEvent"
         }
       },
       "TowerGame": {

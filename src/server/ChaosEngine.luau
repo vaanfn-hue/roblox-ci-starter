@@ -4,11 +4,15 @@
 -- lo deciden ChaosEvents (catálogo, sorteo y reloj, con tests) y el nivel de DifficultyManager.
 -- Aquí está lo que hace cada evento en el mundo. Para añadir uno: entrada en ChaosEvents.EVENTS y su
 -- función en HANDLERS con el mismo id.
+-- Los eliminados ("fantasmas") eligen el próximo evento entre tres: ver GhostVote.
 
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ChaosEvents = require(ReplicatedStorage.Shared.ChaosEvents)
 local DifficultyManager = require(ReplicatedStorage.Shared.DifficultyManager)
+local GhostVote = require(ReplicatedStorage.Shared.GhostVote)
 local Signal = require(ReplicatedStorage.Shared.Signal)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
 local RoundService = require(script.Parent.RoundService)
@@ -34,6 +38,7 @@ type Handle = {
 	tick: ((elapsed: number) -> ())?, -- cada TICK mientras dura
 	removePlayer: ((player: Player) -> ())?, -- un jugador queda eliminado mientras dura
 	stop: (() -> ())?, -- se acaba (o se acaba la ronda): deshacer lo que haya cambiado
+	isDone: (() -> boolean)?, -- true = se acaba ya, sin esperar a su duración
 }
 
 type Tools = { rng: Random, notify: (player: Player, message: string) -> () }
@@ -47,6 +52,8 @@ type RoundState = {
 	pending: ChaosEvents.Event?,
 	lastId: string?,
 	active: { Active },
+	ghosts: { [Player]: boolean }, -- eliminados de esta ronda que siguen en el juego
+	ballot: GhostVote.Ballot?,
 }
 
 export type Options = {
@@ -58,7 +65,151 @@ local function humanoidOf(player: Player): Humanoid?
 	return if character then character:FindFirstChildOfClass("Humanoid") else nil
 end
 
+local CHEST_COLOR = Color3.fromRGB(255, 200, 60)
+
+-- Dónde cae el cofre: un hueco libre de 3x3 dentro de la arena, lo más justo posible para los vivos.
+local function chestSpot(context: Context, rng: Random): Vector3?
+	local lowest = math.max(TowerRound.TOWER_TOP, context.lava:height() + ChaosEvents.CHEST_LAVA_GAP)
+	local y = TowerRound.blockY(math.min(lowest, TowerRound.lavaMax() - TowerRound.CELL))
+	local spots: { ChaosEvents.Spot } = {}
+	for _ = 1, 60 do
+		local angle = rng:NextNumber(0, 2 * math.pi)
+		local radius = rng:NextNumber(ChaosEvents.CHEST_MIN_RADIUS, ChaosEvents.CHEST_MAX_RADIUS)
+		local x = TowerRound.snap(TowerRound.ARENA_X + math.cos(angle) * radius)
+		local z = TowerRound.snap(TowerRound.ARENA_Z + math.sin(angle) * radius)
+		local free = true
+		for _, cell in TowerRound.towerCells(x, z) do
+			free = free and context.items:isFree(cell.x, y, cell.z)
+		end
+		if free then
+			table.insert(spots, { x = x, z = z })
+		end
+		if #spots >= 12 then
+			break
+		end
+	end
+	local players: { ChaosEvents.Spot } = {}
+	for _, standing in context.standing() do
+		table.insert(players, { x = standing.position.X, z = standing.position.Z })
+	end
+	local index = ChaosEvents.fairSpot(spots, players)
+	return if index then Vector3.new(spots[index].x, y, spots[index].z) else nil
+end
+
+local function buildChest(position: Vector3): Part
+	local chest = Instance.new("Part")
+	chest.Name = "ChaosChest"
+	chest.Size = Vector3.new(3, 2.4, 2.4)
+	chest.Position = position
+	chest.Anchored = true
+	chest.CanCollide = false
+	chest.CanQuery = false
+	chest.CanTouch = false
+	chest.Material = Enum.Material.Foil
+	chest.Color = CHEST_COLOR
+	local band = Instance.new("SelectionBox")
+	band.Adornee = chest
+	band.Color3 = Color3.fromRGB(120, 60, 220)
+	band.LineThickness = 0.12
+	band.Parent = chest
+	local light = Instance.new("PointLight")
+	light.Color = CHEST_COLOR
+	light.Range = 18
+	light.Brightness = 3
+	light.Parent = chest
+	local sparks = Instance.new("ParticleEmitter")
+	sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparks.Color = ColorSequence.new(CHEST_COLOR)
+	sparks.LightEmission = 1
+	sparks.Size = NumberSequence.new(0.8, 0)
+	sparks.Rate = 25
+	sparks.Lifetime = NumberRange.new(0.8, 1.4)
+	sparks.Speed = NumberRange.new(4, 8)
+	sparks.SpreadAngle = Vector2.new(180, 180)
+	sparks.Parent = chest
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "ChestSign"
+	sign.Size = UDim2.fromOffset(200, 46)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, 4.5, 0)
+	sign.MaxDistance = 400
+	sign.AlwaysOnTop = true
+	sign.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.Text = "🎁 COFRE DEL CAOS"
+	label.TextColor3 = CHEST_COLOR
+	label.TextStrokeTransparency = 0.2
+	label.Parent = sign
+	sign.Parent = chest
+	chest:SetAttribute("SpinSpeed", 90)
+	CollectionService:AddTag(chest, "ChaosSpin")
+	return chest
+end
+
 local HANDLERS: { [string]: (context: Context, tools: Tools) -> Handle } = {
+	-- Cofre: aparece sobre una losa a medio camino de todos. El primero en tocarlo se lleva el objeto.
+	cofre = function(context, tools)
+		local spot = chestSpot(context, tools.rng)
+		if spot == nil then
+			return {}
+		end
+		for _, cell in TowerRound.towerCells(spot.X, spot.Z) do
+			context.items:placeBot(CHEST_COLOR, cell.x, spot.Y, cell.z)
+		end
+		local chest = buildChest(spot + Vector3.new(0, TowerRound.CELL / 2 + 2.4, 0))
+		chest.Parent = context.arena
+		local done = false
+		return {
+			tick = function()
+				if done then
+					return
+				end
+				for _, player in context.alivePlayers() do
+					local character = player.Character
+					local root = if character
+						then character:FindFirstChild("HumanoidRootPart") :: BasePart?
+						else nil
+					if root and (root.Position - chest.Position).Magnitude <= ChaosEvents.CHEST_REACH then
+						done = true
+						local legendary = tools.rng:NextNumber() < ChaosEvents.CHEST_LEGENDARY
+						local loot = TowerRound.item(if legendary then "agujero" else "cambiazo") :: TowerRound.Item
+						context.items:give(player, loot)
+						for _, other in context.alivePlayers() do
+							tools.notify(other, `🎁 ¡{player.DisplayName} ha abierto el cofre: {loot.name}!`)
+						end
+						chest:Destroy()
+						return
+					end
+				end
+			end,
+			isDone = function()
+				return done
+			end,
+			stop = function()
+				chest:Destroy()
+			end,
+		}
+	end,
+
+	-- Ruleta: todos los que pisan suelo (bots incluidos) pasan al sitio de otro.
+	ruleta = function(context, tools)
+		local list = context.standing()
+		if #list < 2 then
+			return {}
+		end
+		local positions = {}
+		for i, standing in list do
+			positions[i] = standing.position
+		end
+		for i, place in ChaosEvents.rotation(#list, tools.rng:NextNumber()) do
+			list[i].move(positions[place])
+		end
+		return {}
+	end,
+
 	-- Bloques gratis para todos los que siguen en pie.
 	lluvia = function(context)
 		local bloques = TowerRound.item("bloques") :: TowerRound.Item
@@ -277,6 +428,44 @@ function ChaosEngine.start(options: Options)
 		end
 	end
 
+	-- ===== Votación de los fantasmas =====
+
+	local function publishBallot(r: RoundState)
+		local ballot = r.ballot
+		setState("GhostBallot", if ballot then table.concat(ballot.options, "|") else "")
+		setState("GhostVotes", if ballot then table.concat(GhostVote.tally(ballot), "|") else "")
+	end
+
+	local function openBallot(r: RoundState, levelIndex: number)
+		local pool, rolls = {}, {}
+		for _, event in ChaosEvents.eligible(levelIndex, r.lastId) do
+			table.insert(pool, event.id)
+		end
+		for i = 1, GhostVote.OPTIONS do
+			rolls[i] = tools.rng:NextNumber()
+		end
+		r.ballot = GhostVote.open(GhostVote.pickOptions(pool, GhostVote.OPTIONS, rolls))
+		publishBallot(r)
+	end
+
+	local function forgetGhost(r: RoundState, player: Player)
+		r.ghosts[player] = nil
+		player:SetAttribute("TowerGhost", nil)
+	end
+
+	local voteRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("GhostVote") :: RemoteEvent
+	voteRemote.OnServerEvent:Connect(function(player: Player, choice: any)
+		local r = current
+		if r and r.ballot and r.ghosts[player] and GhostVote.cast(r.ballot, player.UserId, choice) then
+			publishBallot(r)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		if current then
+			current.ghosts[player] = nil
+		end
+	end)
+
 	-- Ejecuta una parte de un evento sin que un fallo tumbe el motor ni la ronda.
 	local function safely(what: string, fn: () -> ())
 		local ok, err = pcall(fn)
@@ -319,7 +508,11 @@ function ChaosEngine.start(options: Options)
 			pending = nil,
 			lastId = nil,
 			active = {},
+			ghosts = {},
+			ballot = nil,
 		}
+		setState("GhostBallot", "")
+		setState("GhostChose", false)
 		setState("ChaosWarning", "")
 		setState("ChaosActive", "")
 	end)
@@ -333,7 +526,8 @@ function ChaosEngine.start(options: Options)
 		local ended = false
 		for index = #r.active, 1, -1 do
 			local active = r.active[index]
-			if elapsed >= active.endsAt then
+			local isDone = active.handle.isDone
+			if elapsed >= active.endsAt or (isDone ~= nil and isDone()) then
 				table.remove(r.active, index)
 				ended = true
 				if active.handle.stop then
@@ -353,12 +547,30 @@ function ChaosEngine.start(options: Options)
 		-- ¿Toca anunciar o lanzar uno nuevo?
 		local level = DifficultyManager.LEVELS[levelIndex]
 		local action = ChaosEvents.step(r.clock, elapsed, if level then level.chaosSeconds else 0)
+		local nextAt = r.clock.nextAt
+		if r.ballot == nil and nextAt and not r.clock.warned and next(r.ghosts) ~= nil then
+			-- Se abre solo si queda tiempo de votar antes del aviso.
+			local left = nextAt - elapsed
+			if left <= GhostVote.SECONDS and left > ChaosEvents.WARNING_SECONDS + 1 then
+				openBallot(r, levelIndex)
+			end
+		end
+		if r.ballot and nextAt then
+			setState("GhostLeft", math.max(0, math.ceil(nextAt - ChaosEvents.WARNING_SECONDS - elapsed)))
+		end
 		if action == "aviso" then
-			r.pending = ChaosEvents.pick(tools.rng:NextNumber(), levelIndex, r.lastId)
+			local chosen = if r.ballot then GhostVote.winner(r.ballot, tools.rng:NextNumber()) else nil
+			r.ballot = nil
+			publishBallot(r)
+			r.pending = if chosen
+				then ChaosEvents.get(chosen)
+				else ChaosEvents.pick(tools.rng:NextNumber(), levelIndex, r.lastId)
+			setState("GhostChose", chosen ~= nil) -- antes que ChaosWarning: el cartel lo lee al salir
 			local pending = r.pending
 			if pending then
 				setState("ChaosWarning", pending.name)
-				tell(r, `⚠ En {ChaosEvents.WARNING_SECONDS} s: {pending.name}`)
+				local who = if chosen then "👻 Los fantasmas han elegido" else "⚠"
+				tell(r, `{who} · En {ChaosEvents.WARNING_SECONDS} s: {pending.name}`)
 			end
 		elseif action == "lanzar" then
 			local event = r.pending
@@ -370,10 +582,14 @@ function ChaosEngine.start(options: Options)
 		end
 	end)
 
-	RoundService.playerEliminated:connect(function(roundId: number, player: Player)
+	RoundService.playerEliminated:connect(function(roundId: number, player: Player, reason: string)
 		local r = current
 		if r == nil or r.id ~= roundId then
 			return
+		end
+		if reason == "cayo" and #r.context.alivePlayers() > 0 then
+			r.ghosts[player] = true
+			player:SetAttribute("TowerGhost", true)
 		end
 		for _, active in r.active do
 			local removePlayer = active.handle.removePlayer
@@ -391,6 +607,11 @@ function ChaosEngine.start(options: Options)
 			return
 		end
 		current = nil
+		for player in table.clone(r.ghosts) do
+			forgetGhost(r, player)
+		end
+		setState("GhostBallot", "")
+		setState("GhostChose", false)
 		stopAll(r)
 		setState("ChaosWarning", "")
 		setState("ChaosActive", "")

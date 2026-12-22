@@ -147,14 +147,16 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
 
   | Objeto | Probabilidad | Usos | Qué hace |
   |---|---|---|---|
-  | Bloques | 30 % | 8 | pone un bloque delante de tus pies (puentes) |
-  | Empujón | 17 % | 3 | empuja al jugador que tengas delante |
-  | Plataforma | 14 % | 1 | crea un suelo de 3x3 bloques bajo tus pies |
-  | Escudo | 11 % | 1 | nadie puede empujarte durante 10 s (ni bombas ni rayos) |
+  | Bloques | 28 % | 8 | pone un bloque delante de tus pies (puentes) |
+  | Empujón | 16 % | 3 | empuja al jugador que tengas delante |
+  | Plataforma | 13 % | 1 | crea un suelo de 3x3 bloques bajo tus pies |
+  | Escudo | 10 % | 1 | nadie puede empujarte durante 10 s (ni bombas ni rayos) |
   | Escalera | 8 % | 2 | 4 escalones subiendo hacia donde miras |
   | Bomba | 6 % | 1 | cae 9 studs delante y explota a los 1,5 s: rompe bloques construidos y empuja (no a quien la lanza) |
-  | Arpón | 7 % | 2 | dispara al rival que apuntas (hasta 45 studs) y lo trae volando hasta tu torre; se ve en rojo a quién darías |
-  | Gancho | 7 % | 2 | te engancha a la torre, bloque o islote que apuntas (6-45 studs) y te lanza encima; se ve dónde aterrizas |
+  | Arpón | 6 % | 2 | dispara al rival que apuntas (hasta 45 studs) y lo trae volando hasta tu torre; se ve en rojo a quién darías |
+  | Gancho | 6 % | 2 | te engancha a la torre, bloque o islote que apuntas (6-45 studs) y te lanza encima; se ve dónde aterrizas |
+  | Cambiazo (épico) | 5 % | 1 | tú y el rival que apuntas os cambiáis de sitio (el Escudo lo para) |
+  | Agujero negro (legendario) | 2 % | 1 | aparece 15 studs delante, arrastra 4 s a los rivales cercanos y luego implosiona |
 
 - **Arenas:** cada ronda las torres se colocan de una forma distinta a la anterior: **Anillo**,
   **Cuadrícula**, **Zigzag** (vecinos más cerca) o **Corona** (círculo con un islote de 3x3 en el centro).
@@ -164,9 +166,9 @@ atrás de 10 s (en Studio basta con 1, para poder probarlo solo).
 
   | Nivel | Desde | Lava | Objeto cada | Evento caótico cada |
   |---|---|---|---|---|
-  | Calma | 0:00 | quieta | 10 s | — |
-  | La lava despierta | 1:00 | +2 studs cada 5 s | 10 s | 25 s |
-  | Caos | 2:00 | +3 studs cada 5 s | 8 s | 15 s |
+  | Calma | 0:00 | quieta | 10 s | 20 s (solo eventos suaves) |
+  | La lava despierta | 1:00 | +2 studs cada 5 s | 10 s | 18 s |
+  | Caos | 2:00 | +3 studs cada 5 s | 8 s | 14 s |
   | Infierno | 2:30 | +3 studs cada 3 s | 7 s | 10 s |
 
   Al final de la ronda la lava pasa de largo la cima de las torres: hay que construir hacia arriba.
@@ -201,6 +203,21 @@ El precio son segundos de tus ingresos (sin contar la poción de monedas), con u
 - Todo lo decide el servidor (`ShopService`) y se guarda con el resto de datos (`progress.shop`).
 - Las pociones activas salen con su cuenta atrás debajo del marcador.
 - Catálogo, precios y oferta: `src/shared/Shop.luau`.
+
+- **Botón ⚔️ JUGAR** (derecha de la pantalla) y **JUGAR OTRA** (resultados): entran en la cola desde cualquier
+  sitio, sin volver andando a la plataforma morada.
+
+### Fantasmas, duelo final y Rey del Caos
+
+- **👻 Fantasmas** (`GhostVote` + `ChaosEngine` + `SpectateUI`): quien cae pasa a ver la ronda siguiendo a los que
+  quedan y, antes de cada evento, vota entre tres. Gana el más votado (los empates, al azar); sin votos, sale uno
+  normal. Solo votan los eliminados de esa ronda: lo comprueba el servidor. Hace falta que quede algún jugador
+  real en pie; si solo quedan bots, la ronda acaba.
+- **👁 Ver ronda:** cualquiera en la plaza puede mirar la ronda en curso (sin votar). Moverse cierra la cámara.
+- **⚔️ Duelo final:** cuando de 3 o más quedan 2, la lava sube sin parar hasta el tope en 75 s, los objetos llegan
+  el doble de rápido y los finalistas reciben Empujón y Arpón. Ajustes: `TowerRound.DUEL_*`.
+- **👑 Rey del Caos:** el jugador con más eliminaciones (mínimo 2) lleva una corona visible. Tirarlo da +50 % de
+  premio (como mucho dos coronas por ronda). Ajustes: `TowerRound.KING_KILLS` y `BOUNTY_*`.
 
 ### Bots
 
@@ -267,21 +284,23 @@ end)
 
 ### Chaos Engine
 
-Desde el nivel 2 hay **eventos caóticos**. Cada uno se anuncia 3 s antes (mensaje y cartel naranja
+Desde el segundo 20 hay **eventos caóticos**. Cada uno se anuncia 3 s antes (mensaje y cartel naranja
 bajo el marcador) y nunca sale el mismo dos veces seguidas:
 
 | Evento | Prob. | Desde nivel | Qué hace |
 |---|---|---|---|
-| Lluvia de bloques | 20 % | 2 | todos reciben un paquete de Bloques |
-| Supersalto | 17 % | 2 | saltas el doble de alto durante 10 s |
-| Vendaval | 14 % | 2 | 3 ráfagas en una dirección al azar (el Escudo protege) |
-| Niebla | 14 % | 2 | 12 s de niebla espesa (solo visual, en cada cliente) |
-| Terremoto | 10 % | 2 | 6 s de sacudidas: cada segundo cae el 8 % de los bloques construidos |
-| Bloques frágiles | 10 % | 3 | un tercio de los bloques construidos se pone rojo y cae (las torres no) |
-| Tormenta de rayos | 8 % | 3 | 10 s: un círculo rojo marca a un jugador y 1,6 s después cae un rayo que rompe bloques y empuja |
-| Oleada de lava | 7 % | 3 | la lava sube 8 studs de golpe durante 8 s |
+| Lluvia de bloques | 15 % | 1 | todos reciben un paquete de Bloques |
+| Supersalto | 12 % | 1 | saltas el doble de alto durante 10 s |
+| Vendaval | 12 % | 2 | 3 ráfagas en una dirección al azar (el Escudo protege) |
+| Niebla | 7 % | 2 | 12 s de niebla espesa (solo visual, en cada cliente) |
+| Terremoto | 9 % | 2 | 6 s de sacudidas: cada segundo cae el 8 % de los bloques construidos |
+| Bloques frágiles | 9 % | 3 | un tercio de los bloques construidos se pone rojo y cae (las torres no) |
+| Tormenta de rayos | 7 % | 3 | 10 s: un círculo rojo marca a un jugador y 1,6 s después cae un rayo que rompe bloques y empuja |
+| Oleada de lava | 6 % | 3 | la lava sube 8 studs de golpe durante 8 s |
+| Cofre del caos | 13 % | 1 | cae un cofre a una distancia parecida de todos; el primero que llega se lleva un Cambiazo o un Agujero negro |
+| Ruleta de torres | 10 % | 1 | todos los que pisan suelo (bots incluidos) cambian de sitio con otro |
 
-(Probabilidades con todos los eventos disponibles; en el nivel 2 se reparten entre los que salen desde el 2.)
+(Probabilidades con todos los eventos disponibles; en los primeros niveles se reparten entre los que ya pueden salir.)
 
 - **Cuándo y cuál:** `src/shared/ChaosEvents.luau` (catálogo, sorteo y reloj aviso → lanzamiento, con
   tests) y `chaosSeconds` en `DifficultyManager`.

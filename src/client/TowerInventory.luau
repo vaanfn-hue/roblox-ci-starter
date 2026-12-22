@@ -34,6 +34,8 @@ local COLORS: { [string]: Color3 } = {
 	bomba = Color3.fromRGB(255, 200, 60),
 	arpon = Color3.fromRGB(255, 70, 90),
 	gancho = Color3.fromRGB(90, 220, 255),
+	cambiazo = Color3.fromRGB(200, 90, 255),
+	agujero = Color3.fromRGB(255, 170, 30),
 }
 
 -- Icono plano para la animación de "te ha tocado" (vuela hasta su casilla).
@@ -46,6 +48,8 @@ local GLYPHS: { [string]: string } = {
 	bomba = "💣",
 	arpon = "🔱",
 	gancho = "🪝",
+	cambiazo = "🔄",
+	agujero = "🌌",
 }
 
 local KEYS = {
@@ -177,6 +181,30 @@ local function iconModel(itemId: string): Model
 		local ropeFrame = CFrame.new(0.2, 0.95, 0)
 		local rope = piece(model, Enum.PartType.Cylinder, Vector3.new(0.9, 0.12, 0.12), color, ropeFrame)
 		rope.Material = Enum.Material.Neon
+	elseif itemId == "cambiazo" then
+		-- Dos flechas opuestas: tú allí, él aquí.
+		for _, side in { 1, -1 } do
+			local tint = if side == 1 then color else Color3.fromRGB(90, 220, 255)
+			local row = CFrame.new(0, side * 0.5, 0) * CFrame.Angles(0, if side == 1 then 0 else math.pi, 0)
+			local shaft = piece(model, Enum.PartType.Block, Vector3.new(1.5, 0.35, 0.35), tint, row)
+			shaft.Material = Enum.Material.Neon
+			for _, edge in { 1, -1 } do
+				local barb = row * CFrame.new(0.6, edge * 0.24, 0) * CFrame.Angles(0, 0, math.rad(-edge * 45))
+				piece(model, Enum.PartType.Block, Vector3.new(0.75, 0.32, 0.35), tint, barb).Material =
+					Enum.Material.Neon
+			end
+		end
+	elseif itemId == "agujero" then
+		-- Esfera negra con dos anillos de luz.
+		local violet = Color3.fromRGB(160, 80, 255)
+		for i, tint in { violet, color } do
+			local tilt = CFrame.Angles(0, 0, math.rad(90 + (if i == 1 then 18 else -24)))
+			local size = 2.7 - i * 0.35
+			local ring = piece(model, Enum.PartType.Cylinder, Vector3.new(0.08, size, size), tint, tilt)
+			ring.Material = Enum.Material.Neon
+			ring.Transparency = 0.25
+		end
+		piece(model, Enum.PartType.Ball, Vector3.one * 1.5, Color3.fromRGB(8, 4, 16), CFrame.new())
 	else
 		piece(model, Enum.PartType.Ball, Vector3.one * 1.4, color, CFrame.new())
 	end
@@ -417,6 +445,16 @@ function TowerInventory.start(gui: ScreenGui)
 		})
 		Theme.pop(badge, 0.5)
 		Sfx.play("pickup")
+		-- Objeto especial: cartel grande con su rareza.
+		local item = TowerRound.item(itemId)
+		local rarity = if item and item.rarity then Theme.rarity[item.rarity] else nil
+		if item and rarity then
+			Effects.bigText(`{GLYPHS[itemId] or ""} {string.upper(item.name)}`, rarity.color, item.description)
+			Effects.flash(rarity.color, 0.3, 0.5)
+			if item.rarity == "legendario" then
+				Sfx.play("legendary")
+			end
+		end
 		pcall(Effects.burstUI, center, color, 8)
 		task.delay(0.6, function()
 			local slot = slots[itemId]

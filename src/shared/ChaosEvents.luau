@@ -25,9 +25,9 @@ ChaosEvents.EVENTS = {
 		id = "lluvia",
 		name = "Lluvia de bloques",
 		description = "¡Bloques gratis para todos!",
-		weight = 30,
+		weight = 25,
 		duration = 0,
-		minLevel = 2,
+		minLevel = 1,
 		rarity = "comun",
 		icon = "☄️",
 	},
@@ -35,9 +35,9 @@ ChaosEvents.EVENTS = {
 		id = "supersalto",
 		name = "Supersalto",
 		description = "Saltas el doble de alto durante 10 s",
-		weight = 25,
+		weight = 20,
 		duration = 10,
-		minLevel = 2,
+		minLevel = 1,
 		rarity = "comun",
 		icon = "🦘",
 	},
@@ -75,7 +75,7 @@ ChaosEvents.EVENTS = {
 		id = "niebla",
 		name = "Niebla",
 		description = "Una niebla espesa no deja ver más allá de unos pocos bloques",
-		weight = 20,
+		weight = 12,
 		duration = 12,
 		minLevel = 2,
 		rarity = "comun",
@@ -101,7 +101,34 @@ ChaosEvents.EVENTS = {
 		rarity = "epico",
 		icon = "⚡",
 	},
+	{
+		id = "cofre",
+		name = "Cofre del caos",
+		description = "¡El primero que lo toque se lleva un objeto épico o legendario!",
+		weight = 22,
+		duration = 18,
+		minLevel = 1,
+		rarity = "raro",
+		icon = "🎁",
+	},
+	{
+		id = "ruleta",
+		name = "Ruleta de torres",
+		description = "¡Todos cambian de sitio con otro!",
+		weight = 16,
+		duration = 0,
+		minLevel = 1,
+		rarity = "epico",
+		icon = "🎲",
+	},
 } :: { Event }
+
+-- Cofre del caos: a qué distancia del centro puede caer, a cuánto se coge y qué trae dentro.
+ChaosEvents.CHEST_MIN_RADIUS = 12
+ChaosEvents.CHEST_MAX_RADIUS = 27
+ChaosEvents.CHEST_REACH = 6
+ChaosEvents.CHEST_LEGENDARY = 0.4 -- probabilidad de Agujero negro (si no, Cambiazo)
+ChaosEvents.CHEST_LAVA_GAP = 9 -- queda como poco a esta altura sobre la lava
 
 -- Tormenta de rayos: cada cuánto cae uno, el aviso en el suelo y su alcance.
 -- (Probado en Studio: con 1,2 s de aviso y 5 studs no daba tiempo a apartarse en una torre estrecha.)
@@ -179,6 +206,36 @@ function ChaosEvents.odds(levelIndex: number): { [string]: number }
 		odds[event.id] = event.weight / total
 	end
 	return odds
+end
+
+-- Ruleta: a qué sitio va cada uno de los `count`. Todos avanzan los mismos puestos, así que nadie se
+-- queda donde estaba y no hay dos en el mismo sitio.
+function ChaosEvents.rotation(count: number, roll: number): { number }
+	local shift = if count > 1 then 1 + math.floor(math.clamp(roll, 0, 0.999999) * (count - 1)) else 0
+	local places = {}
+	for i = 1, count do
+		places[i] = (i - 1 + shift) % count + 1
+	end
+	return places
+end
+
+-- Sitio más justo para el cofre: donde menos diferencia hay entre el jugador más cercano y el más lejano.
+export type Spot = { x: number, z: number }
+
+function ChaosEvents.fairSpot(spots: { Spot }, players: { Spot }): number?
+	local best, bestGap = nil, math.huge
+	for index, spot in spots do
+		local near, far = math.huge, 0
+		for _, player in players do
+			local distance = math.sqrt((spot.x - player.x) ^ 2 + (spot.z - player.z) ^ 2)
+			near, far = math.min(near, distance), math.max(far, distance)
+		end
+		local gap = if #players > 0 then far - near else 0
+		if gap < bestGap then
+			best, bestGap = index, gap
+		end
+	end
+	return best
 end
 
 -- Reloj de eventos de una ronda.

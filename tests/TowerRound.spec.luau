@@ -13,13 +13,15 @@ describe("TowerRound", function()
 		end
 		expect(math.abs(total - 100) < 1e-9).toBe(true)
 		expect(TowerRound.rollItem(0).id).toBe("bloques")
-		expect(TowerRound.rollItem(0.29).id).toBe("bloques")
+		expect(TowerRound.rollItem(0.27).id).toBe("bloques")
 		expect(TowerRound.rollItem(0.31).id).toBe("empujon")
-		expect(TowerRound.rollItem(0.75).id).toBe("escalera")
-		expect(TowerRound.rollItem(0.83).id).toBe("bomba")
-		expect(TowerRound.rollItem(0.9).id).toBe("arpon")
-		expect(TowerRound.rollItem(0.99).id).toBe("gancho")
-		expect(TowerRound.rollItem(1).id).toBe("gancho") -- fuera de rango: no peta
+		expect(TowerRound.rollItem(0.7).id).toBe("escalera")
+		expect(TowerRound.rollItem(0.78).id).toBe("bomba")
+		expect(TowerRound.rollItem(0.85).id).toBe("arpon")
+		expect(TowerRound.rollItem(0.9).id).toBe("gancho")
+		expect(TowerRound.rollItem(0.95).id).toBe("cambiazo")
+		expect(TowerRound.rollItem(0.99).id).toBe("agujero")
+		expect(TowerRound.rollItem(1).id).toBe("agujero") -- fuera de rango: no peta
 	end)
 
 	it("reparto con tiradas repartidas por igual en [0, 1)", function()

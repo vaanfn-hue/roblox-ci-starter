@@ -108,7 +108,7 @@ function TowerPreview.start()
 	end
 
 	showAim = function(itemId: string, root: BasePart, look: Vector3, arena: Instance)
-		if itemId == "arpon" then
+		if itemId == "arpon" or itemId == "cambiazo" then
 			landingMark.Transparency = 1
 			local points: { TowerRound.Point } = {}
 			local characters: { Model } = {}
@@ -119,6 +119,17 @@ function TowerPreview.start()
 					local p = otherRoot.Position
 					table.insert(points, { x = p.X, y = p.Y, z = p.Z })
 					table.insert(characters, character :: Model)
+				end
+			end
+			-- Los bots también se pueden arponear: antes no se resaltaban.
+			for _, child in arena:GetChildren() do
+				local botRoot = if string.sub(child.Name, 1, 4) == "Bot_"
+					then child:FindFirstChild("HumanoidRootPart") :: BasePart?
+					else nil
+				if botRoot then
+					local p = botRoot.Position
+					table.insert(points, { x = p.X, y = p.Y, z = p.Z })
+					table.insert(characters, child :: Model)
 				end
 			end
 			local index = TowerRound.pickTarget(
@@ -220,7 +231,7 @@ function TowerPreview.start()
 		local feet = root.Position.Y - root.Size.Y / 2 - humanoid.HipHeight
 		local look = root.CFrame.LookVector
 
-		if itemId == "arpon" or itemId == "gancho" then
+		if itemId == "arpon" or itemId == "gancho" or itemId == "cambiazo" then
 			for _, ghost in ghosts do
 				ghost.Transparency = 1
 				local box = ghost:FindFirstChildOfClass("SelectionBox")
@@ -234,13 +245,17 @@ function TowerPreview.start()
 		end
 		hideAim()
 
-		if itemId == "bomba" then
+		if itemId == "bomba" or itemId == "agujero" then
 			for _, ghost in ghosts do
 				ghost.Transparency = 1
 			end
-			local target = TowerRound.bombTarget(root.Position.X, feet, root.Position.Z, look.X, look.Z)
+			local hole = itemId == "agujero"
+			local distance = if hole then TowerRound.HOLE_DISTANCE else TowerRound.BOMB_DISTANCE
+			local radius = if hole then TowerRound.HOLE_RADIUS else TowerRound.BOMB_RADIUS
+			local target = TowerRound.bombTarget(root.Position.X, feet, root.Position.Z, look.X, look.Z, distance)
+			blast.Size = Vector3.new(0.4, radius * 2, radius * 2)
 			blast.CFrame = CFrame.new(target.x, feet + 0.2, target.z) * CFrame.Angles(0, 0, math.rad(90))
-			blast.Transparency = 0.7
+			blast.Transparency = if hole then 0.85 else 0.7
 			return
 		end
 		blast.Transparency = 1
