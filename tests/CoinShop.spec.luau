@@ -119,7 +119,7 @@ describe("Shop: datos guardados", function()
 			owned = { cristal = true, nada = true, monedas = true },
 			skin = "fuego", -- no lo tiene
 			trail = "arcoiris",
-			potions = { monedas = NOW + 100, suerte = NOW - 5, nada = NOW + 9, velocidad = NOW + 999999 },
+			potions = { monedas = NOW + 999999, suerte = NOW - 5, nada = NOW + 9, velocidad = NOW + 100 },
 		}, NOW)
 		expect(repaired).toBe(true)
 		expect(state.owned.cristal).toBe(true)
@@ -127,9 +127,9 @@ describe("Shop: datos guardados", function()
 		expect(state.owned.monedas).toBeNil()
 		expect(state.skin).toBeNil()
 		expect(state.trail).toBeNil()
-		expect(state.potions.monedas).toBe(NOW + 100)
+		expect(state.potions.monedas).toBe(NOW + Shop.MAX_POTION_MINUTES * 60)
 		expect(state.potions.suerte).toBeNil()
-		expect(state.potions.velocidad).toBe(NOW + Shop.MAX_POTION_MINUTES * 60)
+		expect(state.potions.velocidad).toBeNil() -- ya no existe
 		local _, bad = Shop.sanitize("hola", NOW)
 		expect(bad).toBe(true)
 	end)

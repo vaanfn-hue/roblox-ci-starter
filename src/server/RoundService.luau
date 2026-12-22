@@ -422,8 +422,9 @@ function RoundService.start(options: Options)
 
 	-- ===== Velocidad de la ronda =====
 
-	-- Más velocidad mientras dura la ronda, la misma para todos: ni mascotas ni pociones dan ventaja. El servidor cambia el Humanoid: MovementGuard usa
-	-- ese mismo valor como límite, así que el cambio no dispara la vigilancia.
+	-- Más velocidad mientras dura la ronda, la misma para todos: ni mascotas ni pociones dan ventaja.
+	-- El servidor cambia el Humanoid: MovementGuard usa ese mismo valor como límite, así que el cambio no
+	-- dispara la vigilancia.
 	local function applyMove(r: Round, player: Player)
 		local humanoid = humanoidOf(player)
 		if humanoid == nil then
