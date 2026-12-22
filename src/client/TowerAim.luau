@@ -326,6 +326,7 @@ end
 
 function TowerAim.start()
 	local useRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("TowerUse") :: RemoteEvent
+	local towerGame = ReplicatedStorage:WaitForChild("TowerGame")
 	local folder = Instance.new("Folder")
 	folder.Name = "TowerPredictions"
 	folder.Parent = Workspace
@@ -391,12 +392,17 @@ function TowerAim.start()
 		return if tool and tool:GetAttribute("TowerItem") ~= nil then tool else nil
 	end
 
+	local function counting(): boolean
+		local left = towerGame:GetAttribute("StartIn")
+		return type(left) == "number" and left > 0
+	end
+
 	-- Pone un bloque: se ve ya (y se puede pisar) mientras el servidor lo confirma.
 	local function placeBlock(tool: Tool)
 		local state = current
 		local cell = if state then state.cells[1] else nil
 		local now = os.clock()
-		if state == nil or cell == nil or not state.free[1] or now - lastBlock < BLOCK_INTERVAL then
+		if state == nil or cell == nil or not state.free[1] or now - lastBlock < BLOCK_INTERVAL or counting() then
 			return
 		end
 		local waiting = 0
@@ -428,6 +434,10 @@ function TowerAim.start()
 			return
 		end
 		holding = true
+		-- Durante el "3, 2, 1" no se usa nada; si sigues pulsando, los bloques salen con el "¡Ya!".
+		if counting() then
+			return
+		end
 		if state.itemId == "bloques" then
 			placeBlock(tool)
 		else

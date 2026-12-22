@@ -325,7 +325,7 @@ reescribir el movimiento y cambia varios ajustes del juego.
 ### Probarlo en Studio
 
 1. Pulsa ▶ Play y camina hasta la plataforma morada (a la izquierda del spawn); pulsa **F**.
-2. Tras 6 s apareces en una torre; la barra de arriba enseña nivel, jugadores, objeto, lava y tiempo.
+2. Tras 6 s apareces en una torre, quieto durante un "3, 2, 1" (`START_SECONDS`); la barra de arriba enseña nivel, jugadores, objeto, lava y tiempo.
 3. Usa los objetos con clic (o la tecla de su hueco) y construye hacia arriba.
 4. Al caer o al acabar el tiempo vuelves al hub y ves el panel de resultados.
 5. Para probar empujones y el "último en pie" hacen falta 2 jugadores:

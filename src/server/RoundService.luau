@@ -70,6 +70,7 @@ type Round = {
 	id: number,
 	started: number,
 	startClock: number,
+	releaseAt: number?, -- cuenta atrás en la torre: hasta entonces todos están quietos
 	nextItemAt: number,
 	levelIndex: number,
 	alive: { [Player]: boolean },
@@ -559,7 +560,7 @@ function RoundService.start(options: Options)
 		if r == nil or not r.alive[player] then
 			return -- ya eliminado: nada se hace dos veces
 		end
-		local elapsed = os.clock() - r.startClock
+		local elapsed = math.max(0, os.clock() - r.startClock)
 		r.alive[player] = nil
 		r.missing[player] = nil
 		local entry = r.entries[player]
@@ -703,6 +704,33 @@ function RoundService.start(options: Options)
 		return list
 	end
 
+	-- ===== Cuenta atrás en la torre =====
+
+	-- Deja al jugador quieto, con los pies en su torre: llegue corriendo o no, no se cae al aparecer.
+	local function hold(player: Player)
+		local root = rootOf(player)
+		local character = player.Character
+		if root and character then
+			root.AssemblyLinearVelocity = Vector3.zero
+			character:PivotTo(character:GetPivot() - Vector3.new(0, feetOf(player, root) - TowerRound.TOWER_TOP, 0))
+			root.Anchored = true
+		end
+	end
+
+	-- "¡Ya!": la ronda empieza a contar ahora.
+	local function release(r: Round)
+		r.releaseAt = nil
+		for _, player in alivePlayers(r) do
+			local root = rootOf(player)
+			if root then
+				root.Anchored = false
+				root:SetNetworkOwner(player)
+			end
+			r.guard:reset(player)
+		end
+		setState("StartIn", 0)
+	end
+
 	-- ===== Inicio de ronda =====
 
 	local function startRound()
@@ -730,6 +758,7 @@ function RoundService.start(options: Options)
 			id = roundCount,
 			started = total,
 			startClock = os.clock(),
+			releaseAt = nil,
 			nextItemAt = 0, -- se pone al elegir el modificador
 			levelIndex = 1,
 			alive = {},
@@ -861,6 +890,10 @@ function RoundService.start(options: Options)
 
 		arena.Parent = Workspace
 		round = r
+		local releaseAt = os.clock() + TowerRound.START_SECONDS
+		r.releaseAt = releaseAt
+		r.startClock = releaseAt
+		setState("StartIn", TowerRound.START_SECONDS)
 		for index, pos in towers do
 			if players[index] == nil then
 				continue
@@ -869,6 +902,7 @@ function RoundService.start(options: Options)
 			if character then
 				character:PivotTo(CFrame.new(pos.x, TowerRound.TOWER_TOP + 4, pos.z))
 			end
+			hold(players[index])
 			r.guard:reset(players[index])
 			-- Para empezar, a todos les tocan bloques: sin ellos no se puede salir de la torre.
 			r.items:give(players[index], TowerRound.item("bloques") :: TowerRound.Item)
@@ -983,6 +1017,17 @@ function RoundService.start(options: Options)
 	-- ===== Un paso de la ronda (cada TICK) =====
 
 	local function tickRound(r: Round)
+		if r.releaseAt then
+			local left = math.ceil(r.releaseAt - os.clock())
+			if left > 0 then
+				setState("Phase", "ronda")
+				setState("Alive", #alivePlayers(r) + (if r.bots then #r.bots:aliveNames() else 0))
+				setState("TimeLeft", TowerRound.ROUND_SECONDS)
+				setState("StartIn", left)
+				return
+			end
+			release(r)
+		end
 		local elapsed = os.clock() - r.startClock
 		if r.duelAt then
 			-- A saltos de medio stud: así no se anima la lava en cada tick.
@@ -1127,7 +1172,7 @@ function RoundService.start(options: Options)
 	local queueRemote = remotes:WaitForChild("TowerQueue") :: RemoteEvent
 	queueRemote.OnServerEvent:Connect(toggleQueue)
 	useRemote.OnServerEvent:Connect(function(player: Player, aim: unknown)
-		if round and round.alive[player] then
+		if round and round.alive[player] and round.releaseAt == nil then
 			round.items:use(player, aim)
 		end
 	end)

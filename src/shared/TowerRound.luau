@@ -10,6 +10,7 @@ local TowerRound = {}
 TowerRound.MIN_PLAYERS = 2
 TowerRound.MAX_PLAYERS = 12
 TowerRound.COUNTDOWN_SECONDS = 6 -- cuenta atrás cuando hay jugadores suficientes en la cola
+TowerRound.START_SECONDS = 3 -- ya en la torre: quietos con "3, 2, 1" antes de poder moverse
 TowerRound.ROUND_SECONDS = 150 -- si se acaba el tiempo, ganan todos los que sigan en pie
 TowerRound.RESULTS_SECONDS = 5 -- pausa para ver los resultados antes de la siguiente cuenta atrás
 

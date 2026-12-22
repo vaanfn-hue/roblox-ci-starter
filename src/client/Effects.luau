@@ -746,6 +746,26 @@ function Effects.start()
 		lastWarning = text
 	end)
 
+	-- Al llegar a la torre: "3, 2, 1" con el personaje quieto (lo sujeta el servidor) y "¡SOBREVIVE!".
+	local lastStart = 0
+	local function showStart()
+		local value = state:GetAttribute("StartIn")
+		local left = if type(value) == "number" and player:GetAttribute("InTowerRound") == true then value else 0
+		if left == lastStart then
+			return
+		end
+		lastStart = left
+		if left > 0 then
+			Effects.bigText(tostring(left), Theme.colors.yellow, "¡Prepárate! El último en pie gana")
+			Sfx.play("warning")
+		elseif player:GetAttribute("InTowerRound") == true then
+			local arenaName = state:GetAttribute("Arena")
+			local named = type(arenaName) == "string" and arenaName ~= ""
+			Effects.bigText("¡SOBREVIVE!", Theme.colors.yellow, if named then `Arena {arenaName}` else nil)
+			Sfx.play("legendary")
+		end
+	end
+
 	-- Eliminado: estabas en la ronda y sales mientras sigue en marcha.
 	local wasInRound = player:GetAttribute("InTowerRound") == true
 	player:GetAttributeChangedSignal("InTowerRound"):Connect(function()
@@ -756,17 +776,20 @@ function Effects.start()
 			Sfx.play("defeat")
 		elseif inRound and not wasInRound then
 			Effects.flash(Theme.colors.orange, 0.35, 0.6)
-			local arenaName = state:GetAttribute("Arena")
-			Effects.bigText(
-				"¡SOBREVIVE!",
-				Theme.colors.yellow,
-				if type(arenaName) == "string" and arenaName ~= ""
-					then `Arena {arenaName} · El último en pie gana`
-					else "El último en pie gana"
-			)
 			Sfx.play("whoosh")
 		end
 		wasInRound = inRound
+		showStart()
+	end)
+	state:GetAttributeChangedSignal("StartIn"):Connect(showStart)
+
+	-- Aviso en la plaza justo antes de ir a la torre (una vez por cuenta atrás).
+	state:GetAttributeChangedSignal("Countdown"):Connect(function()
+		local left = state:GetAttribute("Countdown")
+		if left == 3 and player:GetAttribute("TowerQueued") == true then
+			Effects.bigText("¡A LA TORRE!", Theme.colors.orange, "Tu ronda empieza en 3 segundos")
+			Sfx.play("warning")
+		end
 	end)
 
 	-- Etiquetas que pone el servidor en la decoración.
