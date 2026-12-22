@@ -17,7 +17,9 @@ local PetPowers = require(ReplicatedStorage.Shared.PetPowers)
 local RoundResults = require(ReplicatedStorage.Shared.RoundResults)
 local Progression = require(ReplicatedStorage.Shared.Progression)
 local Signal = require(ReplicatedStorage.Shared.Signal)
+local TowerBots = require(ReplicatedStorage.Shared.TowerBots)
 local TowerRound = require(ReplicatedStorage.Shared.TowerRound)
+local BotService = require(script.Parent.BotService)
 local LavaService = require(script.Parent.LavaService)
 local MovementGuard = require(script.Parent.MovementGuard)
 local RewardService = require(script.Parent.RewardService)
@@ -87,6 +89,10 @@ type Round = {
 	modifier: TowerRound.Modifier, -- modificador de esta ronda
 	lastHit: { [Player]: { by: Player, at: number } }, -- último golpe recibido (para las eliminaciones)
 	kills: { [Player]: number },
+	bots: BotService.Bots?, -- rivales del juego (si hay pocos jugadores)
+	botEntries: { RoundResults.Entry },
+	botHits: { [Player]: { name: string, at: number } }, -- último empujón de un bot
+	humans: number, -- jugadores reales al empezar
 }
 
 local TICK = 0.25
@@ -447,27 +453,36 @@ function RoundService.start(options: Options)
 		return TowerRound.rollItemWith(r.modifier.weights, rng:NextNumber())
 	end
 
-	-- Si cae poco después de que otro le golpeara, la eliminación es de ese otro: se anuncia a todos.
-	local function creditElimination(r: Round, victim: Player)
-		local hit = r.lastHit[victim]
-		r.lastHit[victim] = nil
-		if hit == nil or not TowerRound.creditFor(hit.at, os.clock()) or r.entries[hit.by] == nil then
-			return
-		end
-		local attacker = hit.by
+	-- Una eliminación para `attacker` (aviso para todos, premio y misión). Vale igual tirar a un bot.
+	local function awardKill(r: Round, attacker: Player, victimName: string)
 		local kills = (r.kills[attacker] or 0) + 1
 		r.kills[attacker] = kills
 		feedCount += 1
-		setState("Feed", `{feedCount}|{attacker.UserId}|{attacker.DisplayName}|{victim.DisplayName}|{kills}`)
+		setState("Feed", `{feedCount}|{attacker.UserId}|{attacker.DisplayName}|{victimName}|{kills}`)
 		if options.quest then
 			options.quest(attacker, "kill", 1)
 		end
 		if r.alive[attacker] then
 			local bonus = math.floor((TowerRound.killBonus(kills) - 1) * 100 + 0.5)
 			local title = TowerRound.killTitle(kills)
-			options.notify(attacker, `💥 {title} Has tirado a {victim.DisplayName} · premio +{bonus} %`)
+			options.notify(attacker, `💥 {title} Has tirado a {victimName} · premio +{bonus} %`)
 		end
-		options.notify(victim, `💥 {attacker.DisplayName} te ha eliminado`)
+	end
+
+	-- Si cae poco después de que otro le golpeara, la eliminación es de ese otro: se anuncia a todos.
+	local function creditElimination(r: Round, victim: Player)
+		local hit = r.lastHit[victim]
+		local botHit = r.botHits[victim]
+		r.lastHit[victim] = nil
+		r.botHits[victim] = nil
+		if hit and TowerRound.creditFor(hit.at, os.clock()) and r.entries[hit.by] then
+			awardKill(r, hit.by, victim.DisplayName)
+			options.notify(victim, `💥 {hit.by.DisplayName} te ha eliminado`)
+		elseif botHit and TowerRound.creditFor(botHit.at, os.clock()) then
+			feedCount += 1
+			setState("Feed", `{feedCount}|0|🤖 {botHit.name}|{victim.DisplayName}|1`)
+			options.notify(victim, `💥 🤖 {botHit.name} te ha eliminado`)
+		end
 	end
 
 	local function eliminate(player: Player, reason: "cayo" | "salio")
@@ -518,7 +533,9 @@ function RoundService.start(options: Options)
 			player:SetAttribute("TowerPowers", nil)
 			sendHome(player)
 			local entry = r.entries[player]
-			local summary = options.progress.finish(player, r.previousStreak[player] or 0, true, elapsed)
+			-- Ganar solo contra bots paga el premio, pero no cuenta como victoria (ni para el ranking).
+			local won = r.humans >= 2
+			local summary = options.progress.finish(player, r.previousStreak[player] or 0, won, elapsed)
 			if summary then
 				r.summaries[player] = summary
 			end
@@ -531,8 +548,17 @@ function RoundService.start(options: Options)
 		for _, entry in r.entries do
 			table.insert(list, entry)
 		end
+		for _, entry in r.botEntries do
+			table.insert(list, entry)
+		end
 		local rows = RoundResults.rank(list, elapsed)
 		local title = RoundResults.title(outcome, winners)
+		local botWinners = if r.bots then r.bots:aliveNames() else {}
+		if #winners == 0 and #botWinners > 0 then
+			title = if #botWinners == 1 then `🤖 ¡{botWinners[1]} gana la ronda!` else "🤖 ¡Ganan los bots!"
+		elseif #winners > 0 and #botWinners > 0 and outcome == "tiempo" then
+			title = `{title} (y {#botWinners} bots)`
+		end
 		for player in r.entries do
 			if player.Parent then
 				-- `you`: su progreso (victorias, racha, récord), solo para él.
@@ -556,6 +582,9 @@ function RoundService.start(options: Options)
 				`[RoundService] vigilancia: {guardStats.enforced} empujones aplicados por el servidor, {guardStats.corrected} correcciones`
 			)
 		end
+		if r.bots then
+			r.bots:destroy()
+		end
 		r.guard:destroy()
 		r.arena:Destroy()
 		options.rewards:forgetRound(r.id)
@@ -577,16 +606,19 @@ function RoundService.start(options: Options)
 		for _, player in table.clone(queue) do
 			removeFromQueue(player)
 		end
-		if #players < TowerRound.minPlayers(RunService:IsStudio()) then
+		if #players < TowerBots.minPlayers(TowerRound.minPlayers(RunService:IsStudio())) then
 			return
 		end
+		-- Con pocos jugadores entran bots hasta completar la ronda.
+		local botCount = TowerBots.botsFor(#players)
+		local total = #players + botCount
 
 		roundCount += 1
 		local arena = Instance.new("Folder")
 		arena.Name = "TowerArena"
 		local r: Round = {
 			id = roundCount,
-			started = #players,
+			started = total,
 			startClock = os.clock(),
 			nextItemAt = 0, -- se pone al elegir el modificador
 			levelIndex = 1,
@@ -608,6 +640,10 @@ function RoundService.start(options: Options)
 			modifier = TowerRound.pickModifier(rng:NextNumber()),
 			lastHit = {},
 			kills = {},
+			bots = nil,
+			botEntries = {},
+			botHits = {},
+			humans = #players,
 		}
 		r.nextItemAt = DifficultyManager.itemSecondsAt(0) * r.modifier.itemSpeed
 		setState("Modifier", r.modifier.id)
@@ -627,6 +663,9 @@ function RoundService.start(options: Options)
 					r.lastHit[victim] = { by = attacker, at = os.clock() }
 				end
 			end,
+			bots = function()
+				return if r.bots then r.bots:targets() else {}
+			end,
 		})
 
 		local bottom = TowerRound.TOWER_TOP - TowerRound.TOWER_HEIGHT
@@ -634,7 +673,7 @@ function RoundService.start(options: Options)
 		local arenaDef = TowerRound.pickArena(rng:NextNumber(), lastArenaId)
 		lastArenaId = arenaDef.id
 		setState("Arena", arenaDef.name)
-		local layout = TowerRound.layout(arenaDef.id, #players)
+		local layout = TowerRound.layout(arenaDef.id, total)
 		local towers = layout.towers
 		for _, cell in layout.island do
 			local y = TowerRound.TOWER_TOP - TowerRound.CELL / 2
@@ -650,6 +689,7 @@ function RoundService.start(options: Options)
 			r.items:occupy(cell.x, y, cell.z)
 		end
 		buildNucleus(r)
+		local botHomes: { { home: Vector3, color: Color3 } } = {}
 		for index, pos in towers do
 			local tower = Instance.new("Part")
 			tower.Name = "Tower"
@@ -681,6 +721,14 @@ function RoundService.start(options: Options)
 			end
 
 			local player = players[index]
+			if player == nil then
+				-- Torre de un bot.
+				table.insert(botHomes, {
+					home = Vector3.new(pos.x, TowerRound.TOWER_TOP + 4, pos.z),
+					color = COLORS[(index - 1) % #COLORS + 1],
+				})
+				continue
+			end
 			r.alive[player] = true
 			r.homes[player] = Vector3.new(pos.x, TowerRound.TOWER_TOP + 4, pos.z)
 			if options.powers then
@@ -704,6 +752,9 @@ function RoundService.start(options: Options)
 		arena.Parent = Workspace
 		round = r
 		for index, pos in towers do
+			if players[index] == nil then
+				continue
+			end
 			local character = players[index].Character
 			if character then
 				character:PivotTo(CFrame.new(pos.x, TowerRound.TOWER_TOP + 4, pos.z))
@@ -727,7 +778,57 @@ function RoundService.start(options: Options)
 			end
 			applyMovePowers(r, players[index])
 		end
-		print(`[RoundService] ronda {r.id} empieza con {#players} jugadores en la arena {arenaDef.name}`)
+		if botCount > 0 then
+			local bots = BotService.new(arena, {
+				items = r.items,
+				lavaHeight = function()
+					return r.lava:height()
+				end,
+				humans = function()
+					return alivePlayers(r)
+				end,
+				isShielded = function(player)
+					return r.items:isShielded(player)
+				end,
+				knockPlayer = function(player, velocity)
+					r.guard:push(player, velocity)
+				end,
+				botHit = function(victim, botName)
+					r.botHits[victim] = { name = botName, at = os.clock() }
+				end,
+				eliminated = function(name, attacker)
+					for _, entry in r.botEntries do
+						if entry.name == `🤖 {name}` and entry.eliminatedAt == nil then
+							entry.eliminatedAt = os.clock() - r.startClock
+						end
+					end
+					if attacker and r.entries[attacker] then
+						awardKill(r, attacker, `🤖 {name}`)
+					end
+				end,
+				notify = options.notify,
+			})
+			r.bots = bots
+			local rolls = {}
+			for i = 1, botCount do
+				rolls[i] = rng:NextNumber()
+			end
+			for i, name in TowerBots.pickNames(botCount, rolls) do
+				local spot = botHomes[i]
+				if spot and bots:add(name, spot.color, spot.home) then
+					table.insert(r.botEntries, { userId = -i, name = `🤖 {name}`, reward = 0 })
+				else
+					r.started -= 1 -- no se pudo crear: la ronda cuenta uno menos
+				end
+			end
+			if #r.botEntries > 0 then
+				local names = table.concat(bots:aliveNames(), ", ")
+				for _, player in players do
+					options.notify(player, `🤖 Rivales del juego: {names}`)
+				end
+			end
+		end
+		print(`[RoundService] ronda {r.id} empieza con {#players} jugadores y {#r.botEntries} bots en {arenaDef.name}`)
 		for _, player in players do
 			options.notify(player, `🏟️ Arena: {arenaDef.name} · {arenaDef.description}`)
 			options.notify(player, `{r.modifier.emoji} Ronda: {r.modifier.name} · {r.modifier.description}`)
@@ -760,6 +861,9 @@ function RoundService.start(options: Options)
 		local elapsed = os.clock() - r.startClock
 		r.lava:update(elapsed)
 		r.guard:sample(alivePlayers(r))
+		if r.bots then
+			r.bots:tick()
+		end
 
 		for _, player in alivePlayers(r) do
 			local root = rootOf(player)
@@ -820,6 +924,9 @@ function RoundService.start(options: Options)
 
 		if elapsed >= r.nextItemAt then
 			r.nextItemAt += DifficultyManager.itemSecondsAt(elapsed) * r.modifier.itemSpeed
+			if r.bots then
+				r.bots:refill()
+			end
 			for player in r.alive do
 				r.items:give(player, rollFor(r))
 				-- Poder "suerte": a veces, un objeto más.
@@ -830,7 +937,8 @@ function RoundService.start(options: Options)
 			end
 		end
 
-		local alive = #alivePlayers(r)
+		local humansAlive = #alivePlayers(r)
+		local alive = humansAlive + (if r.bots then #r.bots:aliveNames() else 0)
 		local lavaStartsAt = DifficultyManager.lavaStartsAt() or math.huge
 		setState("Phase", "ronda")
 		setState("Alive", alive)
@@ -840,13 +948,16 @@ function RoundService.start(options: Options)
 		setState("LavaIn", math.max(0, math.ceil(lavaStartsAt - elapsed)))
 
 		local outcome = TowerRound.outcome(alive, r.started, elapsed)
+		if outcome == "sigue" and humansAlive == 0 then
+			outcome = "nadie" -- solo quedan bots: no tiene gracia seguir
+		end
 		if outcome ~= "sigue" then
 			endRound(outcome)
 		end
 	end
 
 	local function tickLobby()
-		local needed = TowerRound.minPlayers(RunService:IsStudio())
+		local needed = TowerBots.minPlayers(TowerRound.minPlayers(RunService:IsStudio()))
 		if os.clock() < resultsUntil then
 			setState("Phase", "resultados")
 		elseif #queue >= needed then

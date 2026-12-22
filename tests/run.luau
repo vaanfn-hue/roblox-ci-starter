@@ -23,6 +23,7 @@ local SPECS = {
 	"Monetization.spec.luau",
 	"Social.spec.luau",
 	"Quests.spec.luau",
+	"TowerBots.spec.luau",
 	"Settings.spec.luau",
 	"Eruption.spec.luau",
 	"PetPowers.spec.luau",
@@ -43,6 +44,7 @@ require("./Tutorial.spec")
 require("./Monetization.spec")
 require("./Social.spec")
 require("./Quests.spec")
+require("./TowerBots.spec")
 require("./Settings.spec")
 require("./Eruption.spec")
 require("./PetPowers.spec")

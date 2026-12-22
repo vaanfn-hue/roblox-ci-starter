@@ -16,12 +16,21 @@ TowerItems.__index = TowerItems
 local USE_COOLDOWN = 0.25
 local CRUMBLE_SECONDS = 1.5 -- lo que tarda en caer un bloque frágil desde que se pone rojo
 
+-- Un bot visto desde los objetos: dónde está, cómo se le empuja y a quién apuntar el golpe.
+export type BotTarget = {
+	name: string,
+	root: () -> BasePart?,
+	knock: (velocity: Vector3, seconds: number?) -> (),
+	hit: (attacker: Player) -> (),
+}
+
 export type Dependencies = {
 	isAlive: (player: Player) -> boolean,
 	alivePlayers: () -> { Player },
 	notify: (player: Player, message: string) -> (),
 	knockback: (player: Player, velocity: Vector3, seconds: number?) -> (), -- empuja (o lanza) y vigila
 	hit: ((attacker: Player, victim: Player) -> ())?, -- quién golpeó a quién (para las eliminaciones)
+	bots: (() -> { BotTarget })?, -- rivales controlados por el juego (BotService)
 }
 
 export type TowerItems = {
@@ -30,6 +39,8 @@ export type TowerItems = {
 	occupy: (self: TowerItems, x: number, y: number, z: number) -> (),
 	setColor: (self: TowerItems, player: Player, color: Color3) -> (),
 	isShielded: (self: TowerItems, player: Player) -> boolean,
+	placeBot: (self: TowerItems, color: Color3, x: number, y: number, z: number) -> boolean,
+	isFree: (self: TowerItems, x: number, y: number, z: number) -> boolean,
 	crumble: (self: TowerItems, fraction: number, rng: Random) -> number,
 	blast: (self: TowerItems, center: Vector3, radius: number, color: Color3) -> number,
 	shockwave: (self: TowerItems, center: Vector3, radius: number, speed: number, except: Player?) -> { Player },
@@ -87,7 +98,71 @@ function TowerItems._hit(self: any, attacker: Player, victim: Player)
 	end
 end
 
+-- ===== Objetivos (jugadores y bots) =====
+
+type Target = { name: string, root: BasePart, player: Player?, bot: BotTarget? }
+
+-- Todos los vivos a los que se puede golpear (menos `except`), jugadores y bots.
+function TowerItems._targets(self: any, except: Player?): { Target }
+	local list: { Target } = {}
+	for _, other in self._deps.alivePlayers() do
+		local root = if other ~= except then rootOf(other) else nil
+		if root then
+			table.insert(list, { name = other.DisplayName, root = root, player = other })
+		end
+	end
+	local bots = self._deps.bots
+	if bots then
+		for _, bot in bots() do
+			local root = bot.root()
+			if root then
+				table.insert(list, { name = bot.name, root = root, bot = bot })
+			end
+		end
+	end
+	return list
+end
+
+function TowerItems._shieldedTarget(self: any, target: Target): boolean
+	return target.player ~= nil and self:isShielded(target.player)
+end
+
+function TowerItems._knock(self: any, target: Target, velocity: Vector3, seconds: number?)
+	if target.player then
+		self._deps.knockback(target.player, velocity, seconds)
+	elseif target.bot then
+		target.bot.knock(velocity, seconds)
+	end
+end
+
+-- Apunta el golpe (para saber quién eliminó a quién) y avisa al golpeado si es un jugador.
+function TowerItems._strike(self: any, attacker: Player, target: Target, message: string?)
+	if target.player then
+		self:_hit(attacker, target.player)
+		if message then
+			self._deps.notify(target.player, message)
+		end
+	elseif target.bot then
+		target.bot.hit(attacker)
+	end
+end
+
 function TowerItems._placeBlock(self: any, player: Player, x: number, y: number, z: number): boolean
+	local color = self._colors[player] or Color3.fromRGB(200, 200, 200)
+	return self:_makeBlock(color, player:GetAttribute("GoldBlocks") == true, x, y, z)
+end
+
+-- Bloque de un bot (mismas reglas que los de los jugadores).
+function TowerItems.placeBot(self: any, color: Color3, x: number, y: number, z: number): boolean
+	return self:_makeBlock(color, false, x, y, z)
+end
+
+-- ¿Se puede poner un bloque en esa celda? (dentro de la arena y libre)
+function TowerItems.isFree(self: any, x: number, y: number, z: number): boolean
+	return TowerRound.canBuild(x, y, z) and not self._cells[TowerRound.cellKey(x, y, z)]
+end
+
+function TowerItems._makeBlock(self: any, color: Color3, gold: boolean, x: number, y: number, z: number): boolean
 	if not TowerRound.canBuild(x, y, z) or self._blockCount >= TowerRound.MAX_BLOCKS then
 		return false
 	end
@@ -103,8 +178,8 @@ function TowerItems._placeBlock(self: any, player: Player, x: number, y: number,
 	block.Size = Vector3.one * TowerRound.CELL
 	block.Position = Vector3.new(x, y, z)
 	block.Material = Enum.Material.Slate -- piedra con textura (el color del jugador la tiñe)
-	block.Color = self._colors[player] or Color3.fromRGB(200, 200, 200)
-	if player:GetAttribute("GoldBlocks") == true then
+	block.Color = color
+	if gold then
 		-- Pase "Bloques dorados": solo cambia el aspecto.
 		block.Color = Color3.fromRGB(255, 196, 60)
 		block.Material = Enum.Material.Foil
@@ -179,16 +254,30 @@ end
 -- Onda expansiva: empuja hacia fuera (y un poco hacia arriba) a los vivos a `radius` studs.
 -- El escudo protege. Devuelve a quién ha empujado.
 function TowerItems.shockwave(self: any, center: Vector3, radius: number, speed: number, except: Player?): { Player }
+	local players = {}
+	for _, target in self:_shockTargets(center, radius, speed, except) do
+		if target.player then
+			table.insert(players, target.player)
+		end
+	end
+	return players
+end
+
+-- La onda de verdad: empuja a jugadores y bots y devuelve a todos los alcanzados.
+function TowerItems._shockTargets(
+	self: any,
+	center: Vector3,
+	radius: number,
+	speed: number,
+	except: Player?
+): { Target }
 	local hit = {}
-	for _, other in self._deps.alivePlayers() do
-		local root = if other ~= except then rootOf(other) else nil
-		if root and not self:isShielded(other) then
-			local offset = (root.Position - center) * Vector3.new(1, 0, 1)
-			if (root.Position - center).Magnitude <= radius then
-				local direction = if offset.Magnitude > 0.1 then offset.Unit else Vector3.new(1, 0, 0)
-				self._deps.knockback(other, direction * speed + Vector3.new(0, speed * 0.5, 0))
-				table.insert(hit, other)
-			end
+	for _, target in self:_targets(except) do
+		if not self:_shieldedTarget(target) and (target.root.Position - center).Magnitude <= radius then
+			local offset = (target.root.Position - center) * Vector3.new(1, 0, 1)
+			local direction = if offset.Magnitude > 0.1 then offset.Unit else Vector3.new(1, 0, 0)
+			self:_knock(target, direction * speed + Vector3.new(0, speed * 0.5, 0))
+			table.insert(hit, target)
 		end
 	end
 	return hit
@@ -221,12 +310,9 @@ function TowerItems._bomb(self: any, player: Player, root: BasePart)
 		end
 		local broken = self:blast(position, TowerRound.BOMB_RADIUS, BOMB_COLOR)
 		-- Quien la lanza no sale volando con su propia bomba.
-		local hit = self:shockwave(position, TowerRound.BOMB_PUSH_RADIUS, TowerRound.BOMB_PUSH_SPEED, player)
-		for _, other in hit do
-			if other ~= player then
-				self:_hit(player, other)
-				self._deps.notify(other, `¡La bomba de {player.DisplayName} te ha alcanzado!`)
-			end
+		local hit = self:_shockTargets(position, TowerRound.BOMB_PUSH_RADIUS, TowerRound.BOMB_PUSH_SPEED, player)
+		for _, target in hit do
+			self:_strike(player, target, `¡La bomba de {player.DisplayName} te ha alcanzado!`)
 		end
 		if broken > 0 or #hit > 0 then
 			self._deps.notify(player, `💣 Bomba: {broken} bloques rotos`)
@@ -240,16 +326,13 @@ function TowerItems._push(self: any, player: Player, root: BasePart): boolean
 		return false
 	end
 	look = look.Unit
-	local best: Player?, bestDistance = nil, math.huge
-	for _, other in self._deps.alivePlayers() do
-		local otherRoot = if other ~= player then rootOf(other) else nil
-		if otherRoot then
-			local offset = (otherRoot.Position - root.Position) * Vector3.new(1, 0, 1)
-			local distance = offset.Magnitude
-			if distance <= TowerRound.PUSH_RANGE and distance > 0.01 and look:Dot(offset.Unit) > 0.3 then
-				if distance < bestDistance then
-					best, bestDistance = other, distance
-				end
+	local best: Target?, bestDistance = nil, math.huge
+	for _, target in self:_targets(player) do
+		local offset = (target.root.Position - root.Position) * Vector3.new(1, 0, 1)
+		local distance = offset.Magnitude
+		if distance <= TowerRound.PUSH_RANGE and distance > 0.01 and look:Dot(offset.Unit) > 0.3 then
+			if distance < bestDistance then
+				best, bestDistance = target, distance
 			end
 		end
 	end
@@ -258,14 +341,13 @@ function TowerItems._push(self: any, player: Player, root: BasePart): boolean
 		notify(player, "No hay nadie delante para empujar")
 		return true -- el uso se gasta igual: así no se puede spamear
 	end
-	if self:isShielded(best) then
-		notify(player, `{best.DisplayName} tiene escudo`)
+	if self:_shieldedTarget(best) then
+		notify(player, `{best.name} tiene escudo`)
 		return true
 	end
 	-- El personaje lo mueve su propio cliente; MovementGuard comprueba que lo aplica y, si no, lo hace él.
-	self._deps.knockback(best, look * TowerRound.PUSH_SPEED + Vector3.new(0, TowerRound.PUSH_LIFT, 0))
-	self:_hit(player, best)
-	notify(best, `¡{player.DisplayName} te ha empujado!`)
+	self:_knock(best, look * TowerRound.PUSH_SPEED + Vector3.new(0, TowerRound.PUSH_LIFT, 0))
+	self:_strike(player, best, `¡{player.DisplayName} te ha empujado!`)
 	return true
 end
 
@@ -309,12 +391,11 @@ end
 function TowerItems._harpoon(self: any, player: Player, root: BasePart): boolean
 	local look = root.CFrame.LookVector
 	local points: { TowerRound.Point } = {}
-	local targets: { Player } = {}
-	for _, other in self._deps.alivePlayers() do
-		local otherRoot = if other ~= player then rootOf(other) else nil
-		if otherRoot and math.abs(otherRoot.Position.Y - root.Position.Y) <= TowerRound.HARPOON_RANGE then
-			table.insert(points, pointOf(otherRoot.Position))
-			table.insert(targets, other)
+	local targets: { Target } = {}
+	for _, target in self:_targets(player) do
+		if math.abs(target.root.Position.Y - root.Position.Y) <= TowerRound.HARPOON_RANGE then
+			table.insert(points, pointOf(target.root.Position))
+			table.insert(targets, target)
 		end
 	end
 	local index = TowerRound.pickTarget(
@@ -333,18 +414,16 @@ function TowerItems._harpoon(self: any, player: Player, root: BasePart): boolean
 		return false -- no se gasta: el tiempo entre usos ya evita el spam
 	end
 	local target = targets[index]
-	local targetRoot = rootOf(target) :: BasePart
-	rope(root, targetRoot, HARPOON_COLOR)
-	if self:isShielded(target) then
-		notify(player, `{target.DisplayName} tiene escudo: el arpón rebota`)
+	rope(root, target.root, HARPOON_COLOR)
+	if self:_shieldedTarget(target) then
+		notify(player, `{target.name} tiene escudo: el arpón rebota`)
 		return true
 	end
 	local landing = TowerRound.harpoonLanding(pointOf(root.Position), points[index])
 	local v = TowerRound.launchVelocity(points[index], landing, Workspace.Gravity)
-	self._deps.knockback(target, Vector3.new(v.x, v.y, v.z), v.seconds)
-	self:_hit(player, target)
-	notify(target, `🔱 ¡{player.DisplayName} te ha arponeado!`)
-	notify(player, `🔱 Has arponeado a {target.DisplayName}`)
+	self:_knock(target, Vector3.new(v.x, v.y, v.z), v.seconds)
+	self:_strike(player, target, `🔱 ¡{player.DisplayName} te ha arponeado!`)
+	notify(player, `🔱 Has arponeado a {target.name}`)
 	return true
 end
 
