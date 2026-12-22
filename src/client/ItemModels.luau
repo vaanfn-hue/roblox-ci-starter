@@ -35,7 +35,7 @@ type Palette = {
 
 local WHITE = Color3.new(1, 1, 1)
 local LEATHER = Color3.fromRGB(96, 58, 40)
-local STONE = Color3.fromRGB(92, 82, 98)
+local STONE = Color3.fromRGB(140, 126, 142)
 local UPRIGHT = CFrame.Angles(0, 0, math.rad(90)) -- los cilindros van a lo largo de X: así quedan de pie
 local FACING = CFrame.Angles(0, math.rad(90), 0) -- disco mirando hacia +Z
 
@@ -47,8 +47,8 @@ local function paletteOf(itemId: string, skin: Shop.Item?): Palette
 	local glow = ItemModels.COLORS[itemId] or WHITE
 	if skin == nil or skin.slot ~= "tool" then
 		return {
-			metal = Color3.fromRGB(74, 70, 88),
-			material = Enum.Material.DiamondPlate,
+			metal = Color3.fromRGB(96, 92, 114),
+			material = Enum.Material.Metal,
 			trim = Color3.fromRGB(240, 184, 72),
 			glow = glow,
 		}
@@ -58,7 +58,7 @@ local function paletteOf(itemId: string, skin: Shop.Item?): Palette
 	return {
 		metal = metal,
 		material = (Enum.Material :: any)[skin.material or "Metal"] or Enum.Material.Metal,
-		trim = metal:Lerp(shine, 0.45),
+		trim = shine:Lerp(Color3.new(), 0.35),
 		glow = shine,
 	}
 end
@@ -262,7 +262,7 @@ local BUILD: { [string]: Builder } = {
 
 	-- Arpón de ballenero (apunta a +X): asta con cuero, collar de oro y punta con dos arponcillos.
 	arpon = function(model, p)
-		local steel = p.metal:Lerp(WHITE, 0.35)
+		local steel = p.metal:Lerp(WHITE, 0.5)
 		rod(model, Vector3.new(-1.7, 0, 0), Vector3.new(0.85, 0, 0), 0.2, LEATHER, Enum.Material.Wood)
 		for i = 0, 3 do
 			local at = CFrame.new(-0.72 + i * 0.2, 0, 0)
@@ -285,7 +285,7 @@ local BUILD: { [string]: Builder } = {
 
 	-- Rezón (garfios hacia arriba): cuatro garras curvas, collar de oro y un rollo de cuerda de energía.
 	gancho = function(model, p)
-		local steel = p.metal:Lerp(WHITE, 0.35)
+		local steel = p.metal:Lerp(WHITE, 0.5)
 		rod(model, Vector3.new(0, -1.1, 0), Vector3.new(0, 0.75, 0), 0.24, steel, p.material)
 		for i = 0, 3 do
 			local turn = CFrame.Angles(0, math.rad(45 + i * 90), 0)
@@ -363,7 +363,7 @@ local POSES: { [string]: CFrame } = {
 	empujon = CFrame.Angles(math.rad(15), math.rad(-35), 0),
 	plataforma = CFrame.Angles(math.rad(38), math.rad(35), 0),
 	escudo = CFrame.Angles(math.rad(8), math.rad(-18), 0),
-	arpon = CFrame.Angles(0, 0, math.rad(40)) * CFrame.Angles(math.rad(20), 0, 0) * CFrame.new(-0.05, 0, 0),
+	arpon = CFrame.Angles(0, 0, math.rad(45)) * CFrame.Angles(math.rad(20), 0, 0) * CFrame.new(-0.05, 0, 0),
 	gancho = CFrame.Angles(math.rad(18), 0, math.rad(-16)) * CFrame.new(0, -0.05, 0),
 	cambiazo = CFrame.Angles(math.rad(8), math.rad(-12), 0),
 	agujero = CFrame.new(0, 0.2, 0) * CFrame.Angles(math.rad(12), 0, 0),
