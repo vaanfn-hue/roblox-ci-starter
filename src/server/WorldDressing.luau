@@ -1218,14 +1218,7 @@ local KEEPERS: { [string]: { name: string, icon: string, robe: Color3, hat: Colo
 local KEEPER_IDLE = "rbxassetid://507766388"
 
 -- Cartel flotante con el icono y el nombre (se ve desde lejos para encontrar el puesto).
-local function floatingLabel(
-	parent: BasePart,
-	text: string,
-	color: Color3,
-	offset: Vector3,
-	size: Vector2,
-	far: number
-)
+local function floatingLabel(parent: BasePart, text: string, color: Color3, offset: Vector3, size: Vector2, far: number)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "StallLabel"
 	gui.Size = UDim2.fromOffset(size.X, size.Y)
